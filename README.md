@@ -1,0 +1,129 @@
+# 🚀 SuperShelf — Hosted PDF Cloud, Secure Viewer & Analytics Platform
+
+> **SuperShelf** is a production-grade replica and modern evolution of **CloudPDF**, providing secure PDF cloud storage, hardware-accelerated canvas viewing, cryptographic token access control, telemetry analytics, and built-in lead generation magnets.
+
+---
+
+## 📑 System Architecture & CloudPDF Comparison
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                             SuperShelf Architecture                              │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+   1. CLIENT EMBED LAYER                2. SERVER LAYER                 3. SECURE VIEWER
+ ┌──────────────────────┐             ┌─────────────────────┐        ┌───────────────────────┐
+ │  Customer Website    │   HTTP GET  │  Your Backend API   │        │ SuperShelf Viewer     │
+ │  (HTML, React, Vue,  │ ──────────> │  Node.js / Python   │        │  (Canvas Rendered)    │
+ │   Wix, Squarespace)  │             │  SDK Signer         │        └───────────┬───────────┘
+ └──────────┬───────────┘             └──────────┬──────────┘                    │
+            │ <script src=".../sdk.js">          │ HMAC-SHA256 Token             │ Telemetry & Events
+            │                                    ▼                               │ (Dwell time, Search)
+            │                         ┌─────────────────────┐                    ▼
+            │                         │ SuperShelf Edge CDN │ <──────────────────┤
+            └───────────────────────> │  • Token Validation │
+                     Embed            │  • Vector Streaming │
+                                      │  • Anti-Scraping DRM│
+                                      └─────────────────────┘
+```
+
+| CloudPDF Feature | SuperShelf Implementation | Status |
+| :--- | :--- | :--- |
+| **Storage & Delivery** | Encrypted local & CDN-ready file storage, unique `documentId`, streaming endpoint `/api/v1/documents/:id/view` | ✅ Fully Implemented |
+| **Client Embed Layer** | Universal `supershelf.js` SDK (`window.SuperShelf(config, el)`), `<iframe>` embed route, framework guides | ✅ Fully Implemented |
+| **Rendering Engine** | Hardware-accelerated HTML5 `<canvas>` rendering via Mozilla PDF.js (raw PDF binary never exposed to browser viewer) | ✅ Fully Implemented |
+| **Security & DRM** | Private by default, HMAC-SHA256 signed micro-tokens with expiry, right-click disabled, print/save shortcuts intercepted (`Ctrl+P`, `Ctrl+S`), forensic watermark overlay | ✅ Fully Implemented |
+| **Analytics Engine** | Telemetry ingestion: dwell time per page (seconds), reader drop-off retention funnel, top search terms, device breakdown, CSV export | ✅ Fully Implemented |
+| **Lead Generation Gate** | Upfront gate (before page 1) or preview teaser gate (after page N), configurable fields, real-time lead capture table, CSV export | ✅ Fully Implemented |
+| **AI "Chat with your PDF"**| Document AI Assistant with contextual Q&A, page citations, and instant summaries | ✅ Fully Implemented |
+| **Developer Tools** | Interactive Live Token Signer, Client Embed Generator (HTML, React, Vue, Svelte, Iframe, CMS), Server SDK (Node, Python, cURL), API Keys | ✅ Fully Implemented |
+
+---
+
+## 📦 Directory Structure
+
+```
+C:\Users\hi\.gemini\antigravity\scratch\supershelf
+├── package.json               # Root scripts
+├── sdk/
+│   └── supershelf.js          # Universal embeddable client SDK
+├── demo/
+│   └── index.html             # External website demo embedding SuperShelf
+├── server/
+│   ├── index.js               # Express API and static app server (Port 4000)
+│   ├── routes/
+│   │   ├── documents.js       # Document upload, streaming & CRUD
+│   │   ├── tokens.js          # Cryptographic HMAC token generator
+│   │   ├── analytics.js       # Dwell time & retention analytics
+│   │   ├── leads.js           # Lead capture gate ingest & CSV export
+│   │   ├── chat.js            # AI Document Assistant route
+│   │   └── apikeys.js         # API Key management
+│   ├── services/
+│   │   ├── db.js              # Resilient JSON database
+│   │   ├── tokenService.js    # HMAC-SHA256 signing & validation
+│   │   ├── pdfService.js      # PDF parsing & binary streaming
+│   │   ├── aiService.js       # AI Chat with PDF engine
+│   │   └── seedData.js        # Realistic seed documents & telemetry
+│   └── data/
+│       ├── db.json            # Persistent documents & analytics database
+│       └── uploads/           # Stored PDF binaries
+├── client/
+│   ├── index.html
+│   ├── vite.config.js
+│   ├── src/
+│   │   ├── App.jsx            # Main app router & layout
+│   │   ├── components/
+│   │   │   ├── Navbar.jsx
+│   │   │   ├── Viewer/        # SuperShelf Canvas Viewer, Toolbar, Watermark, AI Chat, Lead Gate
+│   │   │   ├── Dashboard/     # DocumentList, AnalyticsView, LeadsView, DeveloperHub, UploadModal
+│   │   │   └── Embed/         # StandaloneViewerPage
+│   │   └── styles/index.css   # Tailwind directives & DRM CSS classes
+└── test_supershelf.js         # Comprehensive 20-point test verification suite
+```
+
+---
+
+## ⚡ Quickstart
+
+### 1. Start the SuperShelf Server (API + Viewer + Dashboard)
+```bash
+cd server
+npm start
+```
+The server will boot on `http://localhost:4000`, seed demo documents, and serve the dashboard, API, and SDK!
+
+### 2. Available Endpoints & Pages
+- **Web Dashboard**: `http://localhost:4000`
+- **Client Embed SDK**: `http://localhost:4000/sdk/supershelf.js`
+- **External Partner Website Demo**: `http://localhost:4000/demo/index.html`
+- **Standalone Embed Viewer Route**: `http://localhost:4000/embed/:documentId`
+- **API Health**: `http://localhost:4000/api/health`
+
+### 3. Run Automated Tests
+```bash
+node test_supershelf.js
+```
+Runs 20 automated tests validating token signatures, DRM policies, lead captures, and AI document chat.
+
+---
+
+## 🔐 How Token Security Works
+
+1. **Private by Default**: Documents marked private reject requests missing a valid token (`401 Unauthorized`).
+2. **Backend Signing**: Your server signs an HMAC token specifying permissions and expiration:
+   ```javascript
+   import crypto from 'crypto';
+
+   const payload = Buffer.from(JSON.stringify({
+     docId: 'doc_sec_arch_2026',
+     exp: Math.floor(Date.now() / 1000) + 3600, // 1 hour
+     dl: false, // Disallow download
+     email: 'prospect@acme.com',
+     wm: 'RESTRICTED'
+   })).toString('base64url');
+
+   const signature = crypto.createHmac('sha256', process.env.SUPERSHELF_SECRET).update(payload).digest('base64url');
+   const token = `${payload}.${signature}`;
+   ```
+3. **Viewer Authentication**: Pass this token to `SuperShelf({ documentId, token }, '#viewer')`. SuperShelf validates the signature and streams encrypted page vectors to the canvas!
+

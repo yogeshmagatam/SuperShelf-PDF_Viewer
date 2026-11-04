@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Acme Corp — External Website with SuperShelf Embed</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load SuperShelf Embed SDK -->
+  <script src="http://localhost:4000/sdk/supershelf.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-6 font-sans">
+  <div class="max-w-5xl mx-auto space-y-6">
+    {/* Page Header */}
+    <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+      <div>
+        <span className="text-xs uppercase tracking-widest text-indigo-400 font-bold">External Partner Host Page</span>
+        <h1 class="text-2xl font-extrabold text-white">Acme Security Whitepaper Portal</h1>
+        <p class="text-xs text-slate-400">This external page embeds SuperShelf viewer via <code>supershelf.js</code> SDK</p>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-mono">
+        SDK v1.0 Connected
+      </span>
+    </div>
+
+    <!-- External Controls communicating with Viewer instance -->
+    <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-slate-300">SDK Host Controls:</span>
+        <button id="btn-prev" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">
+          ◀ Prev Page
+        </button>
+        <button id="btn-next" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">
+          Next Page ▶
+        </button>
+        <button id="btn-page2" class="px-3 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 transition">
+          Jump to Page 2
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-search" class="px-3 py-1.5 rounded-lg bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 transition">
+          🔍 Search "Zero-Trust"
+        </button>
+        <button id="btn-ai" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-semibold shadow transition">
+          ✨ Toggle AI Chat
+        </button>
+      </div>
+    </div>
+
+    <!-- The Viewer Mount Target -->
+    <div class="rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-900" style="height: 720px;">
+      <div id="supershelf-embed-target" style="width: 100%; height: 100%;"></div>
+    </div>
+
+    <!-- Real-time Event Logger from the viewer -->
+    <div class="p-4 rounded-xl bg-slate-900 border border-slate-800">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider">
+          SuperShelf Telemetry Event Log (Host Listener)
+        </span>
+        <span id="event-count" class="text-[10px] font-mono text-indigo-400">0 events received</span>
+      </div>
+      <div id="event-logs" class="p-3 bg-slate-950 rounded-lg font-mono text-xs text-slate-400 h-28 overflow-y-auto space-y-1">
+        <div class="text-slate-600">// Waiting for viewer events...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let viewerInstance = null;
+    let eventCount = 0;
+
+    function logEvent(type, payload) {
+      eventCount++;
+      document.getElementById('event-count').textContent = eventCount + ' events received';
+      const container = document.getElementById('event-logs');
+      const row = document.createElement('div');
+      row.className = 'text-emerald-400';
+      row.textContent = `[${new Date().toLocaleTimeString()}] ${type}: ${JSON.stringify(payload)}`;
+      container.prepend(row);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      // Initialize SuperShelf Viewer
+      SuperShelf({
+        documentId: 'doc_sec_arch_2026',
+        darkMode: true,
+        primaryColor: '#6366f1',
+        allowDownload: false,
+        onEvent: function(evt) {
+          logEvent(evt.type, evt.payload);
+        }
+      }, '#supershelf-embed-target')
+      .then(function(viewer) {
+        viewerInstance = viewer;
+        logEvent('viewer_ready', { documentId: 'doc_sec_arch_2026' });
+
+        // Connect button controls
+        document.getElementById('btn-prev').addEventListener('click', () => viewer.prevPage());
+        document.getElementById('btn-next').addEventListener('click', () => viewer.nextPage());
+        document.getElementById('btn-page2').addEventListener('click', () => viewer.setPage(2));
+        document.getElementById('btn-search').addEventListener('click', () => viewer.search('Zero-Trust'));
+        document.getElementById('btn-ai').addEventListener('click', () => viewer.toggleAiChat());
+      })
+      .catch(function(err) {
+        console.error('SuperShelf initialization failed:', err);
+      });
+    });
+  </script>
+</body>
+</html>
+

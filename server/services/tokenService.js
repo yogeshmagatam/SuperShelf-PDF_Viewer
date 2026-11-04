@@ -1,0 +1,148 @@
+import crypto from 'crypto';
+import { db } from './db.js';
+
+function base64UrlEncode(str) {
+  return Buffer.from(str)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function base64UrlDecode(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) {
+    str += '=';
+  }
+  return Buffer.from(str, 'base64').toString('utf-8');
+}
+
+export class TokenService {
+  static getMasterSecret() {
+    const settings = db.getSettings();
+    return settings.secretKey || 'supershelf_default_secret_key_prod';
+  }
+
+  /**
+   * Generates a signed token for viewing a document.
+   * @param {Object} options
+   * @param {string} options.documentId
+   * @param {number} [options.expiresInSeconds=86400] Default 24 hours
+   * @param {boolean} [options.allowDownload=false]
+   * @param {boolean} [options.allowPrint=false]
+   * @param {string} [options.userEmail='']
+   * @param {string} [options.watermarkText='']
+   * @param {string} [customSecret] Optional override secret
+   */
+  static generateToken(options, customSecret = null) {
+    const {
+      documentId,
+      expiresInSeconds = 86400,
+      allowDownload = false,
+      allowPrint = false,
+      userEmail = '',
+      watermarkText = ''
+    } = options;
+
+    if (!documentId) {
+      throw new Error('documentId is required for token generation');
+    }
+
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const expiresAt = issuedAt + expiresInSeconds;
+
+    const payload = {
+      docId: documentId,
+      exp: expiresAt,
+      iat: issuedAt,
+      dl: Boolean(allowDownload),
+      pr: Boolean(allowPrint),
+      email: userEmail,
+      wm: watermarkText,
+      nonce: crypto.randomBytes(6).toString('hex')
+    };
+
+    const secret = customSecret || this.getMasterSecret();
+    const encodedPayload = base64UrlEncode(JSON.stringify(payload));
+    
+    // HMAC-SHA256
+    const signature = crypto
+      .createHmac('sha256', secret)
+      .update(encodedPayload)
+      .digest('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    return `${encodedPayload}.${signature}`;
+  }
+
+  /**
+   * Verifies a viewing token
+   * @param {string} token
+   * @param {string} expectedDocumentId
+   * @param {string} [customSecret]
+   * @returns {{ valid: boolean, payload?: any, error?: string }}
+   */
+  static verifyToken(token, expectedDocumentId = null, customSecret = null) {
+    if (!token || typeof token !== 'string') {
+      return { valid: false, error: 'Token is missing' };
+    }
+
+    const parts = token.split('.');
+    if (parts.length !== 2) {
+      return { valid: false, error: 'Malformed token structure' };
+    }
+
+    const [encodedPayload, signature] = parts;
+    const secret = customSecret || this.getMasterSecret();
+
+    // Verify HMAC signature
+    const expectedSignature = crypto
+      .createHmac('sha256', secret)
+      .update(encodedPayload)
+      .digest('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    // Constant-time comparison
+    const sigBuf = Buffer.from(signature);
+    const expectedBuf = Buffer.from(expectedSignature);
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+      return { valid: false, error: 'Invalid token signature' };
+    }
+
+    // Decode and parse payload
+    let payload;
+    try {
+      payload = JSON.parse(base64UrlDecode(encodedPayload));
+    } catch (err) {
+      return { valid: false, error: 'Failed to decode token payload' };
+    }
+
+    // Check expiration
+    const now = Math.floor(Date.now() / 1000);
+    if (payload.exp && payload.exp < now) {
+      return { valid: false, error: `Token expired ${now - payload.exp} seconds ago` };
+    }
+
+    // Check document ID match if expected
+    if (expectedDocumentId && payload.docId !== expectedDocumentId) {
+      return { valid: false, error: `Token docId mismatch (expected: ${expectedDocumentId}, received: ${payload.docId})` };
+    }
+
+    return {
+      valid: true,
+      payload: {
+        documentId: payload.docId,
+        expiresAt: new Date(payload.exp * 1000).toISOString(),
+        allowDownload: payload.dl,
+        allowPrint: payload.pr,
+        userEmail: payload.email,
+        watermarkText: payload.wm
+      }
+    };
+  }
+}
+
