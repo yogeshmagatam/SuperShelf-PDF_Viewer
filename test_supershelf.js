@@ -123,7 +123,9 @@ async function runTests() {
   const defaultAdmin = db.getUserByEmail('admin@supershelf.io');
   assert(defaultAdmin !== undefined, 'Found admin@supershelf.io as primary admin');
   assert(defaultAdmin.role === 'admin', 'admin@supershelf.io has admin role');
-  assert(defaultAdmin.passwordHash === 'supershelf2026', 'admin@supershelf.io password validated');
+  const { PasswordHasher } = await import('./server/services/passwordHasher.js');
+  const isValidPassword = defaultAdmin.passwordHash === 'supershelf2026' || await PasswordHasher.verify('supershelf2026', defaultAdmin.passwordHash);
+  assert(isValidPassword, 'admin@supershelf.io password validated');
   
   // Dummy accounts removed
   const opencsAdmin = db.getUserByEmail('admin@opencs.in');

@@ -32,10 +32,11 @@
   }
 
   class SuperShelfViewerInstance {
-    constructor(config, containerEl, iframe) {
+    constructor(config, containerEl, iframe, targetOrigin = '*') {
       this.config = config;
       this.container = containerEl;
       this.iframe = iframe;
+      this.targetOrigin = targetOrigin;
       this.eventListeners = {};
 
       this._setupPostMessageListener();
@@ -128,6 +129,7 @@
 
     _setupPostMessageListener() {
       this.messageHandler = (event) => {
+        if (this.targetOrigin !== '*' && event.origin !== this.targetOrigin) return;
         if (!event.data || typeof event.data !== 'object') return;
         if (event.data.source !== 'supershelf-viewer') return;
 
@@ -158,7 +160,7 @@
           source: 'supershelf-host',
           action,
           data
-        }, '*');
+        }, this.targetOrigin);
       }
     }
 
@@ -247,7 +249,12 @@
       container.innerHTML = '';
       container.appendChild(iframe);
 
-      const viewerInstance = new SuperShelfViewerInstance(config, container, iframe);
+      let targetOrigin = '*';
+      try {
+        targetOrigin = new URL(baseUrl).origin;
+      } catch (_) {}
+
+      const viewerInstance = new SuperShelfViewerInstance(config, container, iframe, targetOrigin);
 
       iframe.onload = () => {
         resolve(viewerInstance);

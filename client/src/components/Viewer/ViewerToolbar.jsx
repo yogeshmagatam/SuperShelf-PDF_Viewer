@@ -46,7 +46,7 @@ export default function ViewerToolbar({
   onDownload
 }) {
   return (
-    <div className="w-full bg-slate-900/95 border-b border-slate-800 text-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 backdrop-blur-md select-none">
+    <div className="w-full bg-[#0e121a] border-b border-[#1e2433] text-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 select-none">
       {/* Left: Document Info & Thumbnails */}
       <div className="flex items-center gap-2 min-w-0">
         <button
@@ -54,15 +54,15 @@ export default function ViewerToolbar({
           title={showThumbnails ? 'Hide Thumbnails' : 'Show Thumbnails'}
           className={`p-1.5 rounded-lg border transition ${
             showThumbnails
-              ? 'bg-indigo-600/20 border-indigo-500/40 text-indigo-400'
-              : 'border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white'
+              ? 'bg-[#161a25] border-[#232b3d] text-indigo-400'
+              : 'border-[#1e2433] hover:bg-[#161a25] text-slate-400 hover:text-white'
           }`}
         >
           <LayoutGrid className="w-4 h-4" />
         </button>
 
         <div className="flex items-center gap-1.5 truncate">
-          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+          <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
           <span className="text-xs sm:text-sm font-medium text-slate-200 truncate max-w-[140px] sm:max-w-xs" title={title}>
             {title || 'SuperShelf Viewer'}
           </span>
@@ -74,13 +74,13 @@ export default function ViewerToolbar({
         <button
           onClick={onPrevPage}
           disabled={currentPage <= 1}
-          className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition"
+          className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition"
           title="Previous Page"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
 
-        <div className="flex items-center gap-1 text-xs font-mono px-2 py-1 bg-slate-800/80 rounded-lg border border-slate-700/60">
+        <div className="flex items-center gap-1 text-xs font-mono px-2 py-1 bg-[#161a25] rounded-lg border border-[#232b3d]">
           <input
             type="number"
             min={1}
@@ -99,27 +99,27 @@ export default function ViewerToolbar({
         <button
           onClick={onNextPage}
           disabled={currentPage >= numPages}
-          className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition"
+          className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition"
           title="Next Page"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
 
-        <div className="h-4 w-px bg-slate-800 mx-1 hidden sm:block" />
+        <div className="h-4 w-px bg-[#1e2433] mx-1 hidden sm:block" />
 
         {/* Zoom Controls */}
         <div className="hidden sm:flex items-center gap-1">
           <button
             onClick={onZoomOut}
             disabled={zoom <= 0.6}
-            className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-300 disabled:opacity-30 transition"
+            className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-slate-300 disabled:opacity-30 transition"
             title="Zoom Out"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={onResetZoom}
-            className="text-[11px] font-mono px-2 py-1 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-300 transition"
+            className="text-[11px] font-mono px-2 py-1 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-slate-300 transition"
             title="Reset Zoom to 100%"
           >
             {Math.round(zoom * 100)}%
@@ -127,7 +127,7 @@ export default function ViewerToolbar({
           <button
             onClick={onZoomIn}
             disabled={zoom >= 2.5}
-            className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-300 disabled:opacity-30 transition"
+            className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-slate-300 disabled:opacity-30 transition"
             title="Zoom In"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -142,8 +142,8 @@ export default function ViewerToolbar({
           onClick={onToggleSearch}
           className={`p-1.5 rounded-lg border transition ${
             showSearch
-              ? 'bg-indigo-600/20 border-indigo-500/40 text-indigo-400'
-              : 'border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white'
+              ? 'bg-[#161a25] border-[#232b3d] text-indigo-400'
+              : 'border-[#1e2433] hover:bg-[#161a25] text-slate-400 hover:text-white'
           }`}
           title="Search in Document"
         >
@@ -154,14 +154,14 @@ export default function ViewerToolbar({
         {allowDownload ? (
           <button
             onClick={onDownload}
-            className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 text-emerald-400 hover:text-emerald-300 transition"
+            className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-emerald-400 hover:text-emerald-300 transition"
             title="Download PDF"
           >
             <Download className="w-4 h-4" />
           </button>
         ) : (
           <div
-            className="p-1.5 rounded-lg border border-slate-800/60 text-slate-600 cursor-not-allowed hidden sm:flex items-center gap-1"
+            className="p-1.5 rounded-lg border border-[#1e2433] text-slate-500 cursor-not-allowed hidden sm:flex items-center gap-1"
             title="Download disabled by SuperShelf DRM Policy"
           >
             <Lock className="w-3.5 h-3.5" />
@@ -172,7 +172,7 @@ export default function ViewerToolbar({
         {/* Dark Mode */}
         <button
           onClick={onToggleDarkMode}
-          className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white transition"
+          className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-slate-400 hover:text-white transition"
           title={darkMode ? 'Switch to Light Background' : 'Switch to Dark Background'}
         >
           {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -181,7 +181,7 @@ export default function ViewerToolbar({
         {/* Fullscreen */}
         <button
           onClick={onToggleFullscreen}
-          className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white transition"
+          className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-slate-400 hover:text-white transition"
           title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -190,7 +190,7 @@ export default function ViewerToolbar({
 
       {/* Floating Search Bar */}
       {showSearch && (
-        <div className="w-full pt-1.5 flex items-center gap-2 border-t border-slate-800/80 animate-fade-in">
+        <div className="w-full pt-1.5 flex items-center gap-2 border-t border-[#1e2433] animate-fade-in">
           <div className="relative flex-1 max-w-sm">
             <input
               type="text"
@@ -198,7 +198,7 @@ export default function ViewerToolbar({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               autoFocus
-              className="w-full px-3 py-1.5 text-xs bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-1.5 text-xs bg-[#161a25] border border-[#232b3d] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />
             {searchQuery && (
               <span className="absolute right-2.5 top-2 text-[10px] font-mono text-slate-400">
@@ -209,14 +209,14 @@ export default function ViewerToolbar({
           <button
             onClick={onSearchPrev}
             disabled={searchMatchesCount === 0}
-            className="px-2 py-1 text-xs rounded border border-slate-800 hover:bg-slate-800 text-slate-300 disabled:opacity-30"
+            className="px-2 py-1 text-xs rounded border border-[#1e2433] hover:bg-[#161a25] text-slate-300 disabled:opacity-30"
           >
             Prev
           </button>
           <button
             onClick={onSearchNext}
             disabled={searchMatchesCount === 0}
-            className="px-2 py-1 text-xs rounded border border-slate-800 hover:bg-slate-800 text-slate-300 disabled:opacity-30"
+            className="px-2 py-1 text-xs rounded border border-[#1e2433] hover:bg-[#161a25] text-slate-300 disabled:opacity-30"
           >
             Next
           </button>

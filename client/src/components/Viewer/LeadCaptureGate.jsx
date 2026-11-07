@@ -61,11 +61,8 @@ export default function LeadCaptureGate({
   };
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center p-4 backdrop-blur-md bg-slate-950/80 animate-fade-in">
-      <div className="relative w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-2xl p-6 sm:p-8 shadow-2xl text-slate-100 overflow-hidden">
-        {/* Glow accent */}
-        <div className="absolute -top-16 -right-16 w-36 h-36 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" />
-        
+    <div className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 animate-fade-in">
+      <div className="relative w-full max-w-md bg-[#11141c] border border-[#1e2433] rounded-xl p-6 sm:p-8 shadow-2xl text-slate-100 overflow-hidden">
         {submitted ? (
           <div className="py-8 text-center space-y-4 animate-scale-up">
             <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
@@ -77,12 +74,12 @@ export default function LeadCaptureGate({
         ) : (
           <>
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-2.5 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30">
+              <div className="p-2 rounded-lg bg-[#161a25] text-indigo-400 border border-[#232b3d]">
                 <Lock className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-xs uppercase tracking-wider font-semibold text-indigo-400">Gated Access</span>
-                <h3 className="text-lg font-bold text-white leading-tight">{title}</h3>
+                <span className="text-xs uppercase tracking-wider font-medium text-slate-400">Gated Access</span>
+                <h3 className="text-lg font-semibold text-white leading-tight">{title}</h3>
               </div>
             </div>
 
@@ -104,7 +101,7 @@ export default function LeadCaptureGate({
                   placeholder="Alex Morgan"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+                  className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 
@@ -118,7 +115,7 @@ export default function LeadCaptureGate({
                   placeholder="alex@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+                  className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 
@@ -133,7 +130,7 @@ export default function LeadCaptureGate({
                     placeholder="Acme Corp"
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-800/80 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+                    className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
                 <div>
@@ -143,7 +140,7 @@ export default function LeadCaptureGate({
                     placeholder="CTO / Engineer"
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-800/80 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+                    className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
               </div>
@@ -151,7 +148,7 @@ export default function LeadCaptureGate({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full mt-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-sm rounded-xl shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition duration-150"
+                className="w-full mt-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-sm rounded-lg flex items-center justify-center gap-2 transition"
               >
                 {submitting ? (
                   <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

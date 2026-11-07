@@ -1,5 +1,6 @@
 import express from 'express';
 import { db } from '../services/db.js';
+import { requireAdmin } from './auth.js';
 
 const router = express.Router();
 
@@ -40,8 +41,8 @@ router.post('/event', (req, res) => {
   }
 });
 
-// GET /api/v1/analytics/summary - Platform-wide analytics overview
-router.get('/summary', (req, res) => {
+// GET /api/v1/analytics/summary - Platform-wide analytics overview (Admin only)
+router.get('/summary', requireAdmin, (req, res) => {
   try {
     const documents = db.getDocuments();
     const leads = db.getLeads();
@@ -69,8 +70,8 @@ router.get('/summary', (req, res) => {
   }
 });
 
-// GET /api/v1/analytics/documents/:id - Deep document metrics
-router.get('/documents/:id', (req, res) => {
+// GET /api/v1/analytics/documents/:id - Deep document metrics (Admin only)
+router.get('/documents/:id', requireAdmin, (req, res) => {
   try {
     const docId = req.params.id;
     const doc = db.getDocument(docId);

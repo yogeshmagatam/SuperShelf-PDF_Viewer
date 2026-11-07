@@ -1,53 +1,37 @@
 import express from 'express';
-import crypto from 'crypto';
 import { db } from '../services/db.js';
+import { Email } from '../domain/email.js';
+import { AuthTokenManager } from '../services/authTokenManager.js';
+import { GoogleAuthVerifier } from '../services/googleAuthVerifier.js';
+import { AuthService } from '../services/authService.js';
 
 const router = express.Router();
 
-export const SUPER_ADMIN_EMAIL = 'admin@supershelf.io';
+export const SUPER_ADMIN_EMAIL = Email.SUPER_ADMIN_EMAIL;
 
 export function resolveUserRole(email) {
-  if (!email || typeof email !== 'string') return 'user';
-  return email.trim().toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ? 'admin' : 'user';
+  try {
+    return new Email(email).resolveRole();
+  } catch {
+    return 'user';
+  }
 }
 
-function getSecret() {
+function getSecretKey() {
   const settings = db.getSettings();
-  return settings.secretKey || 'supershelf_hmac_master_secret_key_prod_v1';
+  return process.env.SUPERSHELF_SECRET_KEY || settings?.secretKey || 'supershelf_hmac_master_secret_key_prod_v1';
 }
+
+const tokenManager = new AuthTokenManager(getSecretKey());
+const googleAuthVerifier = new GoogleAuthVerifier();
+const authService = new AuthService({ db, tokenManager, googleAuthVerifier });
 
 export function createAuthToken(user) {
-  const effectiveRole = resolveUserRole(user.email);
-  const payload = Buffer.from(JSON.stringify({
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    role: effectiveRole,
-    exp: Math.floor(Date.now() / 1000) + 7 * 86400 // 7 days valid
-  })).toString('base64url');
-
-  const signature = crypto.createHmac('sha256', getSecret()).update(payload).digest('base64url');
-  return `${payload}.${signature}`;
+  return tokenManager.createToken(user);
 }
 
 export function verifyAuthToken(token) {
-  if (!token || !token.includes('.')) return null;
-  const [payloadB64, signature] = token.split('.');
-  const expectedSig = crypto.createHmac('sha256', getSecret()).update(payloadB64).digest('base64url');
-
-  if (signature !== expectedSig) return null;
-
-  try {
-    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf-8'));
-    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
-      return null; // Expired
-    }
-    // Ensure role matches authoritative resolution
-    payload.role = resolveUserRole(payload.email);
-    return payload;
-  } catch (err) {
-    return null;
-  }
+  return tokenManager.verifyToken(token);
 }
 
 // RBAC Middleware: Requires valid authentication
@@ -67,7 +51,7 @@ export function requireAuth(req, res, next) {
 
     req.user = payload;
     next();
-  } catch (err) {
+  } catch {
     return res.status(500).json({ success: false, error: 'Authentication verification failure' });
   }
 }
@@ -85,147 +69,40 @@ export function requireAdmin(req, res, next) {
   });
 }
 
-// POST /api/v1/auth/signup
+// POST /api/v1/auth/signup (Disabled: SuperShelf uses enterprise authentication)
 router.post('/signup', (req, res) => {
-  try {
-    const { name, email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        error: 'Email and password are required to create an account.'
-      });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({
-        success: false,
-        error: 'Password must be at least 6 characters long.'
-      });
-    }
-
-    const trimmedEmail = email.trim().toLowerCase();
-    const existing = db.getUserByEmail(trimmedEmail);
-
-    if (existing) {
-      return res.status(409).json({
-        success: false,
-        error: 'An account with this email address already exists. Please sign in instead.'
-      });
-    }
-
-    const cleanName = (name || trimmedEmail.split('@')[0].replace(/[._-]/g, ' ')).trim();
-    const capitalizedName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
-    const assignedRole = resolveUserRole(trimmedEmail);
-
-    const newUser = {
-      id: 'usr_' + Math.random().toString(36).substring(2, 10),
-      name: capitalizedName || (assignedRole === 'admin' ? 'SuperShelf Admin' : 'Member'),
-      email: trimmedEmail,
-      passwordHash: password,
-      role: assignedRole,
-      provider: 'email',
-      createdAt: new Date().toISOString()
-    };
-
-    db.saveUser(newUser);
-    const token = createAuthToken(newUser);
-
-    return res.status(201).json({
-      success: true,
-      token,
-      user: {
-        id: newUser.id,
-        name: newUser.name,
-        email: newUser.email,
-        role: newUser.role
-      }
-    });
-  } catch (err) {
-    console.error('Signup error:', err);
-    return res.status(500).json({ success: false, error: err.message || 'Server signup failed' });
-  }
+  return res.status(403).json({
+    success: false,
+    error: 'Public registration is disabled. Please contact your administrator for account access.'
+  });
 });
 
 // POST /api/v1/auth/google
-router.post('/google', (req, res) => {
+router.post('/google', async (req, res) => {
   try {
-    let { credential, email, name, avatar, googleId } = req.body;
-
-    // Handle Google Identity Services (GIS) ID token (JWT)
-    if (credential && typeof credential === 'string') {
-      try {
-        const parts = credential.split('.');
-        if (parts.length >= 2) {
-          const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf-8'));
-          if (payload.email) {
-            email = payload.email;
-            name = name || payload.name;
-            avatar = avatar || payload.picture;
-            googleId = googleId || payload.sub;
-          }
-        }
-      } catch (jwtErr) {
-        console.warn('Google JWT decoding notice:', jwtErr.message);
-      }
-    }
-
-    if (!email) {
+    const { credential } = req.body;
+    if (!credential) {
       return res.status(400).json({
         success: false,
-        error: 'Google account email is required.'
+        error: 'Google ID token credential is required for sign-in.'
       });
     }
 
-    const trimmedEmail = email.trim().toLowerCase();
-    const assignedRole = resolveUserRole(trimmedEmail);
-    let user = db.getUserByEmail(trimmedEmail);
-
-    if (!user) {
-      const cleanName = (name || trimmedEmail.split('@')[0].replace(/[._-]/g, ' ')).trim();
-      const capitalizedName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
-      user = {
-        id: 'usr_g_' + (googleId ? String(googleId).slice(0, 10) : Math.random().toString(36).substring(2, 10)),
-        name: capitalizedName || (assignedRole === 'admin' ? 'SuperShelf Admin' : 'Google User'),
-        email: trimmedEmail,
-        avatar: avatar || null,
-        role: assignedRole,
-        provider: 'google',
-        createdAt: new Date().toISOString()
-      };
-      db.saveUser(user);
-    } else {
-      user.role = assignedRole;
-      if (!user.provider) user.provider = 'google';
-      if (avatar && !user.avatar) user.avatar = avatar;
-      if (name && !user.name) user.name = name;
-      db.saveUser(user);
-    }
-
-    const token = createAuthToken(user);
-
-    return res.json({
-      success: true,
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar
-      }
-    });
+    const result = await authService.loginWithGoogle({ credential });
+    return res.json(result);
   } catch (err) {
-    console.error('Google auth error:', err);
-    return res.status(500).json({ success: false, error: err.message || 'Google authentication failed' });
+    console.error('Google auth error:', err.message);
+    return res.status(401).json({
+      success: false,
+      error: err.message || 'Google authentication failed'
+    });
   }
 });
 
 // POST /api/v1/auth/login
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-
     if (!email || !password) {
       return res.status(400).json({
         success: false,
@@ -233,55 +110,13 @@ router.post('/login', (req, res) => {
       });
     }
 
-    const trimmedEmail = email.trim().toLowerCase();
-    const assignedRole = resolveUserRole(trimmedEmail);
-    let user = db.getUserByEmail(trimmedEmail);
-
-    if (!user) {
-      // Auto-provision user account for standard credentials
-      const name = trimmedEmail.split('@')[0].replace(/[._-]/g, ' ');
-      const capitalizedName = name.charAt(0).toUpperCase() + name.slice(1);
-      user = {
-        id: 'usr_' + Math.random().toString(36).substring(2, 10),
-        name: capitalizedName || (assignedRole === 'admin' ? 'SuperShelf Admin' : 'Member'),
-        email: trimmedEmail,
-        passwordHash: password,
-        role: assignedRole,
-        createdAt: new Date().toISOString()
-      };
-      db.saveUser(user);
-    } else {
-      // Verify role integrity
-      user.role = assignedRole;
-      db.saveUser(user);
-
-      // Check password if set
-      if (user.passwordHash && user.passwordHash !== password) {
-        return res.status(401).json({
-          success: false,
-          error: assignedRole === 'admin' 
-            ? 'Invalid password. For the SuperShelf Administrator, use password: supershelf2026'
-            : 'Invalid password. Please check your credentials.'
-        });
-      }
-    }
-
-    const token = createAuthToken(user);
-
-    return res.json({
-      success: true,
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar || null
-      }
-    });
+    const result = await authService.loginWithPassword(email, password);
+    return res.json(result);
   } catch (err) {
-    console.error('Login error:', err);
-    return res.status(500).json({ success: false, error: err.message || 'Server login failed' });
+    return res.status(401).json({
+      success: false,
+      error: err.message || 'Invalid email or password.'
+    });
   }
 });
 
@@ -305,16 +140,13 @@ router.get('/me', (req, res) => {
       return res.status(404).json({ success: false, error: 'User profile not found' });
     }
 
-    // Authoritative role check
-    user.role = resolveUserRole(user.email);
-
     return res.json({
       success: true,
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
-        role: user.role,
+        role: resolveUserRole(user.email),
         avatar: user.avatar || null
       }
     });

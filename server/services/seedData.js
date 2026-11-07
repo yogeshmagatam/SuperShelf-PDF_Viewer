@@ -8,11 +8,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const UPLOADS_DIR = path.join(__dirname, '..', 'data', 'uploads');
 
-export function initSeedData() {
+export function initSeedData(force = false) {
   PdfService.ensureUploadsDir();
   const existingDocs = db.getDocuments();
 
-  if (existingDocs.length > 0) {
+  if (!force && existingDocs.length >= 3 && existingDocs.some(d => d.id === 'doc_sec_arch_2026')) {
     return; // Already initialized
   }
 

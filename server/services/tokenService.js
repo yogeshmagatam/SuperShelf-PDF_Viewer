@@ -20,7 +20,7 @@ function base64UrlDecode(str) {
 export class TokenService {
   static getMasterSecret() {
     const settings = db.getSettings();
-    return settings.secretKey || 'supershelf_default_secret_key_prod';
+    return process.env.SUPERSHELF_SECRET_KEY || settings?.secretKey || 'supershelf_default_secret_key_prod';
   }
 
   /**

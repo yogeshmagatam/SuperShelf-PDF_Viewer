@@ -100,7 +100,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 SuperShelf API & Cloud PDF Engine running on http://localhost:${PORT}`);
-  console.log(`📚 JavaScript SDK available at: http://localhost:${PORT}/sdk/supershelf.js\n`);
-});
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 SuperShelf API & Cloud PDF Engine running on http://localhost:${PORT}`);
+    console.log(`📚 JavaScript SDK available at: http://localhost:${PORT}/sdk/supershelf.js\n`);
+  });
+}
+
+export default app;
+export { app };

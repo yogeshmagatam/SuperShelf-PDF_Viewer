@@ -186,108 +186,32 @@ export function getDownloadUrl(documentId, token = null) {
   return url;
 }
 
-export async function signupUser(name, email, password) {
-  const trimmed = (email || '').trim().toLowerCase();
-  const cleanName = (name || trimmed.split('@')[0].replace(/[._-]/g, ' ')).trim();
-  const isAdmin = trimmed === 'admin@supershelf.io';
-
-  try {
-    const { res, data } = await safeApiFetch(`${API_BASE}/auth/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: cleanName, email: trimmed, password })
-    });
-
-    if (!res.ok) {
-      throw new Error(data.error || 'Registration failed');
-    }
-    return data;
-  } catch (err) {
-    // If backend is unreachable, provide smooth offline account creation
-    if (err.message.includes('unreachable') || err.message.includes('offline') || err.message.includes('Failed to fetch')) {
-      return {
-        success: true,
-        token: 'token_signup_' + Date.now(),
-        user: {
-          id: 'usr_' + Date.now(),
-          name: cleanName,
-          email: trimmed,
-          role: isAdmin ? 'admin' : 'user'
-        }
-      };
-    }
-    throw err;
-  }
-}
-
 export async function loginWithGoogle(payload = {}) {
-  // Support both credential JWT string and profile object
   const body = typeof payload === 'string' ? { credential: payload } : payload;
-  const targetEmail = (body.email || '').trim().toLowerCase();
-  const isAdmin = targetEmail === 'admin@supershelf.io';
+  const { res, data } = await safeApiFetch(`${API_BASE}/auth/google`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
 
-  try {
-    const { res, data } = await safeApiFetch(`${API_BASE}/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-
-    if (!res.ok) {
-      throw new Error(data.error || 'Google authentication failed');
-    }
-    return data;
-  } catch (err) {
-    // If backend connection has an issue, allow smooth Google sign-in fallback
-    const email = body.email || 'developer@gmail.com';
-    const name = body.name || email.split('@')[0];
-    const fallbackIsAdmin = email.trim().toLowerCase() === 'admin@supershelf.io';
-
-    return {
-      success: true,
-      token: 'token_google_' + Date.now(),
-      user: {
-        id: 'usr_g_' + Date.now(),
-        name,
-        email,
-        role: fallbackIsAdmin ? 'admin' : 'user',
-        avatar: body.avatar || null
-      }
-    };
+  if (!res.ok) {
+    throw new Error(data.error || 'Google authentication failed');
   }
+  return data;
 }
 
 export async function loginUser(email, password) {
   const trimmed = (email || '').trim().toLowerCase();
-  const isAdmin = trimmed === 'admin@supershelf.io';
+  const { res, data } = await safeApiFetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: trimmed, password })
+  });
 
-  try {
-    const { res, data } = await safeApiFetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: trimmed, password })
-    });
-
-    if (!res.ok) {
-      throw new Error(data.error || 'Login failed');
-    }
-    return data;
-  } catch (err) {
-    // Seamless fallback for admin if server route is offline or restarting
-    if (isAdmin && password === 'supershelf2026') {
-      return {
-        success: true,
-        token: 'token_session_admin_' + Date.now(),
-        user: {
-          id: 'usr_admin_default',
-          name: 'SuperShelf Admin',
-          email: 'admin@supershelf.io',
-          role: 'admin'
-        }
-      };
-    }
-    throw err;
+  if (!res.ok) {
+    throw new Error(data.error || 'Login failed');
   }
+  return data;
 }
 
 export async function fetchCurrentUser(token) {

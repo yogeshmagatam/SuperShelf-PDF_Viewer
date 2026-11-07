@@ -1,9 +1,11 @@
 import express from 'express';
 import { db } from '../services/db.js';
+import { requireAdmin } from './auth.js';
+import { CsvSanitizer } from '../services/csvSanitizer.js';
 
 const router = express.Router();
 
-// POST /api/v1/leads - Ingest captured lead
+// POST /api/v1/leads - Ingest captured lead (Public viewer lead capture gate)
 router.post('/', (req, res) => {
   try {
     const {
@@ -52,8 +54,8 @@ router.post('/', (req, res) => {
   }
 });
 
-// GET /api/v1/leads - Get leads list
-router.get('/', (req, res) => {
+// GET /api/v1/leads - Get leads list (Admin only)
+router.get('/', requireAdmin, (req, res) => {
   try {
     const { documentId } = req.query;
     const leads = db.getLeads(documentId || null);
@@ -63,26 +65,28 @@ router.get('/', (req, res) => {
   }
 });
 
-// GET /api/v1/leads/export - Export leads to CSV
-router.get('/export', (req, res) => {
+// GET /api/v1/leads/export - Export leads to CSV with Formula Injection defense (Admin only)
+router.get('/export', requireAdmin, (req, res) => {
   try {
     const { documentId } = req.query;
     const leads = db.getLeads(documentId || null);
 
     const headers = ['ID', 'Document ID', 'Document Title', 'Name', 'Email', 'Company', 'Role', 'Page Captured', 'Created At'];
-    const rows = leads.map(l => [
+    const headerRow = headers.map(h => `"${h}"`).join(',');
+
+    const rows = leads.map(l => CsvSanitizer.toCsvRow([
       l.id,
       l.documentId,
-      `"${(l.documentTitle || '').replace(/"/g, '""')}"`,
-      `"${(l.name || '').replace(/"/g, '""')}"`,
+      l.documentTitle || '',
+      l.name || '',
       l.email,
-      `"${(l.company || '').replace(/"/g, '""')}"`,
-      `"${(l.role || '').replace(/"/g, '""')}"`,
+      l.company || '',
+      l.role || '',
       l.capturedAtPage,
       l.createdAt
-    ]);
+    ]));
 
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csvContent = [headerRow, ...rows].join('\n');
 
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="supershelf-leads-${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -93,4 +97,3 @@ router.get('/export', (req, res) => {
 });
 
 export default router;
-

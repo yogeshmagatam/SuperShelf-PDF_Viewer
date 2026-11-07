@@ -107,7 +107,7 @@ export default function App() {
           expiresInSeconds: 3600,
           allowDownload: Boolean(doc.settings?.allowDownload),
           allowPrint: Boolean(doc.settings?.allowPrint),
-          userEmail: 'admin@supershelf.io',
+          userEmail: user?.email || 'name@example.com',
           watermarkText: doc.settings?.watermark?.enabled ? (doc.settings?.watermark?.text || 'CONFIDENTIAL') : ''
         });
         setViewerToken(tokenRes.token);
@@ -152,7 +152,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0f19] text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-[#0b0e14] text-slate-100 flex flex-col font-sans selection:bg-indigo-600 selection:text-white">
       {/* Top Navbar */}
       <Navbar
         activeTab={activeTab}
@@ -171,9 +171,9 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {loadingDocs ? (
           <div className="h-96 flex flex-col items-center justify-center gap-3">
-            <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-            <div className="text-xs font-mono text-slate-400 uppercase tracking-widest">
-              Connecting to SuperShelf Document Cloud...
+            <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+            <div className="text-xs font-mono text-slate-400">
+              Loading documents...
             </div>
           </div>
         ) : (
@@ -232,16 +232,16 @@ export default function App() {
 
       {/* Modal Viewer Preview */}
       {viewerDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-slate-950/85 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-6xl h-[92vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/80 animate-fade-in">
+          <div className="relative w-full max-w-6xl h-[92vh] bg-[#11141c] border border-[#1e2433] rounded-xl shadow-2xl flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between z-30">
+            <div className="px-4 py-2.5 bg-[#0e121a] border-b border-[#1e2433] flex items-center justify-between z-30">
               <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-lg bg-indigo-600/20 text-indigo-400 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-[#161a25] text-indigo-400 border border-[#232b3d] flex items-center justify-center">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs sm:text-sm font-bold text-white truncate max-w-sm sm:max-w-md">
+                  <h3 className="text-xs sm:text-sm font-semibold text-white truncate max-w-sm sm:max-w-md">
                     {viewerDoc.title}
                   </h3>
                   <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono">
@@ -259,7 +259,7 @@ export default function App() {
                   href={`/embed/${viewerDoc.id}?token=${viewerToken || ''}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden sm:flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-lg border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 transition"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-lg border border-[#1e2433] text-slate-300 hover:text-white hover:bg-[#161a25] transition"
                 >
                   <ExternalLink className="w-3 h-3 text-indigo-400" />
                   <span>Open Standalone Tab</span>
@@ -270,7 +270,7 @@ export default function App() {
                     setViewerDoc(null);
                     setViewerToken(null);
                   }}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#161a25] transition"
                 >
                   <X className="w-5 h-5" />
                 </button>

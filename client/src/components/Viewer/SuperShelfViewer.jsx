@@ -611,9 +611,26 @@ export default function SuperShelfViewer({
     };
   }, [docMeta, blurDocument, unblurDocument, sanitizeClipboard]);
 
+  // Origin validation helper for secure cross-frame messaging
+  const isAllowedOrigin = useCallback((origin) => {
+    if (!origin || origin === 'null') return false;
+    if (origin === window.location.origin) return true;
+    const allowed = docMeta?.settings?.allowedDomains || 'opencs.in';
+    const list = allowed.split(',').map(d => d.trim().replace(/^https?:\/\//, '')).filter(Boolean);
+    try {
+      const url = new URL(origin);
+      const host = url.hostname;
+      if (host === 'localhost' || host === '127.0.0.1') return true;
+      return list.some(d => host === d || host.endsWith('.' + d));
+    } catch {
+      return false;
+    }
+  }, [docMeta]);
+
   // 6. Handle postMessage incoming commands (from supershelf.js host SDK)
   useEffect(() => {
     const handleHostMessage = (e) => {
+      if (!isAllowedOrigin(e.origin)) return;
       if (!e.data || e.data.source !== 'supershelf-host') return;
       const { action, data } = e.data;
 
@@ -641,7 +658,7 @@ export default function SuperShelfViewer({
 
     window.addEventListener('message', handleHostMessage);
     return () => window.removeEventListener('message', handleHostMessage);
-  }, [numPages, handleSearch, blurDocument, unblurDocument]);
+  }, [numPages, handleSearch, blurDocument, unblurDocument, isAllowedOrigin]);
 
   // Lead Gate Check
   const isGated = () => {
@@ -660,12 +677,17 @@ export default function SuperShelfViewer({
     setIsLeadUnlocked(true);
     setUnlockedEmail(lead.email || '');
     if (onEvent) onEvent({ type: 'lead_captured', payload: lead });
-    if (window.parent && isEmbedded) {
-      window.parent.postMessage({
-        source: 'supershelf-viewer',
-        type: 'lead_captured',
-        payload: lead
-      }, '*');
+    if (window.parent && isEmbedded && document.referrer) {
+      try {
+        const refOrigin = new URL(document.referrer).origin;
+        if (isAllowedOrigin(refOrigin)) {
+          window.parent.postMessage({
+            source: 'supershelf-viewer',
+            type: 'lead_captured',
+            payload: lead
+          }, refOrigin);
+        }
+      } catch (_) {}
     }
   };
 
@@ -871,10 +893,10 @@ export default function SuperShelfViewer({
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="px-6 py-5 rounded-2xl bg-slate-900/95 border border-amber-500/40 shadow-2xl text-slate-200 text-xs sm:text-sm font-medium flex flex-col items-center gap-3 backdrop-blur-md max-w-sm"
+                  className="px-6 py-5 rounded-xl bg-[#11141c] border border-amber-500/40 shadow-2xl text-slate-200 text-xs sm:text-sm font-medium flex flex-col items-center gap-3 max-w-sm"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" />
                     <span className="font-semibold text-white">
                       {mobileHoldGuard
                         ? '📱 Hold Screen to Read (Anti-Screenshot Active)'
@@ -894,7 +916,7 @@ export default function SuperShelfViewer({
                         e.stopPropagation();
                         unblurDocument(true);
                       }}
-                      className="mt-1 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-lg shadow-indigo-600/30 transition flex items-center gap-2 cursor-pointer"
+                      className="mt-1 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded-lg text-xs font-medium transition flex items-center gap-2 cursor-pointer"
                     >
                       <span>Resume Reading</span>
                       <span className="text-[10px] opacity-75 font-mono">(or press Esc)</span>

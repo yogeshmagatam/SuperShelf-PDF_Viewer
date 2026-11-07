@@ -60,9 +60,9 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight">Engagement & Telemetry Analytics</h1>
+          <h1 className="text-xl font-bold text-white tracking-tight">Analytics & Telemetry</h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Real-time reader attention, page dwell times, drop-off funnels, and in-document searches
+            Reader attention, page dwell times, drop-off funnels, and in-document searches
           </p>
         </div>
 
@@ -72,7 +72,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
           <select
             value={selectedDocId || ''}
             onChange={(e) => setSelectedDocId(e.target.value)}
-            className="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"
+            className="px-3 py-1.5 bg-[#11141c] border border-[#1e2433] rounded-lg text-xs font-medium text-white focus:outline-none focus:border-indigo-500"
           >
             {documents.map(d => (
               <option key={d.id} value={d.id}>
@@ -85,44 +85,44 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800">
+        <div className="bg-[#11141c] p-4 rounded-xl border border-[#1e2433] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Total Views</span>
-            <div className="p-2 rounded-lg bg-indigo-600/20 text-indigo-400">
-              <Eye className="w-4 h-4" />
+            <div className="p-1.5 rounded-md bg-[#161a25] text-slate-300 border border-[#232b3d]">
+              <Eye className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl font-extrabold text-white mt-2">
+          <div className="text-2xl font-bold text-white mt-2">
             {docAnalytics?.viewCount ?? summary?.totalViews ?? 0}
           </div>
-          <span className="text-[11px] text-emerald-400 flex items-center gap-0.5 mt-1">
+          <span className="text-[11px] text-emerald-400 flex items-center gap-0.5 mt-1 font-medium">
             <ArrowUpRight className="w-3 h-3" /> +14.2% this week
           </span>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800">
+        <div className="bg-[#11141c] p-4 rounded-xl border border-[#1e2433] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Leads Captured</span>
-            <div className="p-2 rounded-lg bg-emerald-600/20 text-emerald-400">
-              <Users className="w-4 h-4" />
+            <div className="p-1.5 rounded-md bg-[#161a25] text-slate-300 border border-[#232b3d]">
+              <Users className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl font-extrabold text-white mt-2">
+          <div className="text-2xl font-bold text-white mt-2">
             {docAnalytics?.leadCount ?? summary?.totalLeads ?? 0}
           </div>
-          <span className="text-[11px] text-indigo-400 font-medium mt-1">
+          <span className="text-[11px] text-slate-400 font-medium mt-1">
             {docAnalytics?.conversionRate ?? summary?.conversionRate ?? '0.0%'} Conversion
           </span>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800">
+        <div className="bg-[#11141c] p-4 rounded-xl border border-[#1e2433] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Total Reading Time</span>
-            <div className="p-2 rounded-lg bg-purple-600/20 text-purple-400">
-              <Clock className="w-4 h-4" />
+            <div className="p-1.5 rounded-md bg-[#161a25] text-slate-300 border border-[#232b3d]">
+              <Clock className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl font-extrabold text-white mt-2">
+          <div className="text-2xl font-bold text-white mt-2">
             {summary?.totalReadTimeMinutes || 342}m
           </div>
           <span className="text-[11px] text-slate-400 mt-1">
@@ -130,37 +130,37 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
           </span>
         </div>
 
-        <div className="glass-panel p-4 rounded-2xl border border-slate-800">
+        <div className="bg-[#11141c] p-4 rounded-xl border border-[#1e2433] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Delivery Mode</span>
-            <div className="p-2 rounded-lg bg-blue-600/20 text-blue-400">
-              <Globe className="w-4 h-4" />
+            <div className="p-1.5 rounded-md bg-[#161a25] text-slate-300 border border-[#232b3d]">
+              <Globe className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-lg font-bold text-white mt-2 truncate">
-            SuperShelf Global CDN
+          <div className="text-base font-semibold text-white mt-2 truncate">
+            SuperShelf Edge CDN
           </div>
           <span className="text-[11px] text-emerald-400 font-mono mt-1">
-            Sub-200ms TTFB Edge Cache
+            Sub-200ms TTFB
           </span>
         </div>
       </div>
 
       {/* Main Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Time Spent Per Page Bar Chart */}
-        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
+        <div className="bg-[#11141c] p-5 rounded-xl border border-[#1e2433] shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <Clock className="w-4 h-4 text-indigo-400" />
-                Reader Attention & Dwell Time Per Page
+              <h3 className="font-semibold text-sm text-white flex items-center gap-2">
+                <Clock className="w-4 h-4 text-slate-400" />
+                Reader Attention Per Page
               </h3>
               <p className="text-[11px] text-slate-400">
                 Average seconds readers spend analyzing each page
               </p>
             </div>
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#161a25] text-slate-300 border border-[#232b3d]">
               Seconds / Page
             </span>
           </div>
@@ -169,14 +169,14 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
             {docAnalytics?.pageDurations ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={docAnalytics.pageDurations} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e2433" />
                   <XAxis dataKey="page" stroke="#64748b" fontSize={11} />
                   <YAxis stroke="#64748b" fontSize={11} unit="s" />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '12px' }}
+                    contentStyle={{ backgroundColor: '#11141c', borderColor: '#1e2433', borderRadius: '8px', fontSize: '12px' }}
                     itemStyle={{ color: '#818cf8' }}
                   />
-                  <Bar dataKey="avgSeconds" fill="#6366f1" radius={[6, 6, 0, 0]} name="Avg Seconds" />
+                  <Bar dataKey="avgSeconds" fill="#4f46e5" radius={[4, 4, 0, 0]} name="Avg Seconds" />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -188,18 +188,18 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
         </div>
 
         {/* Reader Retention & Drop-Off Funnel */}
-        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
+        <div className="bg-[#11141c] p-5 rounded-xl border border-[#1e2433] shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <TrendingDown className="w-4 h-4 text-emerald-400" />
-                Reader Drop-Off Retention Funnel
+              <h3 className="font-semibold text-sm text-white flex items-center gap-2">
+                <TrendingDown className="w-4 h-4 text-slate-400" />
+                Reader Retention Funnel
               </h3>
               <p className="text-[11px] text-slate-400">
                 Percentage of readers who advance through each page
               </p>
             </div>
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#161a25] text-slate-300 border border-[#232b3d]">
               Retention %
             </span>
           </div>
@@ -210,18 +210,18 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                 <AreaChart data={docAnalytics.dropOffFunnel} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorRetention" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
                       <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e2433" />
                   <XAxis dataKey="page" stroke="#64748b" fontSize={11} />
                   <YAxis stroke="#64748b" fontSize={11} unit="%" domain={[0, 100]} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '12px' }}
+                    contentStyle={{ backgroundColor: '#11141c', borderColor: '#1e2433', borderRadius: '8px', fontSize: '12px' }}
                     itemStyle={{ color: '#34d399' }}
                   />
-                  <Area type="monotone" dataKey="retentionPct" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorRetention)" name="Retention %" />
+                  <Area type="monotone" dataKey="retentionPct" stroke="#10b981" strokeWidth={1.5} fillOpacity={1} fill="url(#colorRetention)" name="Retention %" />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -234,26 +234,26 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
       </div>
 
       {/* Lower Row: In-Document Searches + Devices & Geography */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Top Search Terms */}
-        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3">
-          <h3 className="font-bold text-sm text-white flex items-center gap-2">
-            <Search className="w-4 h-4 text-indigo-400" />
-            Top In-Document Searches
+        <div className="bg-[#11141c] p-5 rounded-xl border border-[#1e2433] shadow-sm space-y-3">
+          <h3 className="font-semibold text-sm text-white flex items-center gap-2">
+            <Search className="w-4 h-4 text-slate-400" />
+            Top Searches
           </h3>
           <p className="text-[11px] text-slate-400">
-            Terms prospects searched for inside the viewer
+            Terms searched inside the viewer
           </p>
 
-          <div className="space-y-2 pt-2">
+          <div className="space-y-2 pt-1">
             {docAnalytics?.topSearches && docAnalytics.topSearches.length > 0 ? (
               docAnalytics.topSearches.map((s, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs"
+                  className="flex items-center justify-between p-2 rounded-lg bg-[#0e121a] border border-[#1e2433] text-xs"
                 >
                   <span className="font-mono text-slate-300">"{s.query}"</span>
-                  <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-[10px]">
+                  <span className="px-2 py-0.5 rounded bg-[#161a25] text-slate-300 font-medium text-[10px] border border-[#232b3d]">
                     {s.count} searches
                   </span>
                 </div>
@@ -265,24 +265,24 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
         </div>
 
         {/* Device Breakdown */}
-        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3">
-          <h3 className="font-bold text-sm text-white flex items-center gap-2">
-            <Monitor className="w-4 h-4 text-indigo-400" />
-            Viewer Device Breakdown
+        <div className="bg-[#11141c] p-5 rounded-xl border border-[#1e2433] shadow-sm space-y-3">
+          <h3 className="font-semibold text-sm text-white flex items-center gap-2">
+            <Monitor className="w-4 h-4 text-slate-400" />
+            Devices
           </h3>
           <p className="text-[11px] text-slate-400">
             Hardware platforms reading your documents
           </p>
 
-          <div className="space-y-3 pt-3 text-xs">
+          <div className="space-y-3 pt-2 text-xs">
             <div>
               <div className="flex items-center justify-between text-slate-300 mb-1">
                 <span className="flex items-center gap-1.5">
-                  <Monitor className="w-3.5 h-3.5 text-indigo-400" /> Desktop
+                  <Monitor className="w-3.5 h-3.5 text-slate-400" /> Desktop
                 </span>
                 <span className="font-semibold text-white">72%</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                 <div className="h-full bg-indigo-500 rounded-full" style={{ width: '72%' }} />
               </div>
             </div>
@@ -290,11 +290,11 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
             <div>
               <div className="flex items-center justify-between text-slate-300 mb-1">
                 <span className="flex items-center gap-1.5">
-                  <Smartphone className="w-3.5 h-3.5 text-emerald-400" /> Mobile
+                  <Smartphone className="w-3.5 h-3.5 text-slate-400" /> Mobile
                 </span>
                 <span className="font-semibold text-white">22%</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                 <div className="h-full bg-emerald-500 rounded-full" style={{ width: '22%' }} />
               </div>
             </div>
@@ -302,11 +302,11 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
             <div>
               <div className="flex items-center justify-between text-slate-300 mb-1">
                 <span className="flex items-center gap-1.5">
-                  <Tablet className="w-3.5 h-3.5 text-amber-400" /> Tablet
+                  <Tablet className="w-3.5 h-3.5 text-slate-400" /> Tablet
                 </span>
                 <span className="font-semibold text-white">6%</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                 <div className="h-full bg-amber-500 rounded-full" style={{ width: '6%' }} />
               </div>
             </div>
@@ -314,31 +314,31 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
         </div>
 
         {/* Global Edge Distribution */}
-        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3">
-          <h3 className="font-bold text-sm text-white flex items-center gap-2">
-            <Globe className="w-4 h-4 text-emerald-400" />
-            Geographic CDN Ingestion
+        <div className="bg-[#11141c] p-5 rounded-xl border border-[#1e2433] shadow-sm space-y-3">
+          <h3 className="font-semibold text-sm text-white flex items-center gap-2">
+            <Globe className="w-4 h-4 text-slate-400" />
+            Regions
           </h3>
           <p className="text-[11px] text-slate-400">
             Top origin regions accessing this document
           </p>
 
-          <div className="space-y-2 pt-2 text-xs">
-            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <span className="text-slate-300">United States (West / East)</span>
-              <span className="font-bold text-white">48%</span>
+          <div className="space-y-2 pt-1 text-xs">
+            <div className="flex items-center justify-between p-2 rounded-lg bg-[#0e121a] border border-[#1e2433]">
+              <span className="text-slate-300">United States</span>
+              <span className="font-medium text-white">48%</span>
             </div>
-            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <span className="text-slate-300">Europe (Frankfurt / London)</span>
-              <span className="font-bold text-white">28%</span>
+            <div className="flex items-center justify-between p-2 rounded-lg bg-[#0e121a] border border-[#1e2433]">
+              <span className="text-slate-300">Europe</span>
+              <span className="font-medium text-white">28%</span>
             </div>
-            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <span className="text-slate-300">Asia-Pacific (Tokyo / Singapore)</span>
-              <span className="font-bold text-white">18%</span>
+            <div className="flex items-center justify-between p-2 rounded-lg bg-[#0e121a] border border-[#1e2433]">
+              <span className="text-slate-300">Asia-Pacific</span>
+              <span className="font-medium text-white">18%</span>
             </div>
-            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <span className="text-slate-300">Other / Direct Subnets</span>
-              <span className="font-bold text-white">6%</span>
+            <div className="flex items-center justify-between p-2 rounded-lg bg-[#0e121a] border border-[#1e2433]">
+              <span className="text-slate-300">Other</span>
+              <span className="font-medium text-white">6%</span>
             </div>
           </div>
         </div>

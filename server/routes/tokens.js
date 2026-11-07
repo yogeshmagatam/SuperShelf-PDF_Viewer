@@ -1,11 +1,37 @@
 import express from 'express';
 import { TokenService } from '../services/tokenService.js';
 import { db } from '../services/db.js';
+import { verifyAuthToken } from './auth.js';
+import { ApiKeyService } from '../services/apiKeyService.js';
 
 const router = express.Router();
+const apiKeyService = new ApiKeyService(db);
 
-// POST /api/v1/tokens/generate - Generate viewing token (Server SDK endpoint)
-router.post('/generate', (req, res) => {
+function requireTokenGenerationAuth(req, res, next) {
+  const authHeader = req.headers.authorization;
+  const rawToken = authHeader?.replace(/^Bearer\s+/i, '');
+  const apiKey = req.headers['x-api-key'] || (rawToken?.startsWith('ss_live_') ? rawToken : null);
+
+  if (apiKey && apiKeyService.validateKey(apiKey)) {
+    return next();
+  }
+
+  if (rawToken) {
+    const verified = verifyAuthToken(rawToken);
+    if (verified) {
+      req.user = verified;
+      return next();
+    }
+  }
+
+  return res.status(401).json({
+    success: false,
+    error: 'Authentication required to generate viewing tokens. Please provide a valid Bearer token or X-API-Key header.'
+  });
+}
+
+// POST /api/v1/tokens/generate - Generate viewing token (Requires Auth or API Key)
+router.post('/generate', requireTokenGenerationAuth, (req, res) => {
   try {
     const {
       documentId,
@@ -71,4 +97,3 @@ router.post('/verify', (req, res) => {
 });
 
 export default router;
-

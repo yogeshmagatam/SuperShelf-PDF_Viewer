@@ -41,17 +41,17 @@ export default function LeadsView({ documents }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight">Captured Leads</h1>
+          <h1 className="text-xl font-bold text-white tracking-tight">Captured Leads</h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Prospect contact details collected via SuperShelf upfront & preview lead gates
+            Prospect contact details collected via document lead gates
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <select
             value={selectedDocId}
             onChange={(e) => setSelectedDocId(e.target.value)}
-            className="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"
+            className="px-3 py-1.5 bg-[#11141c] border border-[#1e2433] rounded-lg text-xs font-medium text-white focus:outline-none focus:border-indigo-500"
           >
             <option value="">All Documents ({documents.length})</option>
             {documents.map((d) => (
@@ -63,7 +63,7 @@ export default function LeadsView({ documents }) {
 
           <button
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-indigo-600/30 transition"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition shadow-sm"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
@@ -72,20 +72,20 @@ export default function LeadsView({ documents }) {
       </div>
 
       {/* Leads Table */}
-      <div className="glass-panel rounded-2xl border border-slate-800/80 overflow-hidden shadow-xl">
+      <div className="bg-[#11141c] rounded-xl border border-[#1e2433] overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-950/70 border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider text-[10px]">
+            <thead className="bg-[#0e121a] border-b border-[#1e2433] text-slate-400 font-medium uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="px-5 py-3.5">Prospect</th>
-                <th className="px-5 py-3.5">Company & Role</th>
-                <th className="px-5 py-3.5">Document</th>
-                <th className="px-5 py-3.5">Gate Point</th>
-                <th className="px-5 py-3.5">Captured</th>
-                <th className="px-5 py-3.5 text-right">Action</th>
+                <th className="px-5 py-3">Prospect</th>
+                <th className="px-5 py-3">Company & Role</th>
+                <th className="px-5 py-3">Document</th>
+                <th className="px-5 py-3">Gate Point</th>
+                <th className="px-5 py-3">Captured</th>
+                <th className="px-5 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-[#1e2433]">
               {leads.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
@@ -95,11 +95,11 @@ export default function LeadsView({ documents }) {
                 </tr>
               ) : (
                 leads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-slate-800/40 transition">
+                  <tr key={lead.id} className="hover:bg-[#151924] transition duration-150">
                     <td className="px-5 py-3.5">
-                      <div className="font-bold text-white text-xs">{lead.name || 'Anonymous Reader'}</div>
+                      <div className="font-semibold text-white text-xs">{lead.name || 'Anonymous Reader'}</div>
                       <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1 mt-0.5">
-                        <Mail className="w-3 h-3 text-indigo-400" />
+                        <Mail className="w-3 h-3 text-slate-400" />
                         <span>{lead.email}</span>
                       </div>
                     </td>

@@ -97,7 +97,7 @@ d:\supershelf\
 │       ├── components/
 │       │   ├── Navbar.jsx       # Top navigation header & user profile
 │       │   ├── Auth/
-│       │   │   └── LoginView.jsx         # Sign In / Sign Up with Google OAuth
+│       │   │   └── LoginView.jsx         # Enterprise Sign In & Google OAuth (Public Sign Up disabled)
 │       │   ├── Dashboard/
 │       │   │   ├── DocumentList.jsx      # Document catalog & DRM settings modal
 │       │   │   ├── AnalyticsView.jsx     # Visual charts for dwell time & retention
@@ -199,7 +199,7 @@ SuperShelf can be embedded anywhere on the web using the universal SDK in `sdk/s
 
 ## 🧭 Where to Go to Make Changes
 
-- **Change Login, Registration or Google OAuth**: Edit [`client/src/components/Auth/LoginView.jsx`](file:///d:/supershelf/client/src/components/Auth/LoginView.jsx) and [`server/routes/auth.js`](file:///d:/supershelf/server/routes/auth.js).
+- **Change Login, Authentication or Google OAuth**: Edit [`client/src/components/Auth/LoginView.jsx`](file:///d:/supershelf/client/src/components/Auth/LoginView.jsx) and [`server/routes/auth.js`](file:///d:/supershelf/server/routes/auth.js).
 - **Modify PDF Viewing or DRM / Anti-Capture**: Edit [`client/src/components/Viewer/SuperShelfViewer.jsx`](file:///d:/supershelf/client/src/components/Viewer/SuperShelfViewer.jsx).
 - **Edit Viewer Toolbar Controls**: Edit [`client/src/components/Viewer/ViewerToolbar.jsx`](file:///d:/supershelf/client/src/components/Viewer/ViewerToolbar.jsx).
 - **Adjust Watermark Styling or Angle**: Edit [`client/src/components/Viewer/WatermarkOverlay.jsx`](file:///d:/supershelf/client/src/components/Viewer/WatermarkOverlay.jsx).

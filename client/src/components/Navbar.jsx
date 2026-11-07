@@ -28,26 +28,26 @@ export default function Navbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-slate-900/95 border-b border-slate-800 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 w-full bg-[#0e121b] border-b border-[#1e2433]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between gap-4">
         {/* Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 ring-1 ring-white/20">
-            <Layers className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+            <Layers className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-extrabold text-lg text-white tracking-tight">SuperShelf</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold">
-                v1.0 CLOUD
+              <span className="font-bold text-base text-white tracking-tight">SuperShelf</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700 font-medium">
+                Cloud
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">Hosted PDF Cloud • Secure Viewer • Analytics</p>
+            <p className="text-[11px] text-slate-400 hidden sm:block">Hosted PDF Engine & Viewer</p>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="hidden md:flex items-center gap-1 bg-slate-950/60 p-1 rounded-xl border border-slate-800">
+        <nav className="hidden md:flex items-center gap-1 bg-[#131722] p-1 rounded-lg border border-[#1e2433]">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -55,10 +55,10 @@ export default function Navbar({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition ${
                   isActive
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -74,7 +74,7 @@ export default function Navbar({
             onClick={onOpenViewerDemo}
             className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-indigo-400" />
+            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
             <span>Viewer Demo</span>
           </button>
 
@@ -82,9 +82,9 @@ export default function Navbar({
           {user?.role === 'admin' && (
             <button
               onClick={onOpenUpload}
-              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30 transition duration-150"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 shadow-sm transition"
             >
-              <Upload className="w-4 h-4" />
+              <Upload className="w-3.5 h-3.5" />
               <span>Upload PDF</span>
             </button>
           )}
@@ -93,13 +93,11 @@ export default function Navbar({
           {user && (
             <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
               <div className="hidden lg:flex flex-col text-right">
-                <span className="text-xs font-bold text-white leading-tight truncate max-w-[140px]" title={user.email}>
+                <span className="text-xs font-semibold text-white leading-tight truncate max-w-[140px]" title={user.email}>
                   {user.name || user.email}
                 </span>
-                <span className={`text-[10px] font-mono uppercase tracking-wider font-semibold ${
-                  user.role === 'admin' ? 'text-indigo-400' : 'text-emerald-400'
-                }`}>
-                  {user.role === 'admin' ? 'SuperShelf Admin' : 'Member / Reader'}
+                <span className="text-[10px] font-mono text-slate-400">
+                  {user.role === 'admin' ? 'Admin' : 'Member'}
                 </span>
               </div>
 
