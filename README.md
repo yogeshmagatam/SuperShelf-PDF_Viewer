@@ -93,17 +93,26 @@ npm start
 The server will boot on `http://localhost:4000`, seed demo documents, and serve the dashboard, API, and SDK!
 
 ### 2. Available Endpoints & Pages
-- **Web Dashboard**: `http://localhost:4000`
+- **SuperShelf Web Dashboard**: `http://localhost:4000`
 - **Client Embed SDK**: `http://localhost:4000/sdk/supershelf.js`
 - **External Partner Website Demo**: `http://localhost:4000/demo/index.html`
 - **Standalone Embed Viewer Route**: `http://localhost:4000/embed/:documentId`
 - **API Health**: `http://localhost:4000/api/health`
 
-### 3. Run Automated Tests
+### 3. Start the Separate LMS Application (EduSphere LMS)
+The LMS is an independent third-party application running on Port 5000, communicating with SuperShelf solely via the API key:
 ```bash
-node test_supershelf.js
+npm run lms
 ```
-Runs 20 automated tests validating token signatures, DRM policies, lead captures, and AI document chat.
+- **EduSphere LMS Application**: `http://localhost:5000`
+- Configured with `SUPERSHELF_API_KEY=ss_live_64656661756c745f73757065725f7368`
+- Demonstrates e-books catalog retrieval and secure viewer embedding with allocated permissions.
+
+### 4. Run Automated Tests
+```bash
+npm test
+```
+Runs 115 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
 
 ---
 

@@ -229,6 +229,7 @@
       if (config.darkMode !== undefined) params.set('darkMode', String(config.darkMode));
       if (config.primaryColor) params.set('primaryColor', encodeURIComponent(config.primaryColor));
       if (config.allowDownload !== undefined) params.set('allowDownload', String(config.allowDownload));
+      if (config.allowPrint !== undefined) params.set('allowPrint', String(config.allowPrint));
       if (config.watermark) params.set('watermark', encodeURIComponent(config.watermark));
       if (config.showToolbar !== undefined) params.set('showToolbar', String(config.showToolbar));
 

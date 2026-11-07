@@ -4,10 +4,11 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node test_supershelf.js && node test_security_solid.js",
+    "test": "node test_supershelf.js && node test_security_solid.js && node test_lms_integration.js",
     "install:all": "cd server && npm install && cd ../client && npm install",
     "server": "cd server && npm start",
     "client": "cd client && npm run dev",
-    "build:client": "cd client && npm run build"
+    "build:client": "cd client && npm run build",
+    "lms": "node lms/server.js"
   }
 }

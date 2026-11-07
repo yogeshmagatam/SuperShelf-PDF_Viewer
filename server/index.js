@@ -19,11 +19,11 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Enable CORS for all client domains
+// Enable CORS for all client domains (including LMS and external portals)
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'ngrok-skip-browser-warning']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-API-Key', 'x-api-key', 'ngrok-skip-browser-warning']
 }));
 
 // Embed Security Headers: Allow embedding inside https://opencs.in and localhost

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EduSphere LMS — Academic Course & E-Book Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+              950: '#1e1b4b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Load SuperShelf Embed SDK -->
+  <script src="/sdk/supershelf.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top LMS Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Brand & Academy Logo -->
+      <div class="flex items-center gap-3">
+        <a href="#library" class="flex items-center gap-2.5 group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 p-0.5 shadow-md shadow-indigo-500/20 group-hover:scale-105 transition">
+            <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+              <i data-lucide="graduation-cap" class="w-5 h-5 text-indigo-400"></i>
+            </div>
+          </div>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base font-extrabold tracking-tight text-white group-hover:text-indigo-300 transition">EduSphere</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">LMS</span>
+            </div>
+            <span class="text-[10px] font-medium text-slate-400 tracking-wide">Enterprise Academic Portal</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Main Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1">
+        <button id="nav-btn-library" onclick="navigateTo('library')" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition active bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>E-Books Library</span>
+          <span id="nav-ebooks-count" class="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-500/30 text-indigo-200">...</span>
+        </button>
+        <button id="nav-btn-courses" onclick="navigateTo('courses')" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/60">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span>Enrolled Courses</span>
+        </button>
+      </nav>
+
+      <!-- Student Profile -->
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
+          <div class="w-7 h-7 rounded-lg bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center font-bold text-xs text-indigo-300">
+            AR
+          </div>
+          <div class="hidden sm:flex flex-col text-left">
+            <span class="text-xs font-bold text-white leading-tight">Alex Rivera</span>
+            <span class="text-[10px] text-slate-400">Student • ID: LMS-9402</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- MAIN LMS CONTENT WRAPPER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. E-BOOKS SECTION (Primary LMS Tab) -->
+    <section id="view-library" class="space-y-6">
+      
+      <!-- Section Header -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs font-mono font-semibold">
+              ACADEMY DIGITAL LIBRARY
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Course E-Books & Textbooks</h1>
+          <p class="text-sm text-slate-400 mt-1">
+            Access assigned textbooks and reading materials for your enrolled academic courses.
+          </p>
+        </div>
+
+        <!-- Library Quick Stats -->
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 flex items-center gap-3 shadow-sm">
+            <div class="p-2 rounded-lg bg-indigo-600/10 text-indigo-400 border border-indigo-500/20">
+              <i data-lucide="book" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="text-xs text-slate-400">Total E-Books</div>
+              <div id="stat-total-ebooks" class="text-sm font-bold text-white">...</div>
+            </div>
+          </div>
+
+          <button onclick="refreshEbooks()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Refresh E-Books Catalog">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Category Filters -->
+      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+          
+          <!-- Search Bar -->
+          <div class="relative w-full sm:w-96">
+            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input 
+              id="ebook-search-input" 
+              type="text" 
+              placeholder="Search by title, author, course code..." 
+              oninput="handleEbookSearch(this.value)"
+              class="w-full pl-10 pr-4 py-2 bg-slate-950 rounded-xl border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition font-sans"
+            />
+          </div>
+
+          <!-- Layout Grid / List View Toggle -->
+          <div class="flex items-center p-1 bg-slate-950 rounded-xl border border-slate-800">
+            <button id="view-mode-grid" onclick="setViewMode('grid')" class="p-1.5 rounded-lg bg-indigo-600 text-white transition" title="Grid View">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            </button>
+            <button id="view-mode-list" onclick="setViewMode('list')" class="p-1.5 rounded-lg text-slate-400 hover:text-white transition" title="List View">
+              <i data-lucide="list" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Category Pills -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs" id="category-pills">
+          <button onclick="setCategory('all')" class="category-pill px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium transition active">
+            All Disciplines
+          </button>
+          <button onclick="setCategory('cybersecurity')" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition">
+            Computer Science & Security
+          </button>
+          <button onclick="setCategory('business')" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition">
+            Business & Finance
+          </button>
+          <button onclick="setCategory('cloud')" class="category-pill px-3 py-1 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition">
+            Software Engineering
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading Indicator -->
+      <div id="ebooks-loading" class="py-16 text-center space-y-3">
+        <div class="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <p class="text-xs font-mono text-slate-400 uppercase tracking-widest">
+          Loading Assigned Course E-Books...
+        </p>
+      </div>
+
+      <!-- E-Books Grid Container -->
+      <div id="ebooks-grid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Rendered dynamically via app.js -->
+      </div>
+
+      <!-- E-Books List Container -->
+      <div id="ebooks-list" class="hidden overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-xl">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-950/80 border-b border-slate-800 text-slate-400 uppercase font-mono text-[10px] tracking-wider">
+            <tr>
+              <th class="px-5 py-3">E-Book Title & Course</th>
+              <th class="px-5 py-3">Pages & Size</th>
+              <th class="px-5 py-3">Reading Progress</th>
+              <th class="px-5 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="ebooks-list-body" class="divide-y divide-slate-800/60 font-sans">
+            <!-- Rendered dynamically via app.js -->
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+
+    <!-- 2. SUPERSHELF VIEWER READER VIEW (Shown when eBook is clicked) -->
+    <section id="view-reader" class="hidden space-y-4 animate-fade-in">
+      
+      <!-- Top Reader Header -->
+      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl flex items-center justify-between gap-3">
+        
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="closeReader()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back to Library</span>
+          </button>
+          <div class="h-6 w-px bg-slate-800 shrink-0"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="reader-course-tag" class="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/30">
+                CS-702
+              </span>
+            </div>
+            <h2 id="reader-doc-title" class="text-base sm:text-lg font-bold text-white truncate max-w-md sm:max-w-xl">
+              Enterprise Security & Zero-Trust Whitepaper
+            </h2>
+          </div>
+        </div>
+
+        <button onclick="toggleReaderSidebar()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="book-marked" class="w-3.5 h-3.5 text-indigo-400"></i>
+          <span>Study Companion</span>
+        </button>
+
+      </div>
+
+      <!-- Main Reader Layout: SuperShelf Viewer + Study Companion Drawer -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4" style="min-height: 780px;">
+        
+        <!-- Viewer Mount Container -->
+        <div id="viewer-column" class="lg:col-span-3 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-900 relative flex flex-col">
+          
+          <!-- SuperShelf Viewer Embed Target -->
+          <div id="supershelf-lms-viewer-mount" class="w-full flex-1" style="min-height: 740px;">
+            <!-- SuperShelf(config, '#supershelf-lms-viewer-mount') mounts here -->
+          </div>
+
+        </div>
+
+        <!-- LMS Reading Companion Sidebar -->
+        <div id="reader-sidebar" class="lg:col-span-1 rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between space-y-4 shadow-xl">
+          
+          <div class="space-y-4">
+            <!-- Sidebar Header -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="bookmark" class="w-4 h-4 text-indigo-400"></i>
+                Study Companion
+              </span>
+              <span id="session-dwell-timer" class="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                00:00
+              </span>
+            </div>
+
+            <!-- Reading Progress Widget -->
+            <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Current Position:</span>
+                <span id="reader-page-indicator" class="font-mono font-bold text-white">Page 1 of 5</span>
+              </div>
+              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                <div id="reader-progress-bar" class="bg-indigo-500 h-full transition-all duration-300" style="width: 20%;"></div>
+              </div>
+            </div>
+
+            <!-- Chapter Syllabus -->
+            <div class="space-y-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Chapter Syllabus</span>
+              <div id="reader-toc-list" class="space-y-1 text-xs">
+                <!-- Dynamically generated TOC -->
+              </div>
+            </div>
+
+            <!-- Student Personal Notes -->
+            <div class="space-y-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">My Study Notes</span>
+              <textarea 
+                id="student-notes-area" 
+                rows="4" 
+                placeholder="Take personal revision notes for this chapter..." 
+                class="w-full p-2.5 bg-slate-950 rounded-xl border border-slate-800 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-sans"
+              ></textarea>
+              <button onclick="saveStudentNotes()" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-indigo-300 font-medium border border-slate-700 transition flex items-center justify-center gap-1">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>Save Notes</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
+            <div class="font-semibold text-white">Hardware Canvas Security</div>
+            <div>Document pages are rendered into hardware-accelerated canvas. Raw files are not exposed to the browser.</div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- 3. ENROLLED COURSES TAB -->
+    <section id="view-courses" class="hidden space-y-6">
+      <div class="pb-4 border-b border-slate-800">
+        <h1 class="text-2xl font-bold text-white">My Academic Courses</h1>
+        <p class="text-sm text-slate-400">Enrolled curricula and attached digital course textbooks.</p>
+      </div>
+      <div id="courses-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Rendered by app.js -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="mt-auto border-t border-slate-800/80 bg-slate-900/60 py-4 px-4 text-center text-xs text-slate-500 font-mono">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>EduSphere LMS Academic Platform • Enterprise University Edition</div>
+      <div class="text-slate-500">EduSphere v2.4 Enterprise</div>
+    </div>
+  </footer>
+
+  <!-- LMS Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

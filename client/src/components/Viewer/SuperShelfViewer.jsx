@@ -18,6 +18,7 @@ export default function SuperShelfViewer({
   initialPage = 1,
   darkModeDefault = true,
   allowDownloadOverride = null,
+  allowPrintOverride = null,
   watermarkOverride = null,
   isEmbedded = false,
   onEvent = null
@@ -63,6 +64,58 @@ export default function SuperShelfViewer({
   const focusReturnTimeRef = useRef(0);
   const isMetaDownRef = useRef(false);
   const isShiftDownRef = useRef(false);
+
+  // Parse token payload for allocated permissions (HMAC token)
+  const tokenPayload = React.useMemo(() => {
+    if (!token || typeof token !== 'string') return null;
+    try {
+      const parts = token.split('.');
+      if (parts.length === 2) {
+        const jsonStr = atob(parts[0].replace(/-/g, '+').replace(/_/g, '/'));
+        return JSON.parse(jsonStr);
+      }
+    } catch (_) {}
+    return null;
+  }, [token]);
+
+  // Compute allocated watermark: token payload > explicit override > doc settings
+  const isWatermarkConfigured = Boolean(docMeta?.settings?.watermark?.enabled);
+  const isExplicitlyDisabled = watermarkOverride === '' || watermarkOverride === 'false' || watermarkOverride === 'none';
+  const hasExplicitOverride = Boolean(watermarkOverride && watermarkOverride.trim() && !isExplicitlyDisabled);
+  const hasToken = Boolean(tokenPayload);
+  const hasTokenWatermark = Boolean(tokenPayload?.wm && tokenPayload.wm.trim());
+
+  // When a signed token is present, its allocated watermark setting takes priority.
+  // In the LMS, tokens have wm: '' and userEmail: '', completely disabling watermarks in LMS only.
+  const isWatermarkEnabled = isExplicitlyDisabled
+    ? false
+    : (hasToken ? hasTokenWatermark : (isWatermarkConfigured || hasExplicitOverride));
+
+  const watermarkText = isWatermarkEnabled
+    ? (tokenPayload?.wm || (hasExplicitOverride ? watermarkOverride : (docMeta?.settings?.watermark?.text || 'CONFIDENTIAL')))
+    : '';
+
+  const effectiveUserEmail = isWatermarkEnabled ? (tokenPayload?.email || unlockedEmail || '') : '';
+
+  // Compute allocated download permission:
+  let allowDownload = false;
+  if (tokenPayload && typeof tokenPayload.dl === 'boolean') {
+    allowDownload = tokenPayload.dl;
+  } else if (allowDownloadOverride !== null) {
+    allowDownload = Boolean(allowDownloadOverride) && Boolean(docMeta?.settings?.allowDownload);
+  } else {
+    allowDownload = Boolean(docMeta?.settings?.allowDownload);
+  }
+
+  // Compute allocated print permission:
+  let allowPrint = false;
+  if (tokenPayload && typeof tokenPayload.pr === 'boolean') {
+    allowPrint = tokenPayload.pr;
+  } else if (allowPrintOverride !== null) {
+    allowPrint = Boolean(allowPrintOverride);
+  } else {
+    allowPrint = Boolean(docMeta?.settings?.allowPrint);
+  }
 
   // 1. Fetch document metadata & load PDF binary
   useEffect(() => {
@@ -450,11 +503,13 @@ export default function SuperShelfViewer({
         return false;
       }
 
-      // 7. Prevent Ctrl+P, Cmd+P (Print)
+      // 7. Check print permission (Ctrl+P, Cmd+P)
       if ((e.ctrlKey || e.metaKey) && (key === 'p' || key === 'P' || keyCode === 80)) {
-        e.preventDefault();
-        alert('SuperShelf Security: Printing is disabled for this document.');
-        return false;
+        if (!allowPrint) {
+          e.preventDefault();
+          alert('SuperShelf Security: Printing is disabled for this document by allocated permissions.');
+          return false;
+        }
       }
       // 8. Prevent Ctrl+S, Cmd+S (Save)
       if ((e.ctrlKey || e.metaKey) && (key === 's' || key === 'S' || keyCode === 83)) {
@@ -702,19 +757,6 @@ export default function SuperShelfViewer({
     }
   };
 
-  // Compute watermark: strictly follow document settings and user preference
-  const isWatermarkConfigured = Boolean(docMeta?.settings?.watermark?.enabled);
-  const hasExplicitOverride = Boolean(watermarkOverride && watermarkOverride.trim());
-  const isWatermarkEnabled = isWatermarkConfigured || hasExplicitOverride;
-
-  const watermarkText = isWatermarkEnabled
-    ? (hasExplicitOverride ? watermarkOverride : (docMeta?.settings?.watermark?.text || 'CONFIDENTIAL'))
-    : '';
-
-  // Download permission is strictly controlled by the SuperShelf user:
-  // If the SuperShelf user disables download in document settings, no client query param can force it open.
-  const allowDownload = Boolean(docMeta?.settings?.allowDownload) && (allowDownloadOverride !== false);
-
   // Access Denied / Auth Error UI
   if (authError) {
     return (
@@ -759,6 +801,7 @@ export default function SuperShelfViewer({
         searchMatchesCount={searchMatches.length}
         currentMatchIndex={currentMatchIndex}
         allowDownload={allowDownload}
+        allowPrint={allowPrint}
         onPrevPage={() => setCurrentPage(p => Math.max(1, p - 1))}
         onNextPage={() => setCurrentPage(p => Math.min(numPages, p + 1))}
         onSetPage={(page) => setCurrentPage(page)}
@@ -779,6 +822,9 @@ export default function SuperShelfViewer({
         onToggleDarkMode={() => setDarkMode(!darkMode)}
         onDownload={() => {
           window.open(getDownloadUrl(documentId, token), '_blank');
+        }}
+        onPrint={() => {
+          window.print();
         }}
       />
 
@@ -870,7 +916,7 @@ export default function SuperShelfViewer({
               {isWatermarkEnabled && (
                 <WatermarkOverlay
                   text={watermarkText}
-                  userEmail={unlockedEmail}
+                  userEmail={effectiveUserEmail}
                   opacity={docMeta?.settings?.watermark?.opacity || 0.16}
                   angle={docMeta?.settings?.watermark?.angle || -30}
                 />

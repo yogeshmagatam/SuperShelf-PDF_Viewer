@@ -3,7 +3,17 @@ import React from 'react';
 export default function WatermarkOverlay({ text, opacity = 0.15, angle = -30, userEmail = '' }) {
   if (!text || !text.trim()) return null;
 
+  // Suppress student watermark if present
+  if (
+    text.includes('Licensed Student copy') ||
+    text.includes('student@edusphere.edu') ||
+    (userEmail && userEmail.includes('student@edusphere.edu'))
+  ) {
+    return null;
+  }
+
   const displayText = userEmail ? `${userEmail} • ${text}` : text;
+  if (!displayText || !displayText.trim()) return null;
 
   // Repeat watermark pattern across canvas area
   return (

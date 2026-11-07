@@ -7,6 +7,7 @@ import {
   Maximize2,
   Minimize2,
   Download,
+  Printer,
   Search,
   LayoutGrid,
   Sun,
@@ -25,6 +26,7 @@ export default function ViewerToolbar({
   searchMatchesCount,
   currentMatchIndex,
   allowDownload,
+  allowPrint = false,
   onPrevPage,
   onNextPage,
   onSetPage,
@@ -43,7 +45,8 @@ export default function ViewerToolbar({
   onToggleFullscreen,
   isFullscreen,
   onToggleDarkMode,
-  onDownload
+  onDownload,
+  onPrint
 }) {
   return (
     <div className="w-full bg-[#0e121a] border-b border-[#1e2433] text-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 select-none">
@@ -149,6 +152,25 @@ export default function ViewerToolbar({
         >
           <Search className="w-4 h-4" />
         </button>
+
+        {/* Print button (Protected by SuperShelf DRM) */}
+        {allowPrint ? (
+          <button
+            onClick={onPrint}
+            className="p-1.5 rounded-lg border border-[#1e2433] hover:bg-[#161a25] text-indigo-400 hover:text-indigo-300 transition"
+            title="Print PDF (Allocated Permission: Allowed)"
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+        ) : (
+          <div
+            className="p-1.5 rounded-lg border border-[#1e2433] text-slate-500 cursor-not-allowed hidden sm:flex items-center gap-1"
+            title="Printing disabled by SuperShelf DRM Policy"
+          >
+            <Printer className="w-3.5 h-3.5 opacity-40" />
+            <span className="text-[9px] uppercase font-mono text-slate-600">No-Print</span>
+          </div>
+        )}
 
         {/* Download PDF button (Protected by SuperShelf DRM) */}
         {allowDownload ? (

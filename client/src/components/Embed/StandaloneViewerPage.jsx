@@ -7,6 +7,7 @@ export default function StandaloneViewerPage({ documentId }) {
   const token = urlParams.get('token') || null;
   const darkMode = urlParams.get('darkMode') !== 'false';
   const allowDownload = urlParams.has('allowDownload') ? urlParams.get('allowDownload') === 'true' : null;
+  const allowPrint = urlParams.has('allowPrint') ? urlParams.get('allowPrint') === 'true' : null;
   const watermark = urlParams.get('watermark') || null;
   const isEmbedded = urlParams.get('embedded') === 'true' || window.self !== window.top;
 
@@ -17,6 +18,7 @@ export default function StandaloneViewerPage({ documentId }) {
         token={token}
         darkModeDefault={darkMode}
         allowDownloadOverride={allowDownload}
+        allowPrintOverride={allowPrint}
         watermarkOverride={watermark}
         isEmbedded={isEmbedded}
       />
