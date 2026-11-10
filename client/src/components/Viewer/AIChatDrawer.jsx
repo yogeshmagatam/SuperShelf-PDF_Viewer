@@ -1,6 +1,29 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, X, Send, BookOpen, Bot, User, CornerDownRight } from 'lucide-react';
-import { askAiChat } from '../../lib/api';
+import { askAiChatStream } from '../../lib/api';
+
+// Renders **bold** and turns [p3] page markers into buttons that jump to that page.
+function renderAnswer(text, onJump) {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|\[\s*p(?:ages?)?\.?\s*\d+\s*\])/gi);
+  return parts.map((part, i) => {
+    const bold = part.match(/^\*\*([^*]+)\*\*$/);
+    if (bold) return <strong key={i} className="font-semibold text-white">{bold[1]}</strong>;
+    const page = part.match(/^\[\s*p(?:ages?)?\.?\s*(\d+)\s*\]$/i);
+    if (page && onJump) {
+      const n = parseInt(page[1], 10);
+      return (
+        <button
+          key={i}
+          onClick={() => onJump(n)}
+          className="mx-0.5 px-1 py-px rounded bg-[#11141c] text-indigo-300 hover:bg-[#1e2433] border border-[#232b3d] text-[10px] font-medium align-baseline transition"
+        >
+          p.{n}
+        </button>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
 
 export default function AIChatDrawer({
   documentId,
@@ -13,19 +36,23 @@ export default function AIChatDrawer({
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      text: `Hello! I am your **SuperShelf AI Assistant**. Ask me anything about **${documentTitle || 'this document'}**, request a summary, or ask me to explain specific concepts!`,
-      citations: [1]
+      text: `Hello! Ask me anything about **${documentTitle || 'this document'}**. My answers come from the document text and point to the pages they came from.`,
+      citations: [],
+      greeting: true
     }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef(null);
+  const abortRef = useRef(null);
+
+  // Stop an in-flight answer if the drawer unmounts.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const quickPrompts = [
     'Summarize this document',
-    'How does token security work?',
-    'Explain the download prevention model',
-    'What are the key takeaways?'
+    'What are the key takeaways?',
+    'What should I read first?'
   ];
 
   useEffect(() => {
@@ -38,30 +65,29 @@ export default function AIChatDrawer({
     const q = (questionText || input).trim();
     if (!q || loading) return;
 
-    const userMsg = { role: 'user', text: q };
-    setMessages(prev => [...prev, userMsg]);
+    // Earlier turns give the assistant context for follow-up questions.
+    const history = messages
+      .filter((m) => !m.greeting && !m.error && m.text)
+      .map((m) => ({ role: m.role, content: m.text }));
+
+    setMessages((prev) => [...prev, { role: 'user', text: q }, { role: 'assistant', text: '', citations: [], streaming: true }]);
     setInput('');
     setLoading(true);
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const updateLast = (patch) =>
+      setMessages((prev) => prev.map((m, i) => (i === prev.length - 1 ? { ...m, ...(typeof patch === 'function' ? patch(m) : patch) } : m)));
+
     try {
-      const response = await askAiChat(documentId, q, [], token);
-      setMessages(prev => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: response.answer,
-          citations: response.citations || []
-        }
-      ]);
+      const result = await askAiChatStream(documentId, q, history, token, {
+        signal: controller.signal,
+        onDelta: (delta) => updateLast((m) => ({ text: m.text + delta }))
+      });
+      updateLast({ text: result.answer, citations: result.citations || [], streaming: false });
     } catch (err) {
-      setMessages(prev => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: `⚠️ Error fetching AI response: ${err.message}`,
-          citations: []
-        }
-      ]);
+      if (controller.signal.aborted) return;
+      updateLast({ text: err.message || 'Something went wrong. Please try again.', citations: [], streaming: false, error: true });
     } finally {
       setLoading(false);
     }
@@ -110,7 +136,8 @@ export default function AIChatDrawer({
               }`}
             >
               <div className="whitespace-pre-line font-normal">
-                {msg.text}
+                {msg.error ? <span className="text-red-300">{msg.text}</span> : renderAnswer(msg.text, onJumpToPage)}
+                {msg.streaming && <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-indigo-400 animate-pulse" />}
               </div>
 
               {msg.citations && msg.citations.length > 0 && (
@@ -137,7 +164,7 @@ export default function AIChatDrawer({
           </div>
         ))}
 
-        {loading && (
+        {loading && !messages[messages.length - 1]?.text && (
           <div className="flex gap-2.5 justify-start">
             <div className="w-7 h-7 rounded-full bg-[#161a25] text-indigo-400 border border-[#232b3d] flex items-center justify-center shrink-0">
               <Bot className="w-4 h-4" />
@@ -146,7 +173,7 @@ export default function AIChatDrawer({
               <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
               <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse delay-150" />
               <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse delay-300" />
-              <span className="ml-1">Analyzing document text...</span>
+              <span className="ml-1">Reading the document...</span>
             </div>
           </div>
         )}

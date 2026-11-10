@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { TokenService } from '../services/tokenService.js';
 import { getDocument } from '../repos/documents.js';
-import { requireAuthOrApiKey } from './auth.js';
+import { requireAccess } from './auth.js';
 import { validateBody } from '../http/validate.js';
 
 const router = express.Router();
@@ -20,7 +20,7 @@ const generateSchema = z.object({
 });
 
 // POST /api/v1/tokens/generate — create a viewing token for a document in the caller's organization
-router.post('/generate', requireAuthOrApiKey, validateBody(generateSchema), async (req, res, next) => {
+router.post('/generate', requireAccess('tokens:create'), validateBody(generateSchema), async (req, res, next) => {
   try {
     const { documentId, userEmail, watermarkText } = req.body;
     let { expiresInSeconds, allowDownload, allowPrint } = req.body;

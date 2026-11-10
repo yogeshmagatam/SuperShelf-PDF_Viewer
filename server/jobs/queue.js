@@ -64,7 +64,7 @@ export async function runOnce() {
   const log = logger.child({ jobId: job.id, jobType: job.type, attempt: job.attempts });
   try {
     if (!handler) throw new Error(`No handler registered for job type "${job.type}"`);
-    await handler(job.payload, { log });
+    await handler(job.payload, { log, attempt: job.attempts, maxAttempts: job.maxAttempts });
     await finish(job.id);
     log.debug('job done');
   } catch (err) {

@@ -10,7 +10,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const suites = ['test_supershelf.js', 'test_security_solid.js', 'test_lms_integration.js'];
+const suites = ['test_supershelf.js', 'test_security_solid.js', 'test_lms_integration.js', 'test_phase3.js'];
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'supershelf-test-'));
 let failed = false;

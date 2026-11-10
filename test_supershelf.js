@@ -1,6 +1,6 @@
 import { TokenService } from './server/services/tokenService.js';
 import { PdfService } from './server/services/pdfService.js';
-import { AiService } from './server/services/aiService.js';
+import { DocumentAssistant } from './server/services/aiService.js';
 
 console.log('=== SuperShelf Full-Stack Verification Suite ===\n');
 
@@ -134,7 +134,8 @@ async function runTests() {
 
   // Test 6: AI assistant
   console.log('\n6. Testing Document AI Assistant...');
-  const aiRes = await AiService.askDocument({
+  // No model configured in tests: the assistant answers with the best-matching passages.
+  const aiRes = await new DocumentAssistant({ llm: null, dailyQuestionLimit: 0 }).answer({
     doc: afterJob,
     question: 'How does token security work and what is the signature model?'
   });

@@ -110,6 +110,13 @@ The server boots on `http://localhost:4000`, applies database migrations, create
 - **External Partner Website Demo**: `http://localhost:4000/demo/index.html`
 - **Standalone Embed Viewer Route**: `http://localhost:4000/embed/:documentId`
 - **API Health**: `http://localhost:4000/api/health`
+- **API reference** (OpenAPI): `http://localhost:4000/api/docs`, spec at `/api/v1/openapi.json`
+
+#### Ask AI, webhooks and team (Phase 3)
+- **Ask AI.** The viewer's "Ask AI" button answers questions from the document's own text and cites pages (`[p3]` becomes a button that jumps there). Documents are split into searchable chunks when uploaded; each question retrieves the best matches and sends only those to Claude. Set `ANTHROPIC_API_KEY` to turn it on; without it the assistant shows the best-matching passages. Cost controls: `AI_EFFORT`, `AI_MAX_OUTPUT_TOKENS`, and `AI_DAILY_QUESTION_LIMIT` per organization (usage is stored in `ai_usage`).
+- **Webhooks** (Team tab, or `/api/v1/webhooks`): `lead.captured` and `document.ready`. Each delivery is signed with `X-SuperShelf-Signature: t=<unix>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret. Failed deliveries retry with increasing delays (6 attempts). In production, targets must be public https URLs.
+- **API key scopes**: `documents:read` and `tokens:create`. Create keys with only what an integration needs.
+- **Team and activity** (admin only): add people, change roles, and review an audit log of sensitive actions.
 
 ### 4. Start the Separate LMS Application (EduSphere LMS)
 The LMS is an independent third-party application running on Port 5000, communicating with SuperShelf solely via the API key:
@@ -124,7 +131,7 @@ npm run lms
 ```bash
 npm test
 ```
-Runs 190 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+Runs 221 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
 
 Tests run against an in-memory database and a throwaway data directory, so they never touch your real data. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
 

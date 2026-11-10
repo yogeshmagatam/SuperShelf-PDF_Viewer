@@ -9,7 +9,8 @@ import {
   Shield,
   FileText,
   LogOut,
-  User
+  User,
+  Settings
 } from 'lucide-react';
 
 export default function Navbar({
@@ -24,7 +25,8 @@ export default function Navbar({
     { id: 'documents', label: 'Documents', icon: FileText },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'leads', label: 'Leads Capture', icon: Users },
-    { id: 'developer', label: 'Developer & SDK', icon: Code2 }
+    { id: 'developer', label: 'Developer & SDK', icon: Code2 },
+    ...(user?.role === 'admin' ? [{ id: 'team', label: 'Team', icon: Settings }] : [])
   ];
 
   return (

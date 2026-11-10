@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
-  pgTable, text, integer, boolean, timestamp, jsonb, bigserial, primaryKey, index, uniqueIndex
+  pgTable, text, integer, boolean, timestamp, jsonb, bigserial, primaryKey, index, uniqueIndex, customType
 } from 'drizzle-orm/pg-core';
+
+const tsvector = customType({ dataType: () => 'tsvector' });
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -46,6 +48,8 @@ export const apiKeys = pgTable('api_keys', {
   name: text('name').notNull(),
   keyPrefix: text('key_prefix').notNull(),
   keyHash: text('key_hash').notNull(),
+  /** What the key may do: 'documents:read', 'tokens:create'. */
+  scopes: jsonb('scopes').notNull().default(['documents:read', 'tokens:create']),
   createdAt: createdAt(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true })
 }, t => [uniqueIndex('api_keys_hash_idx').on(t.keyHash), index('api_keys_org_idx').on(t.orgId)]);
@@ -104,6 +108,68 @@ export const analyticsEvents = pgTable('analytics_events', {
   location: text('location'),
   createdAt: createdAt()
 }, t => [index('events_doc_idx').on(t.documentId, t.createdAt), index('events_org_idx').on(t.orgId, t.createdAt)]);
+
+/** Searchable text chunks of each document (one or more per page) for retrieval-augmented chat. */
+export const documentChunks = pgTable('document_chunks', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  documentId: text('document_id').notNull().references(() => documents.id, { onDelete: 'cascade' }),
+  page: integer('page').notNull(),
+  idx: integer('idx').notNull().default(0),
+  content: text('content').notNull(),
+  tsv: tsvector('tsv').generatedAlwaysAs(sql`to_tsvector('english', content)`)
+}, t => [
+  index('chunks_doc_idx').on(t.documentId, t.page, t.idx),
+  index('chunks_tsv_idx').using('gin', t.tsv)
+]);
+
+/** Per-organization daily AI usage, for limits and billing. day is YYYY-MM-DD (UTC). */
+export const aiUsage = pgTable('ai_usage', {
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(),
+  questions: integer('questions').notNull().default(0),
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0)
+}, t => [primaryKey({ columns: [t.orgId, t.day] })]);
+
+/** Outgoing webhooks. The secret signs every delivery (HMAC-SHA256). */
+export const webhooks = pgTable('webhooks', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  secret: text('secret').notNull(),
+  events: jsonb('events').notNull().default([]),
+  active: boolean('active').notNull().default(true),
+  createdAt: createdAt()
+}, t => [index('webhooks_org_idx').on(t.orgId)]);
+
+export const webhookDeliveries = pgTable('webhook_deliveries', {
+  id: text('id').primaryKey(),
+  webhookId: text('webhook_id').notNull().references(() => webhooks.id, { onDelete: 'cascade' }),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  event: text('event').notNull(),
+  payload: jsonb('payload').notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  responseStatus: integer('response_status'),
+  lastError: text('last_error'),
+  createdAt: createdAt(),
+  deliveredAt: timestamp('delivered_at', { withTimezone: true })
+}, t => [index('deliveries_hook_idx').on(t.webhookId, t.createdAt)]);
+
+/** Who did what, per organization. */
+export const auditLog = pgTable('audit_log', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  actorId: text('actor_id'),
+  actorLabel: text('actor_label').notNull().default(''),
+  action: text('action').notNull(),
+  targetType: text('target_type'),
+  targetId: text('target_id'),
+  meta: jsonb('meta').notNull().default({}),
+  ip: text('ip'),
+  createdAt: createdAt()
+}, t => [index('audit_org_idx').on(t.orgId, t.createdAt)]);
 
 /** Durable job queue, consumed with SELECT ... FOR UPDATE SKIP LOCKED. */
 export const jobs = pgTable('jobs', {
