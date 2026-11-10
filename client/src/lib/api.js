@@ -180,6 +180,84 @@ export async function askAiChat(documentId, question, conversationHistory = [], 
   return data;
 }
 
+/**
+ * Streams an answer. Calls onDelta(text) as text arrives and resolves with the final
+ * { answer, citations, mode } object. Pass an AbortSignal to stop early.
+ */
+export async function askAiChatStream(documentId, question, conversationHistory = [], token = null, { onDelta, signal } = {}) {
+  const res = await fetch(`${API_BASE}/chat/stream`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    signal,
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ documentId, question, conversationHistory, ...(token ? { token } : {}) })
+  });
+
+  if (!res.ok || !res.body) {
+    let message = 'AI Chat failed';
+    try { message = (await res.json()).error || message; } catch (_) {}
+    throw new Error(message);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let final = null;
+
+  const handle = (block) => {
+    const lines = block.split('\n');
+    const event = (lines.find((l) => l.startsWith('event: ')) || '').slice(7);
+    const dataLine = lines.find((l) => l.startsWith('data: '));
+    if (!event || !dataLine) return;
+    const data = JSON.parse(dataLine.slice(6));
+    if (event === 'delta') onDelta && onDelta(data.text);
+    else if (event === 'done') final = data;
+    else if (event === 'error') throw new Error(data.error || 'AI Chat failed');
+  };
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+      handle(buffer.slice(0, idx));
+      buffer = buffer.slice(idx + 2);
+    }
+  }
+  if (!final) throw new Error('The answer was interrupted. Please try again.');
+  return final;
+}
+
+async function jsonRequest(method, path, body, fallbackError) {
+  const { res, data } = await safeApiFetch(`${API_BASE}${path}`, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(data.error || fallbackError);
+  return data;
+}
+
+// Team
+export const fetchMembers = () => jsonRequest('GET', '/org/members', undefined, 'Failed to load members').then((d) => d.members);
+export const addMember = (member) => jsonRequest('POST', '/org/members', member, 'Failed to add member').then((d) => d.member);
+export const changeMemberRole = (userId, role) => jsonRequest('PATCH', `/org/members/${encodeURIComponent(userId)}`, { role }, 'Failed to change role');
+export const removeMember = (userId) => jsonRequest('DELETE', `/org/members/${encodeURIComponent(userId)}`, undefined, 'Failed to remove member');
+
+// Webhooks
+export const fetchWebhooks = () => jsonRequest('GET', '/webhooks', undefined, 'Failed to load webhooks').then((d) => d.webhooks);
+export const fetchWebhookEvents = () => jsonRequest('GET', '/webhooks/events', undefined, 'Failed to load events').then((d) => d.events);
+export const createWebhook = (hook) => jsonRequest('POST', '/webhooks', hook, 'Failed to create webhook').then((d) => d.webhook);
+export const updateWebhook = (id, patch) => jsonRequest('PATCH', `/webhooks/${encodeURIComponent(id)}`, patch, 'Failed to update webhook').then((d) => d.webhook);
+export const deleteWebhook = (id) => jsonRequest('DELETE', `/webhooks/${encodeURIComponent(id)}`, undefined, 'Failed to delete webhook');
+export const testWebhook = (id) => jsonRequest('POST', `/webhooks/${encodeURIComponent(id)}/test`, undefined, 'Failed to send test event');
+export const fetchWebhookDeliveries = (id) => jsonRequest('GET', `/webhooks/${encodeURIComponent(id)}/deliveries`, undefined, 'Failed to load deliveries').then((d) => d.deliveries);
+
+// Activity log
+export const fetchAudit = ({ limit = 50, before = null } = {}) =>
+  jsonRequest('GET', `/audit?limit=${limit}${before ? `&before=${before}` : ''}`, undefined, 'Failed to load activity');
+
 export async function fetchApiKeys() {
   const { res, data } = await safeApiFetch(`${API_BASE}/apikeys`);
   if (!res.ok) throw new Error(data.error || 'Failed to fetch API keys');

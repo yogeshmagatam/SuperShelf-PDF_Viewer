@@ -21,6 +21,9 @@ import leadsRouter from './routes/leads.js';
 import chatRouter from './routes/chat.js';
 import apikeysRouter from './routes/apikeys.js';
 import orgRouter from './routes/org.js';
+import webhooksRouter from './routes/webhooks.js';
+import auditRouter from './routes/audit.js';
+import docsRouter, { docsPage } from './routes/docs.js';
 import authRouter, { SESSION_COOKIE, identify } from './routes/auth.js';
 import { initSeedData } from './services/seedData.js';
 import { bootstrap } from './services/bootstrap.js';
@@ -101,13 +104,16 @@ app.get('/api/health', async (req, res) => {
   res.status(ok ? 200 : 503).json({
     status: ok ? 'ok' : 'degraded',
     service: 'SuperShelf Cloud PDF Engine',
-    version: '1.1.0',
+    version: '1.2.0',
     checks,
     timestamp: new Date().toISOString()
   });
 });
 
-app.use('/api', apiLimiter, identify);
+app.use('/api', apiLimiter);
+app.get('/api/docs', docsPage);
+app.use('/api/v1', docsRouter);
+app.use('/api', identify);
 
 // API routes
 app.use('/api/v1/documents', documentsRouter);
@@ -117,6 +123,8 @@ app.use('/api/v1/leads', leadsRouter);
 app.use('/api/v1/chat', chatRouter);
 app.use('/api/v1/apikeys', apikeysRouter);
 app.use('/api/v1/org', orgRouter);
+app.use('/api/v1/webhooks', webhooksRouter);
+app.use('/api/v1/audit', auditRouter);
 app.use('/api/v1/auth', authRouter);
 
 // Unknown API endpoints always get JSON, never HTML

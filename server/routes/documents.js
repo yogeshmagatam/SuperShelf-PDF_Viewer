@@ -8,7 +8,8 @@ import { enqueue } from '../jobs/queue.js';
 import { newId } from '../db/ids.js';
 import { PdfService } from '../services/pdfService.js';
 import { TokenService } from '../services/tokenService.js';
-import { requireAdmin, requireAuthOrApiKey, resolveCaller } from './auth.js';
+import { requireAdmin, requireAccess, resolveCaller } from './auth.js';
+import { audit } from '../services/audit.js';
 import { validateBody } from '../http/validate.js';
 
 const router = express.Router();
@@ -112,7 +113,7 @@ const notFound = res => res.status(404).json({ success: false, error: 'Document 
 // ---------- routes ----------
 
 // GET /api/v1/documents — the caller's organization's documents
-router.get('/', requireAuthOrApiKey, async (req, res, next) => {
+router.get('/', requireAccess('documents:read'), async (req, res, next) => {
   try {
     const docs = await documents.listDocuments(req.orgId);
     res.json({ success: true, documents: docs.map(fullView) });
@@ -125,6 +126,9 @@ router.get('/', requireAuthOrApiKey, async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     if (resolveCaller(req)) {
+      if (req.caller === 'apiKey' && !(req.apiKey.scopes || []).includes('documents:read')) {
+        return res.status(403).json({ success: false, error: 'This API key does not have the "documents:read" scope.', code: 'INSUFFICIENT_SCOPE' });
+      }
       const doc = await documents.getDocument(req.orgId, req.params.id);
       if (doc) return res.json({ success: true, document: fullView(doc) });
       // Not in the caller's organization: fall through to viewer rules.
@@ -198,6 +202,7 @@ router.post('/', requireAdmin, upload.single('file'), async (req, res, next) => 
     });
 
     await enqueue('document.process', { documentId: doc.id });
+    await audit(req, 'document.upload', { targetType: 'document', targetId: doc.id, meta: { title: doc.title, fileSize: doc.fileSize } });
     res.status(201).json({ success: true, document: fullView(doc) });
   } catch (err) {
     next(err);
@@ -253,6 +258,7 @@ router.patch('/:id', requireAdmin, validateBody(patchSchema), async (req, res, n
     }
 
     const updated = await documents.updateDocument(req.orgId, doc.id, { ...editable, settings });
+    await audit(req, 'document.update', { targetType: 'document', targetId: doc.id, meta: { fields: [...Object.keys(editable), ...Object.keys(settingsUpdate).map(k => 'settings.' + k)] } });
     res.json({ success: true, document: fullView(updated) });
   } catch (err) {
     next(err);
@@ -266,6 +272,7 @@ router.delete('/:id', requireAdmin, async (req, res, next) => {
     if (!doc) return notFound(res);
     // The row is gone (and with it every way to reach the file); remove the file in the background.
     await enqueue('storage.delete', { key: doc.storageKey });
+    await audit(req, 'document.delete', { targetType: 'document', targetId: doc.id, meta: { title: doc.title } });
     res.json({ success: true, message: 'Document deleted successfully' });
   } catch (err) {
     next(err);

@@ -333,7 +333,8 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
       <div>
         <h1 className="text-2xl font-extrabold text-white tracking-tight">Developer Hub & Client SDK</h1>
         <p className="text-xs text-slate-400 mt-0.5">
-          Embed the secure canvas viewer, generate HMAC signed tokens, and manage API keys
+          Embed the secure canvas viewer, generate HMAC signed tokens, and manage API keys.{' '}
+          <a href="/api/docs" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline">API reference</a>
         </p>
       </div>
 
@@ -654,6 +655,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 <div className="font-semibold text-white text-xs">{k.name}</div>
                 <div className="font-mono text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>Key: <span className="text-indigo-400">{k.keyPreview}</span></span>
+                  <span className="text-slate-500">Can: {(k.scopes || []).join(', ')}</span>
                   <span className="text-slate-500">
                     {k.lastUsedAt ? `Last used ${new Date(k.lastUsedAt).toLocaleString()}` : 'Never used'}
                   </span>

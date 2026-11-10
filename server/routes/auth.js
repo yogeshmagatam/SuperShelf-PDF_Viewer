@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { sessions, authService, googleAuthVerifier } from '../services/container.js';
 import { findApiKey } from '../repos/apiKeys.js';
+import { audit } from '../services/audit.js';
 import { validateBody } from '../http/validate.js';
 import { authLimiter } from '../http/rateLimits.js';
 
@@ -96,15 +97,27 @@ export function requireAdmin(req, res, next) {
   });
 }
 
-/** A signed-in user or a server-to-server API key (e.g. the LMS). */
-export function requireAuthOrApiKey(req, res, next) {
-  if (!req.caller) {
-    return res.status(401).json({
-      success: false,
-      error: 'Authentication required. Sign in, or send a valid X-API-Key header.'
-    });
-  }
-  next();
+/**
+ * A signed-in user, or a server-to-server API key that holds the given scope (e.g. the LMS).
+ * Usage: requireAccess('documents:read')
+ */
+export function requireAccess(scope) {
+  return (req, res, next) => {
+    if (!req.caller) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required. Sign in, or send a valid X-API-Key header.'
+      });
+    }
+    if (req.caller === 'apiKey' && !(req.apiKey.scopes || []).includes(scope)) {
+      return res.status(403).json({
+        success: false,
+        error: `This API key does not have the "${scope}" scope.`,
+        code: 'INSUFFICIENT_SCOPE'
+      });
+    }
+    next();
+  };
 }
 
 function setSessionCookie(res, { token, expiresInSeconds, persistent }) {
@@ -158,6 +171,7 @@ router.post('/google', authLimiter, validateBody(googleSchema), async (req, res)
       remember: req.body.rememberMe !== false
     });
     setSessionCookie(res, result);
+    await audit(req, 'auth.login', { actor: result.user, orgId: result.user.orgId, meta: { method: 'google' } });
     res.json({ success: true, user: result.user });
   } catch (err) {
     res.status(401).json({ success: false, error: err.message || 'Google authentication failed' });
@@ -171,6 +185,7 @@ router.post('/login', authLimiter, validateBody(loginSchema), async (req, res) =
       remember: req.body.rememberMe !== false
     });
     setSessionCookie(res, result);
+    await audit(req, 'auth.login', { actor: result.user, orgId: result.user.orgId, meta: { method: 'password' } });
     res.json({ success: true, user: result.user });
   } catch (err) {
     res.status(401).json({ success: false, error: err.message || 'Invalid email or password.' });
