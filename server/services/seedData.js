@@ -1,12 +1,9 @@
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { db } from './db.js';
 import { PdfService } from './pdfService.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const UPLOADS_DIR = path.join(__dirname, '..', 'data', 'uploads');
+import { UPLOADS_DIR } from './paths.js';
 
 export function initSeedData(force = false) {
   PdfService.ensureUploadsDir();

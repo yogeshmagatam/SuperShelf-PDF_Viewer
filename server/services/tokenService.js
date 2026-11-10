@@ -18,6 +18,9 @@ function base64UrlDecode(str) {
 }
 
 export class TokenService {
+  /** Longest viewing-token lifetime we will sign: 30 days. */
+  static MAX_TTL_SECONDS = 30 * 24 * 60 * 60;
+
   static getMasterSecret() {
     const settings = db.getSettings();
     return process.env.SUPERSHELF_SECRET_KEY || settings?.secretKey || 'supershelf_default_secret_key_prod';
@@ -48,8 +51,17 @@ export class TokenService {
       throw new Error('documentId is required for token generation');
     }
 
+    // An invalid lifetime (NaN, negative, absurdly large) must never yield a token
+    // without a real expiry — NaN serialises to null, which would never expire.
+    const ttl = Number(expiresInSeconds);
+    if (!Number.isInteger(ttl) || ttl <= 0 || ttl > TokenService.MAX_TTL_SECONDS) {
+      throw new RangeError(
+        `expiresInSeconds must be an integer between 1 and ${TokenService.MAX_TTL_SECONDS}`
+      );
+    }
+
     const issuedAt = Math.floor(Date.now() / 1000);
-    const expiresAt = issuedAt + expiresInSeconds;
+    const expiresAt = issuedAt + ttl;
 
     const payload = {
       docId: documentId,
@@ -123,7 +135,10 @@ export class TokenService {
 
     // Check expiration
     const now = Math.floor(Date.now() / 1000);
-    if (payload.exp && payload.exp < now) {
+    if (!Number.isFinite(payload.exp)) {
+      return { valid: false, error: 'Token has no valid expiry' };
+    }
+    if (payload.exp < now) {
       return { valid: false, error: `Token expired ${now - payload.exp} seconds ago` };
     }
 

@@ -284,6 +284,32 @@ async function runLmsTests() {
   assert(healthJson.service === 'EduSphere LMS Application', 'LMS health reports EduSphere LMS Application');
   assert(healthJson.port === 5000, 'LMS runs on Port 5000 (separate from SuperShelf on 4000)');
 
+  // 8. Static file serving must never expose server-side files (.env holds the API key)
+  console.log('\n8. Testing LMS static file allowlist...');
+  const { PassThrough } = await import('stream');
+  async function fetchStatic(url) {
+    const res = new PassThrough();
+    let status = 0;
+    res.writeHead = (code) => { status = code; };
+    const chunks = [];
+    res.on('data', c => chunks.push(c));
+    const done = new Promise(resolve => res.on('end', resolve));
+    await handleRequest({ url, method: 'GET', headers: {} }, res);
+    await done;
+    return { status, body: Buffer.concat(chunks).toString('utf8') };
+  }
+  const indexHtml = fs.readFileSync(path.resolve('lms/index.html'), 'utf8');
+  for (const leakPath of ['/.env', '/server.js', '/package.json', '/..%2f.env', '/%2e%2e/server/data/db.json']) {
+    const { body } = await fetchStatic(leakPath);
+    assert(!body.includes('SUPERSHELF_API_KEY') && !body.includes("import http from 'http'") && !body.includes('"passwordHash"'),
+      `LMS does not leak server files via ${leakPath}`);
+    assert(body === indexHtml, `LMS falls back to index.html for ${leakPath}`);
+  }
+  const appJs = await fetchStatic('/app.js');
+  assert(appJs.body === fs.readFileSync(path.resolve('lms/app.js'), 'utf8'), 'LMS still serves /app.js');
+  const css = await fetchStatic('/styles.css');
+  assert(css.body === fs.readFileSync(path.resolve('lms/styles.css'), 'utf8'), 'LMS still serves /styles.css');
+
   console.log(`\n========================================`);
   console.log(`LMS Integration Tests: ${passed} Passed, ${failed} Failed`);
   console.log(`========================================\n`);

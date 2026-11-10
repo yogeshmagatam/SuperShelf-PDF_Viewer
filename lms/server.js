@@ -41,6 +41,9 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml'
 };
 
+// Browser-facing assets the LMS is allowed to serve. Everything else falls back to index.html.
+const PUBLIC_FILES = new Set(['/index.html', '/app.js', '/styles.css']);
+
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json',
@@ -254,11 +257,11 @@ async function handleRequest(req, res) {
     }
   }
 
-  // 6. Serve Static Files (SPA)
-  let filePath = path.join(__dirname, pathname === '/' ? 'index.html' : pathname);
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(__dirname, 'index.html');
-  }
+  // 6. Serve Static Files (SPA) — only an explicit allowlist of public assets.
+  // Never serve arbitrary files from this directory: it contains .env (API key),
+  // server.js and package.json.
+  const publicFile = PUBLIC_FILES.has(pathname) ? pathname.slice(1) : 'index.html';
+  const filePath = path.join(__dirname, publicFile);
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'text/html; charset=utf-8';

@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node test_supershelf.js && node test_security_solid.js && node test_lms_integration.js",
+    "test": "node scripts/run-tests.js",
     "install:all": "cd server && npm install && cd ../client && npm install",
     "server": "cd server && npm start",
     "client": "cd client && npm run dev",

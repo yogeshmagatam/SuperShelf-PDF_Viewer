@@ -51,16 +51,24 @@ router.post('/generate', requireTokenGenerationAuth, (req, res) => {
       return res.status(404).json({ success: false, error: 'Document not found' });
     }
 
+    const ttl = Number(expiresInSeconds);
+    if (!Number.isInteger(ttl) || ttl <= 0 || ttl > TokenService.MAX_TTL_SECONDS) {
+      return res.status(400).json({
+        success: false,
+        error: `expiresInSeconds must be an integer between 1 and ${TokenService.MAX_TTL_SECONDS}`
+      });
+    }
+
     const token = TokenService.generateToken({
       documentId,
-      expiresInSeconds: parseInt(expiresInSeconds, 10),
+      expiresInSeconds: ttl,
       allowDownload: Boolean(allowDownload),
       allowPrint: Boolean(allowPrint),
       userEmail,
       watermarkText
     });
 
-    const expiresAt = new Date(Date.now() + parseInt(expiresInSeconds, 10) * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
 
     res.json({
       success: true,

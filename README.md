@@ -112,7 +112,9 @@ npm run lms
 ```bash
 npm test
 ```
-Runs 115 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+Runs 155 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+
+Tests run against a throwaway data directory, so they never read or modify your live `server/data/db.json`. To point the server itself at a different data location (db.json + uploads), set `SUPERSHELF_DATA_DIR`.
 
 ---
 

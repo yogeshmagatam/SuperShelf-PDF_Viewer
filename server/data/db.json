@@ -119,8 +119,8 @@
       "accentColor": "#3b82f6",
       "settings": {
         "allowDownload": false,
-        "allowPrint": true,
-        "preventTextSelection": false,
+        "allowPrint": false,
+        "preventTextSelection": true,
         "watermark": {
           "enabled": false,
           "text": "CONFIDENTIAL",
@@ -139,10 +139,10 @@
         "restrictScreenCapture": true,
         "allowedDomains": "opencs.in"
       },
-      "viewCount": 1253,
+      "viewCount": 1258,
       "leadCount": 14,
       "createdAt": "2026-11-02T06:24:15.073Z",
-      "updatedAt": "2026-11-07T06:04:21.136Z"
+      "updatedAt": "2026-11-09T06:55:21.904Z"
     },
     {
       "id": "doc_pitch_deck",
@@ -175,10 +175,10 @@
         "restrictScreenCapture": true,
         "allowedDomains": "opencs.in"
       },
-      "viewCount": 689,
+      "viewCount": 691,
       "leadCount": 92,
       "createdAt": "2026-10-29T06:24:15.069Z",
-      "updatedAt": "2026-11-07T06:04:23.862Z"
+      "updatedAt": "2026-11-09T06:54:14.648Z"
     },
     {
       "id": "doc_sec_arch_2026",
@@ -186,7 +186,7 @@
       "filename": "doc_sec_arch_2026.pdf",
       "fileSize": 9955,
       "numPages": 5,
-      "isPublic": false,
+      "isPublic": true,
       "theme": "dark",
       "accentColor": "#6366f1",
       "settings": {
@@ -196,13 +196,13 @@
         "restrictScreenCapture": true,
         "allowedDomains": "opencs.in",
         "watermark": {
-          "enabled": true,
+          "enabled": false,
           "text": "SUPER_SHELF // RESTRICTED",
           "opacity": 0.16,
           "angle": -30
         },
         "leadGate": {
-          "enabled": true,
+          "enabled": false,
           "gateType": "after_pages",
           "pagesBeforeGate": 2,
           "title": "Unlock Full Enterprise Security Report",
@@ -211,10 +211,10 @@
           "requireCompany": true
         }
       },
-      "viewCount": 345,
+      "viewCount": 347,
       "leadCount": 48,
       "createdAt": "2026-10-22T06:24:15.064Z",
-      "updatedAt": "2026-11-07T06:04:26.325Z"
+      "updatedAt": "2026-11-09T06:54:06.708Z"
     },
     {
       "id": "doc_lsut58mp",
@@ -6506,6 +6506,327 @@
       "device": "Desktop",
       "location": "Global (Direct)",
       "timestamp": "2026-11-07T06:04:29.315Z"
+    },
+    {
+      "id": "evt_kq1cc6ymk",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_n2rfjxo",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:27.220Z"
+    },
+    {
+      "id": "evt_vu01vl4aq",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_n2rfjxo",
+      "type": "page_view",
+      "page": 2,
+      "duration": 3,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:29.793Z"
+    },
+    {
+      "id": "evt_u66sn6g56",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_n2rfjxo",
+      "type": "page_view",
+      "page": 3,
+      "duration": 3,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:32.943Z"
+    },
+    {
+      "id": "evt_tzsjxuzr8",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_n2rfjxo",
+      "type": "page_view",
+      "page": 2,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:34.153Z"
+    },
+    {
+      "id": "evt_jo8yz2qi0",
+      "documentId": "doc_pitch_deck",
+      "sessionId": "sess_l39pnl5",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:37.900Z"
+    },
+    {
+      "id": "evt_ae6zdz0z7",
+      "documentId": "doc_pitch_deck",
+      "sessionId": "sess_l39pnl5",
+      "type": "page_view",
+      "page": 2,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:39.193Z"
+    },
+    {
+      "id": "evt_6dvr7n1t5",
+      "documentId": "doc_pitch_deck",
+      "sessionId": "sess_l39pnl5",
+      "type": "page_view",
+      "page": 3,
+      "duration": 2,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:41.291Z"
+    },
+    {
+      "id": "evt_p6frxnm65",
+      "documentId": "doc_pitch_deck",
+      "sessionId": "sess_l39pnl5",
+      "type": "page_view",
+      "page": 3,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:51:42.670Z"
+    },
+    {
+      "id": "evt_w7cx5wvv7",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_6898x8r",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:53:10.706Z"
+    },
+    {
+      "id": "evt_tpb8ciq0p",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_6898x8r",
+      "type": "page_view",
+      "page": 2,
+      "duration": 4,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:53:14.325Z"
+    },
+    {
+      "id": "evt_bjjxpdq5h",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_6898x8r",
+      "type": "page_view",
+      "page": 2,
+      "duration": 2,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:53:16.179Z"
+    },
+    {
+      "id": "evt_frk7t4v7u",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_6898x8r",
+      "type": "page_view",
+      "page": 3,
+      "duration": 2,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:53:18.236Z"
+    },
+    {
+      "id": "evt_di3ddzijh",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_8034m6k",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:06.729Z"
+    },
+    {
+      "id": "evt_5si07r1pr",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_8034m6k",
+      "type": "page_view",
+      "page": 2,
+      "duration": 2,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:08.622Z"
+    },
+    {
+      "id": "evt_82epdwhkm",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_8034m6k",
+      "type": "page_view",
+      "page": 3,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:09.203Z"
+    },
+    {
+      "id": "evt_ox4zhygls",
+      "documentId": "doc_sec_arch_2026",
+      "sessionId": "sess_8034m6k",
+      "type": "page_view",
+      "page": 5,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:10.947Z"
+    },
+    {
+      "id": "evt_0ov6no320",
+      "documentId": "doc_pitch_deck",
+      "sessionId": "sess_y3nst53",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:14.671Z"
+    },
+    {
+      "id": "evt_4e33m1s1k",
+      "documentId": "doc_pitch_deck",
+      "sessionId": "sess_y3nst53",
+      "type": "page_view",
+      "page": 2,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:15.715Z"
+    },
+    {
+      "id": "evt_euddsn8yx",
+      "documentId": "doc_pitch_deck",
+      "sessionId": "sess_y3nst53",
+      "type": "page_view",
+      "page": 3,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:16.611Z"
+    },
+    {
+      "id": "evt_kq6fafkiy",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_2nep9kv",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:23.296Z"
+    },
+    {
+      "id": "evt_y5pxiu9nw",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_2nep9kv",
+      "type": "page_view",
+      "page": 2,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:24.436Z"
+    },
+    {
+      "id": "evt_gm35nrp29",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_2nep9kv",
+      "type": "page_view",
+      "page": 1,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:25.441Z"
+    },
+    {
+      "id": "evt_6clbvf9jc",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_2nep9kv",
+      "type": "page_view",
+      "page": 2,
+      "duration": 2,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:27.666Z"
+    },
+    {
+      "id": "evt_yh1csnnqz",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_2nep9kv",
+      "type": "page_view",
+      "page": 2,
+      "duration": 2,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:29.731Z"
+    },
+    {
+      "id": "evt_anb27fme7",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_2nep9kv",
+      "type": "page_view",
+      "page": 2,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:31.003Z"
+    },
+    {
+      "id": "evt_rqlrl2rcp",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_ia1hn72",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:54:55.864Z"
+    },
+    {
+      "id": "evt_mdgz70cmr",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_yzz3vtl",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:55:04.524Z"
+    },
+    {
+      "id": "evt_xvgmge1p8",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_w3bqk45",
+      "type": "session_start",
+      "duration": 0,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:55:21.932Z"
+    },
+    {
+      "id": "evt_4i6m4pu23",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_w3bqk45",
+      "type": "page_view",
+      "page": 2,
+      "duration": 10,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:55:31.669Z"
+    },
+    {
+      "id": "evt_5wubwwi1z",
+      "documentId": "doc_sdk_quickstart",
+      "sessionId": "sess_w3bqk45",
+      "type": "page_view",
+      "page": 2,
+      "duration": 1,
+      "device": "Desktop",
+      "location": "Global (Direct)",
+      "timestamp": "2026-11-09T06:55:32.939Z"
     }
   ],
   "apiKeys": [
@@ -6516,6 +6837,14 @@
       "secret": "ss_sec_73757065725f7368656c665f6d61737465725f7365637265745f32303236",
       "createdAt": "2026-11-02T05:28:50.715Z",
       "lastUsedAt": "2026-11-02T05:28:50.717Z"
+    },
+    {
+      "id": "key_0827fdf662a7",
+      "name": "Production Microservice",
+      "key": "ss_live_995a9063ea7d90cc34d777d92d51abf6",
+      "secret": "ss_sec_231e38cca1279ad7e826bde2cff710a372811c513a28df43998b63b2ed1883ff",
+      "createdAt": "2026-11-09T06:50:59.640Z",
+      "lastUsedAt": "2026-11-09T06:50:59.640Z"
     }
   ],
   "settings": {

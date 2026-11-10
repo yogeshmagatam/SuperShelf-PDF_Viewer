@@ -1,11 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import pdfParse from 'pdf-parse';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const UPLOADS_DIR = path.join(__dirname, '..', 'data', 'uploads');
+import { UPLOADS_DIR } from './paths.js';
 
 export class PdfService {
   static ensureUploadsDir() {
@@ -15,6 +12,10 @@ export class PdfService {
   }
 
   static getFilePath(filename) {
+    // Stored filenames are flat; refuse anything that could escape the uploads directory
+    if (typeof filename !== 'string' || !filename || filename !== path.basename(filename) || filename.startsWith('.')) {
+      throw new Error('Invalid stored document filename');
+    }
     return path.join(UPLOADS_DIR, filename);
   }
 

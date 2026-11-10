@@ -9,6 +9,8 @@ import { requireAdmin } from './auth.js';
 
 const router = express.Router();
 
+const EDITABLE_DOCUMENT_FIELDS = ['title', 'isPublic', 'theme', 'accentColor'];
+
 // Multer upload config for PDFs
 const storage = multer.memoryStorage();
 const upload = multer({
@@ -130,13 +132,26 @@ router.patch('/:id', requireAdmin, (req, res) => {
       return res.status(404).json({ success: false, error: 'Document not found' });
     }
 
-    const updates = req.body;
+    // Only editable metadata may be changed. Server-owned fields (id, filename,
+    // fileSize, numPages, counters, timestamps) are never taken from the request —
+    // overwriting `filename` would let the view endpoint stream arbitrary files.
+    const updates = req.body || {};
+    const editable = {};
+    for (const key of EDITABLE_DOCUMENT_FIELDS) {
+      if (updates[key] !== undefined) editable[key] = updates[key];
+    }
+    if (editable.title !== undefined && (typeof editable.title !== 'string' || !editable.title.trim())) {
+      return res.status(400).json({ success: false, error: 'title must be a non-empty string' });
+    }
+    if (editable.isPublic !== undefined) editable.isPublic = editable.isPublic === true || editable.isPublic === 'true';
+
+    const settingsUpdate = updates.settings && typeof updates.settings === 'object' ? updates.settings : {};
     const updatedDoc = {
       ...doc,
-      ...updates,
+      ...editable,
       settings: {
         ...doc.settings,
-        ...(updates.settings || {})
+        ...settingsUpdate
       }
     };
 

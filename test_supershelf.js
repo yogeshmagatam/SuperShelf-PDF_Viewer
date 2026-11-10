@@ -70,12 +70,35 @@ async function runTests() {
   assert(tamperedVerification.valid === false, 'Tampered signature successfully rejected');
 
   // Test 3d: Expired token check
+  // Sign a 10s token "an hour ago" so it is genuinely expired now
+  const realNow = Date.now;
+  Date.now = () => realNow() - 3600 * 1000;
   const expiredToken = TokenService.generateToken({
     documentId: 'doc_sec_arch_2026',
-    expiresInSeconds: -10 // expired in past
+    expiresInSeconds: 10
   });
+  Date.now = realNow;
   const expiredVerification = TokenService.verifyToken(expiredToken, 'doc_sec_arch_2026');
   assert(expiredVerification.valid === false, 'Expired token successfully blocked');
+
+  // Test 3e: Invalid lifetimes must never produce a non-expiring token
+  for (const bad of [-10, 0, NaN, 'abc', 1.5, TokenService.MAX_TTL_SECONDS + 1]) {
+    let threw = false;
+    try { TokenService.generateToken({ documentId: 'doc_sec_arch_2026', expiresInSeconds: bad }); }
+    catch { threw = true; }
+    assert(threw, `generateToken rejects invalid expiresInSeconds=${String(bad)}`);
+  }
+
+  // Test 3f: A correctly signed token with no expiry is rejected
+  {
+    const crypto = await import('crypto');
+    const b64u = s => Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const body = b64u(JSON.stringify({ docId: 'doc_sec_arch_2026', exp: null }));
+    const sig = crypto.createHmac('sha256', TokenService.getMasterSecret()).update(body).digest('base64')
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const noExp = TokenService.verifyToken(`${body}.${sig}`, 'doc_sec_arch_2026');
+    assert(noExp.valid === false, 'Signed token without expiry is rejected');
+  }
 
   // Test 4: Lead Capture System
   console.log('\n4. Testing Lead Magnet Engine...');
@@ -146,6 +169,50 @@ async function runTests() {
   const regularToken = createAuthToken({ id: 'usr_reg', email: 'user@example.com', name: 'Regular User' });
   const verifiedUser = verifyAuthToken(regularToken);
   assert(verifiedUser && verifiedUser.role === 'user', 'Normal user token verifies with user role');
+
+  // Test 8: Document PATCH only touches editable fields
+  console.log('\n8. Testing Document PATCH field allowlist...');
+  const { default: app } = await import('./server/index.js');
+  const server = app.listen(0);
+  await new Promise(r => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const before = db.getDocument('doc_sec_arch_2026');
+    const patchRes = await fetch(`${base}/api/v1/documents/doc_sec_arch_2026`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        title: 'Renamed Security Whitepaper',
+        id: 'doc_hijacked',
+        filename: '../db.json',
+        viewCount: 999999,
+        settings: { allowPrint: true }
+      })
+    });
+    assert(patchRes.status === 200, 'Admin PATCH succeeds');
+    const after = db.getDocument('doc_sec_arch_2026');
+    assert(after && after.title === 'Renamed Security Whitepaper', 'PATCH updates editable title');
+    assert(after.filename === before.filename, 'PATCH cannot overwrite filename (path traversal blocked)');
+    assert(after.viewCount === before.viewCount, 'PATCH cannot overwrite server-owned counters');
+    assert(!db.getDocument('doc_hijacked'), 'PATCH cannot change document id');
+    assert(after.settings.allowPrint === true, 'PATCH merges settings updates');
+
+    const userPatch = await fetch(`${base}/api/v1/documents/doc_sec_arch_2026`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regularToken}` },
+      body: JSON.stringify({ title: 'nope' })
+    });
+    assert(userPatch.status === 403, 'Non-admin PATCH is forbidden');
+
+    const badTtl = await fetch(`${base}/api/v1/tokens/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ documentId: 'doc_sec_arch_2026', expiresInSeconds: 'forever' })
+    });
+    assert(badTtl.status === 400, 'Token endpoint rejects non-numeric expiresInSeconds with 400');
+  } finally {
+    server.close();
+  }
 
   console.log(`\n========================================`);
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);

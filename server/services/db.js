@@ -1,10 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DB_PATH = path.join(__dirname, '..', 'data', 'db.json');
+import { DB_PATH } from './paths.js';
 
 // Initial default database structure
 const initialData = {
@@ -65,9 +62,13 @@ class Database {
   }
 
   write(data) {
+    // Write to a temp file then rename, so a crash mid-write can never leave a truncated db.json
+    const tmpPath = `${DB_PATH}.${process.pid}.tmp`;
     try {
-      fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+      fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
+      fs.renameSync(tmpPath, DB_PATH);
     } catch (err) {
+      try { fs.rmSync(tmpPath, { force: true }); } catch { /* ignore */ }
       console.error('Failed to write db', err);
     }
   }
