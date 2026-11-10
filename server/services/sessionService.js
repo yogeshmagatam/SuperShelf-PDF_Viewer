@@ -1,64 +1,69 @@
 import crypto from 'crypto';
+import * as sessionRepo from '../repos/sessions.js';
 
 /**
  * Server-side login sessions.
  *
  * A session token is 32 random bytes handed to the browser in an httpOnly cookie.
  * Only its SHA-256 hash is stored, so a leaked database does not leak live sessions.
- * Because every request looks the session up, logout and revocation take effect
- * immediately, and the user's role is always read fresh from the database.
+ * Every request looks the session up, so logout and revocation are immediate, and the
+ * user's role is always read fresh from their membership in the session's organization.
  */
 export class SessionService {
   static PREFIX = 'sss_';
 
-  constructor({ db, ttlSeconds }) {
-    if (!db) throw new Error('SessionService requires db');
+  /**
+   * @param {object} deps
+   * @param {number} deps.ttlSeconds
+   * @param {object} [deps.store] Session persistence (defaults to the Postgres repository).
+   */
+  constructor({ ttlSeconds, store = sessionRepo }) {
     if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0) {
       throw new Error('SessionService requires a positive integer ttlSeconds');
     }
-    this._db = db;
     this._ttlSeconds = ttlSeconds;
+    this._store = store;
   }
 
   static hash(token) {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
 
-  /** Creates a session for the user and returns the raw token (shown to the client once). */
-  create(user, { ttlSeconds = this._ttlSeconds } = {}) {
+  /** Creates a session for the user in an organization; returns the raw token (shown to the client once). */
+  async create(userId, orgId, { ttlSeconds = this._ttlSeconds } = {}) {
     const token = SessionService.PREFIX + crypto.randomBytes(32).toString('base64url');
-    const now = Date.now();
-    this._db.saveSession({
+    await this._store.insertSession({
       id: SessionService.hash(token),
-      userId: user.id,
-      createdAt: new Date(now).toISOString(),
-      expiresAt: new Date(now + ttlSeconds * 1000).toISOString()
+      userId,
+      orgId,
+      expiresAt: new Date(Date.now() + ttlSeconds * 1000)
     });
     return { token, expiresInSeconds: ttlSeconds };
   }
 
-  /** Returns { session, user } for a live session, or null. */
-  verify(token) {
-    if (!token || typeof token !== 'string' || !token.startsWith(SessionService.PREFIX)) {
+  /** Returns the signed-in principal for a live session, or null. */
+  async verify(token) {
+    if (!token || typeof token !== 'string' || !token.startsWith(SessionService.PREFIX) || token.length > 200) {
       return null;
     }
-    const session = this._db.getSession(SessionService.hash(token));
-    if (!session || Date.parse(session.expiresAt) <= Date.now()) {
-      return null;
-    }
-    const user = this._db.getUserById(session.userId);
-    if (!user || user.disabled) {
-      return null;
-    }
-    return { session, user };
+    const row = await this._store.findLiveSession(SessionService.hash(token));
+    if (!row) return null;
+    return {
+      id: row.userId,
+      email: row.email,
+      name: row.name,
+      avatar: row.avatar || null,
+      role: row.role === 'admin' ? 'admin' : 'member',
+      orgId: row.orgId
+    };
   }
 
-  revoke(token) {
-    if (!token || typeof token !== 'string') return false;
-    return this._db.deleteSession(SessionService.hash(token));
+  async revoke(token) {
+    if (!token || typeof token !== 'string') return;
+    await this._store.deleteSession(SessionService.hash(token));
   }
 
-  revokeAllForUser(userId) {
-    return this._db.deleteSessionsForUser(userId);
+  async revokeAllForUser(userId) {
+    await this._store.deleteSessionsForUser(userId);
   }
 }

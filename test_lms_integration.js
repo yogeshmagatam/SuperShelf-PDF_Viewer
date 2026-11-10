@@ -1,56 +1,8 @@
-import { db } from './server/services/db.js';
 import { TokenService } from './server/services/tokenService.js';
-import { ApiKeyService } from './server/services/apiKeyService.js';
-import { initSeedData } from './server/services/seedData.js';
 import fs from 'fs';
 import path from 'path';
 
 console.log('=== SuperShelf LMS Integration Verification Suite ===\n');
-
-function mockReqRes(headers = {}, body = {}, query = {}, params = {}) {
-  let statusCode = 200;
-  let jsonBody = null;
-  let sentData = null;
-  let nextCalled = false;
-
-  const req = {
-    headers: { ...headers },
-    body: { ...body },
-    query: { ...query },
-    params: { ...params },
-    method: 'GET'
-  };
-
-  const res = {
-    status(code) {
-      statusCode = code;
-      return this;
-    },
-    json(data) {
-      jsonBody = data;
-      return this;
-    },
-    send(data) {
-      sentData = data;
-      return this;
-    },
-    setHeader() {
-      return this;
-    }
-  };
-
-  const next = () => { nextCalled = true; };
-
-  return {
-    req,
-    res,
-    next,
-    getStatus: () => statusCode,
-    getBody: () => jsonBody,
-    getSentData: () => sentData,
-    wasNextCalled: () => nextCalled
-  };
-}
 
 async function runLmsTests() {
   let passed = 0;
@@ -68,10 +20,15 @@ async function runLmsTests() {
 
   // 1. Database & Seed documents for LMS E-Books
   console.log('1. Verifying SuperShelf E-Books Available for LMS Library...');
-  initSeedData();
-  const docs = db.getDocuments();
+  // Importing the app connects the database, bootstraps the admin and seeds demo documents.
+  const { default: app } = await import('./server/index.js');
+  const orgs = await import('./server/repos/orgs.js');
+  const documents = await import('./server/repos/documents.js');
+  const apiKeys = await import('./server/repos/apiKeys.js');
+  const org = await orgs.getDefaultOrg();
+  const docs = await documents.listDocuments(org.id);
   assert(docs.length >= 3, `LMS has access to at least 3 eBooks (found ${docs.length})`);
-  
+
   const secDoc = docs.find(d => d.id === 'doc_sec_arch_2026');
   assert(secDoc !== undefined, 'Security Architecture eBook exists for LMS library');
   assert(secDoc.title.length > 0, `eBook title: "${secDoc.title}"`);
@@ -82,14 +39,13 @@ async function runLmsTests() {
 
   // 2. SuperShelf API Key Integration
   console.log('\n2. Testing SuperShelf API Key Integration with LMS...');
-  const apiKeyService = new ApiKeyService(db);
-  const created = apiKeyService.createKey('LMS integration test');
+  const created = await apiKeys.createApiKey(org.id, 'LMS integration test');
   const activeKey = created.key;
-  assert(apiKeyService.listKeys().some(k => k.id === created.id), 'API key registered in SuperShelf');
-  assert(apiKeyService.validateKey(activeKey), `Active API key ${activeKey.slice(0, 14)}... validated successfully`);
-  assert(!apiKeyService.listKeys().some(k => k.id === 'key_live_default_demo_supershelf'), 'Published demo API key is not present');
+  const listed = await apiKeys.listApiKeys(org.id);
+  assert(listed.some(k => k.id === created.id), 'API key registered in SuperShelf');
+  assert((await apiKeys.findApiKey(activeKey))?.orgId === org.id, `Active API key ${activeKey.slice(0, 14)}... validated successfully`);
+  assert(!listed.some(k => k.id === 'key_live_default_demo_supershelf'), 'Published demo API key is not present');
 
-  const { default: app } = await import('./server/index.js');
   const server = app.listen(0);
   await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;

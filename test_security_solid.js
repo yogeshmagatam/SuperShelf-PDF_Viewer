@@ -6,7 +6,6 @@ import { SessionService } from './server/services/sessionService.js';
 import { TokenService } from './server/services/tokenService.js';
 import { GoogleAuthVerifier } from './server/services/googleAuthVerifier.js';
 import { AuthService } from './server/services/authService.js';
-import { ApiKeyService } from './server/services/apiKeyService.js';
 
 console.log('=== Running SOLID Security TDD Test Suite ===\n');
 
@@ -98,151 +97,162 @@ async function testSuite() {
   });
 
   console.log('\n4. Testing SessionService (opaque, revocable sessions)...');
-  function makeSessionDb() {
-    return {
-      users: [],
-      sessions: [],
-      getUserById(id) { return this.users.find(u => u.id === id) || null; },
-      getUserByEmail(email) { return this.users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null; },
-      saveUser(user) {
-        const idx = this.users.findIndex(u => u.id === user.id || u.email.toLowerCase() === user.email.toLowerCase());
-        if (idx >= 0) this.users[idx] = { ...this.users[idx], ...user };
-        else this.users.push(user);
-        return user;
-      },
-      getSession(id) { return this.sessions.find(s => s.id === id) || null; },
-      saveSession(s) { this.sessions.push(s); return s; },
-      deleteSession(id) { this.sessions = this.sessions.filter(s => s.id !== id); return true; },
-      deleteSessionsForUser(userId) { this.sessions = this.sessions.filter(s => s.userId !== userId); return true; }
+  // In-memory stand-ins for the Postgres repositories, so these are pure unit tests.
+  function makeStores() {
+    const state = { users: [], orgs: [], memberships: [], sessions: [] };
+    const users = {
+      async getUserByEmail(email) { return state.users.find(u => u.email === String(email).toLowerCase()) || null; },
+      async getUserById(id) { return state.users.find(u => u.id === id) || null; },
+      async createUser(u) { const row = { id: u.id || 'usr_' + (state.users.length + 1), disabled: false, avatar: null, ...u, email: u.email.toLowerCase() }; state.users.push(row); return row; },
+      async updateUser(id, patch) { const u = state.users.find(x => x.id === id); Object.assign(u, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))); return u; }
     };
+    const orgs = {
+      async getDefaultOrg() { return state.orgs[0] || null; },
+      async listMembershipsForUser(userId) {
+        return state.memberships.filter(m => m.userId === userId)
+          .map(m => ({ ...m, orgName: state.orgs.find(o => o.id === m.orgId)?.name }));
+      },
+      async setMembership(orgId, userId, role) {
+        const m = state.memberships.find(x => x.orgId === orgId && x.userId === userId);
+        if (m) m.role = role; else state.memberships.push({ orgId, userId, role });
+      }
+    };
+    const sessionStore = {
+      async insertSession(s) { state.sessions.push(s); },
+      async findLiveSession(id) {
+        const s = state.sessions.find(x => x.id === id && x.expiresAt > new Date());
+        if (!s) return null;
+        const u = state.users.find(x => x.id === s.userId);
+        const m = state.memberships.find(x => x.userId === s.userId && x.orgId === s.orgId);
+        if (!u || !m || u.disabled) return null;
+        return { userId: u.id, email: u.email, name: u.name, avatar: u.avatar, role: m.role, orgId: s.orgId };
+      },
+      async deleteSession(id) { state.sessions = state.sessions.filter(s => s.id !== id); },
+      async deleteSessionsForUser(userId) { state.sessions = state.sessions.filter(s => s.userId !== userId); }
+    };
+    return { state, users, orgs, sessionStore };
   }
-  const sessionDb = makeSessionDb();
-  const sessions = new SessionService({ db: sessionDb, ttlSeconds: 3600 });
-  sessionDb.saveUser({ id: 'usr_1', email: 'user@example.com', name: 'User 1', role: 'user' });
 
-  runTest('SessionService issues an opaque token and stores only its hash', () => {
-    const { token } = sessions.create({ id: 'usr_1' });
+  const s1 = makeStores();
+  s1.state.orgs.push({ id: 'org_1', name: 'Acme' });
+  await s1.users.createUser({ id: 'usr_1', email: 'user@example.com', name: 'User 1' });
+  await s1.orgs.setMembership('org_1', 'usr_1', 'member');
+  const sessions = new SessionService({ ttlSeconds: 3600, store: s1.sessionStore });
+
+  await runAsyncTest('SessionService issues an opaque token and stores only its hash', async () => {
+    const { token } = await sessions.create('usr_1', 'org_1');
     assert(token.startsWith('sss_') && token.length > 40);
-    assert(!JSON.stringify(sessionDb.sessions).includes(token), 'Raw token must not be stored');
-    assert.strictEqual(sessions.verify(token).user.id, 'usr_1');
+    assert(!JSON.stringify(s1.state.sessions).includes(token), 'Raw token must not be stored');
+    assert.strictEqual((await sessions.verify(token)).id, 'usr_1');
   });
 
-  runTest('SessionService reads the role from the database on every request', () => {
-    const { token } = sessions.create({ id: 'usr_1' });
-    assert.strictEqual(sessions.verify(token).user.role, 'user');
-    sessionDb.saveUser({ id: 'usr_1', email: 'user@example.com', role: 'admin' });
-    assert.strictEqual(sessions.verify(token).user.role, 'admin');
-    sessionDb.saveUser({ id: 'usr_1', email: 'user@example.com', role: 'user' });
+  await runAsyncTest('SessionService reads the role from the membership on every request', async () => {
+    const { token } = await sessions.create('usr_1', 'org_1');
+    assert.strictEqual((await sessions.verify(token)).role, 'member');
+    await s1.orgs.setMembership('org_1', 'usr_1', 'admin');
+    assert.strictEqual((await sessions.verify(token)).role, 'admin');
+    await s1.orgs.setMembership('org_1', 'usr_1', 'member');
   });
 
-  runTest('SessionService revokes sessions immediately (logout)', () => {
-    const { token } = sessions.create({ id: 'usr_1' });
-    sessions.revoke(token);
-    assert.strictEqual(sessions.verify(token), null);
+  await runAsyncTest('SessionService revokes sessions immediately (logout)', async () => {
+    const { token } = await sessions.create('usr_1', 'org_1');
+    await sessions.revoke(token);
+    assert.strictEqual(await sessions.verify(token), null);
   });
 
-  runTest('SessionService rejects expired, unknown and disabled-user sessions', () => {
-    const { token } = sessions.create({ id: 'usr_1' }, { ttlSeconds: 1 });
-    sessionDb.sessions.find(s => s.id === SessionService.hash(token)).expiresAt = new Date(Date.now() - 1000).toISOString();
-    assert.strictEqual(sessions.verify(token), null, 'expired');
-    assert.strictEqual(sessions.verify('sss_' + 'x'.repeat(43)), null, 'unknown');
-    const live = sessions.create({ id: 'usr_1' }).token;
-    sessionDb.saveUser({ id: 'usr_1', email: 'user@example.com', disabled: true });
-    assert.strictEqual(sessions.verify(live), null, 'disabled user');
-    sessionDb.saveUser({ id: 'usr_1', email: 'user@example.com', disabled: false });
+  await runAsyncTest('SessionService rejects expired, unknown, disabled-user and removed-member sessions', async () => {
+    const { token } = await sessions.create('usr_1', 'org_1');
+    s1.state.sessions.find(s => s.id === SessionService.hash(token)).expiresAt = new Date(Date.now() - 1000);
+    assert.strictEqual(await sessions.verify(token), null, 'expired');
+    assert.strictEqual(await sessions.verify('sss_' + 'x'.repeat(43)), null, 'unknown');
+    const live = (await sessions.create('usr_1', 'org_1')).token;
+    await s1.users.updateUser('usr_1', { disabled: true });
+    assert.strictEqual(await sessions.verify(live), null, 'disabled user');
+    await s1.users.updateUser('usr_1', { disabled: false });
+    s1.state.memberships = s1.state.memberships.filter(m => m.userId !== 'usr_1');
+    assert.strictEqual(await sessions.verify(live), null, 'removed from organization');
+    await s1.orgs.setMembership('org_1', 'usr_1', 'member');
   });
 
-  runTest('A document viewing token is never accepted as a session', () => {
+  await runAsyncTest('A document viewing token is never accepted as a session', async () => {
     const viewToken = TokenService.generateToken({ documentId: 'doc_x', userEmail: 'admin@supershelf.io' });
-    assert.strictEqual(sessions.verify(viewToken), null);
+    assert.strictEqual(await sessions.verify(viewToken), null);
   });
 
-  console.log('\n5. Testing AuthService (no auto-registration, stored roles)...');
-  const mockDb = makeSessionDb();
+  console.log('\n5. Testing AuthService (no auto-registration, roles from memberships)...');
+  const s2 = makeStores();
+  s2.state.orgs.push({ id: 'org_main', name: 'Main' });
   const googleStub = {
     async verifyIdToken(credential) {
-      if (credential === 'valid_google_token_developer') {
-        return { email: 'dev@company.com', name: 'Dev User', avatar: null, googleId: '123' };
-      }
-      if (credential === 'valid_google_token_outsider') {
-        return { email: 'someone@gmail.com', name: 'Outsider', avatar: null, googleId: '456' };
-      }
+      if (credential === 'valid_google_token_developer') return { email: 'dev@company.com', name: 'Dev User', avatar: null, googleId: '123' };
+      if (credential === 'valid_google_token_outsider') return { email: 'someone@gmail.com', name: 'Outsider', avatar: null, googleId: '456' };
       throw new Error('Invalid Google ID token');
     }
   };
   const authService = new AuthService({
-    db: mockDb,
-    sessions: new SessionService({ db: mockDb, ttlSeconds: 3600 }),
+    sessions: new SessionService({ ttlSeconds: 3600, store: s2.sessionStore }),
     googleAuthVerifier: googleStub,
-    allowedSignupDomains: ['company.com']
+    allowedSignupDomains: ['company.com'],
+    users: s2.users,
+    orgs: s2.orgs
   });
 
   await runAsyncTest('AuthService rejects login for unknown user without auto-registration', async () => {
-    await assert.rejects(
-      () => authService.loginWithPassword('unknown@example.com', 'password123'),
-      /Invalid email or password/
-    );
-    assert.strictEqual(mockDb.users.length, 0, 'No user should be auto-created during failed login');
+    await assert.rejects(() => authService.loginWithPassword('unknown@example.com', 'password123'), /Invalid email or password/);
+    assert.strictEqual(s2.state.users.length, 0, 'No user should be auto-created during failed login');
   });
 
-  await runAsyncTest('AuthService logs in existing user with hashed password', async () => {
-    const hash = await PasswordHasher.hash('valid_secret_pass');
-    mockDb.saveUser({ id: 'usr_existing', name: 'Existing Member', email: 'member@company.com', passwordHash: hash, role: 'user' });
-
+  await runAsyncTest('AuthService logs in an existing member with a hashed password', async () => {
+    await s2.users.createUser({ id: 'usr_existing', name: 'Existing Member', email: 'member@company.com', passwordHash: await PasswordHasher.hash('valid_secret_pass') });
+    await s2.orgs.setMembership('org_main', 'usr_existing', 'member');
     const result = await authService.loginWithPassword('member@company.com', 'valid_secret_pass');
     assert.strictEqual(result.user.email, 'member@company.com');
+    assert.strictEqual(result.user.orgId, 'org_main');
     assert(result.token.startsWith('sss_'));
     assert.strictEqual(result.user.passwordHash, undefined, 'Password hash must never be returned in user payload');
   });
 
+  await runAsyncTest('AuthService refuses users who belong to no organization', async () => {
+    await s2.users.createUser({ id: 'usr_orphan', email: 'orphan@company.com', passwordHash: await PasswordHasher.hash('orphan_password') });
+    await assert.rejects(() => authService.loginWithPassword('orphan@company.com', 'orphan_password'), /not a member of any organization/);
+  });
+
   await runAsyncTest('AuthService rejects invalid password with generic error (no leak)', async () => {
-    await assert.rejects(
-      () => authService.loginWithPassword('member@company.com', 'wrong_pass'),
-      (err) => err.message === 'Invalid email or password.'
-    );
+    await assert.rejects(() => authService.loginWithPassword('member@company.com', 'wrong_pass'), err => err.message === 'Invalid email or password.');
   });
 
   await runAsyncTest('AuthService does not reveal that an account is Google-only', async () => {
-    mockDb.saveUser({ id: 'usr_oauth', name: 'OAuth User', email: 'oauth_only@company.com', passwordHash: null, provider: 'google', role: 'user' });
-    await assert.rejects(
-      () => authService.loginWithPassword('oauth_only@company.com', 'any_pass'),
-      (err) => err.message === 'Invalid email or password.'
-    );
+    await s2.users.createUser({ id: 'usr_oauth', email: 'oauth_only@company.com', passwordHash: null, provider: 'google' });
+    await assert.rejects(() => authService.loginWithPassword('oauth_only@company.com', 'any_pass'), err => err.message === 'Invalid email or password.');
   });
 
   await runAsyncTest('AuthService rejects plaintext stored passwords', async () => {
-    mockDb.saveUser({ id: 'usr_plain', email: 'plain@company.com', passwordHash: 'supershelf2026', role: 'admin' });
-    await assert.rejects(
-      () => authService.loginWithPassword('plain@company.com', 'supershelf2026'),
-      /Invalid email or password/
-    );
+    await s2.users.createUser({ id: 'usr_plain', email: 'plain@company.com', passwordHash: 'supershelf2026' });
+    await s2.orgs.setMembership('org_main', 'usr_plain', 'admin');
+    await assert.rejects(() => authService.loginWithPassword('plain@company.com', 'supershelf2026'), /Invalid email or password/);
   });
 
   await runAsyncTest('AuthService requires a verified Google token', async () => {
-    await assert.rejects(
-      () => authService.loginWithGoogle({ credential: null, email: 'admin@supershelf.io' }),
-      /Google ID token is required/
-    );
+    await assert.rejects(() => authService.loginWithGoogle({ credential: null, email: 'admin@supershelf.io' }), /Google ID token is required/);
   });
 
-  await runAsyncTest('Google users from an allowed domain register as plain members', async () => {
+  await runAsyncTest('Google users from an allowed domain join the default organization as members', async () => {
     const result = await authService.loginWithGoogle({ credential: 'valid_google_token_developer' });
     assert.strictEqual(result.user.email, 'dev@company.com');
-    assert.strictEqual(result.user.role, 'user');
+    assert.strictEqual(result.user.role, 'member');
+    assert.strictEqual(result.user.orgId, 'org_main');
   });
 
   await runAsyncTest('Google users from other domains cannot self-register', async () => {
-    await assert.rejects(
-      () => authService.loginWithGoogle({ credential: 'valid_google_token_outsider' }),
-      /No SuperShelf account/
-    );
-    assert(!mockDb.getUserByEmail('someone@gmail.com'));
+    await assert.rejects(() => authService.loginWithGoogle({ credential: 'valid_google_token_outsider' }), /No SuperShelf account/);
+    assert(!(await s2.users.getUserByEmail('someone@gmail.com')));
   });
 
-  await runAsyncTest('An "admin-looking" email gets no privileges: roles come from the database', async () => {
-    mockDb.saveUser({ id: 'usr_lookalike', email: 'admin@company.com', passwordHash: await PasswordHasher.hash('lookalike_pass'), role: 'user' });
+  await runAsyncTest('An "admin-looking" email gets no privileges: roles come from memberships', async () => {
+    await s2.users.createUser({ id: 'usr_lookalike', email: 'admin@company.com', passwordHash: await PasswordHasher.hash('lookalike_pass') });
+    await s2.orgs.setMembership('org_main', 'usr_lookalike', 'member');
     const result = await authService.loginWithPassword('admin@company.com', 'lookalike_pass');
-    assert.strictEqual(result.user.role, 'user');
+    assert.strictEqual(result.user.role, 'member');
   });
 
   await runAsyncTest('GoogleAuthVerifier refuses to work without a configured client ID', async () => {
@@ -250,37 +260,10 @@ async function testSuite() {
     await assert.rejects(() => verifier.verifyIdToken('anything-long-enough'), /not configured/);
   });
 
-  console.log('\n6. Testing ApiKeyService (Masking & Secret Protection)...');
-  const apiKeyMockDb = {
-    keys: [],
-    getApiKeys() { return this.keys; },
-    saveApiKey(k) { this.keys.push(k); return k; },
-    deleteApiKey(id) { this.keys = this.keys.filter(k => k.id !== id); return true; }
-  };
-  const apiKeyService = new ApiKeyService(apiKeyMockDb);
-
-  runTest('ApiKeyService creates key and returns full secret on creation only', () => {
-    const created = apiKeyService.createKey('Prod Integration');
-    assert(created.key.startsWith('ss_live_'));
-    assert(created.secret.startsWith('ss_sec_'));
-  });
-
-  runTest('ApiKeyService listKeys masks secrets and never leaks full secret', () => {
-    const list = apiKeyService.listKeys();
-    assert.strictEqual(list.length, 1);
-    assert.strictEqual(list[0].secret, undefined, 'k.secret must be completely undefined in list output');
-    assert(list[0].secretPreview.endsWith('...'));
-  });
-
-  runTest('ApiKeyService validates active api key', () => {
-    const activeKey = apiKeyMockDb.keys[0].key;
-    assert.strictEqual(apiKeyService.validateKey(activeKey), true);
-    assert.strictEqual(apiKeyService.validateKey('invalid_key'), false);
-  });
-
-  console.log('\n7. Testing HTTP security end to end (real server)...');
-  const { db } = await import('./server/services/db.js');
+  console.log('\n6. Testing HTTP security end to end (real server)...');
   const { default: app } = await import('./server/index.js');
+  const usersRepo = await import('./server/repos/users.js');
+  const orgsRepo = await import('./server/repos/orgs.js');
   const server = app.listen(0);
   await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -292,14 +275,14 @@ async function testSuite() {
 
   try {
     // A regular member account, created directly in the database.
-    db.saveUser({
+    const defaultOrg = await orgsRepo.getDefaultOrg();
+    const member = await usersRepo.createUser({
       id: 'usr_member_http',
       name: 'Member',
       email: 'member@supershelf.test',
-      passwordHash: await PasswordHasher.hash('member_password_123'),
-      role: 'user',
-      createdAt: new Date().toISOString()
+      passwordHash: await PasswordHasher.hash('member_password_123')
     });
+    await orgsRepo.setMembership(defaultOrg.id, member.id, 'member');
 
     const memberLogin = await json('POST', '/api/v1/auth/login', { email: 'member@supershelf.test', password: 'member_password_123' });
     const setCookie = memberLogin.headers.get('set-cookie') || '';
@@ -310,7 +293,7 @@ async function testSuite() {
       assert.strictEqual(memberLogin.status, 200);
       assert(/HttpOnly/i.test(setCookie) && /SameSite=Strict/i.test(setCookie), setCookie);
       assert.strictEqual(memberBody.token, undefined);
-      assert.strictEqual(memberBody.user.role, 'user');
+      assert.strictEqual(memberBody.user.role, 'member');
     });
 
     await runAsyncTest('ATTACK BLOCKED: a member cannot turn a viewing token into an admin session', async () => {
@@ -365,7 +348,8 @@ async function testSuite() {
       assert.strictEqual(document.filename, undefined);
       assert.strictEqual(document.viewCount, undefined);
       assert.strictEqual(document.settings.allowedDomains, undefined);
-      const other = db.getDocuments().find(d => d.id !== 'doc_sec_arch_2026' && !d.isPublic);
+      const { listDocuments } = await import('./server/repos/documents.js');
+      const other = (await listDocuments(defaultOrg.id)).find(d => d.id !== 'doc_sec_arch_2026' && !d.isPublic);
       if (other) {
         const cross = await fetch(`${base}/api/v1/documents/${other.id}`, { headers: { 'X-Viewer-Token': token } });
         assert.strictEqual(cross.status, 403);
@@ -403,6 +387,30 @@ async function testSuite() {
       form.append('file', new Blob(['<html>not a pdf</html>'], { type: 'application/pdf' }), 'fake.pdf');
       const res = await fetch(`${base}/api/v1/documents`, { method: 'POST', headers: { Cookie: adminCookie }, body: form });
       assert.strictEqual(res.status, 400);
+    });
+
+    await runAsyncTest('API keys: full key shown once, stored hashed, previews only, revocable', async () => {
+      const adminLogin = await json('POST', '/api/v1/auth/login', { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
+      const adminCookie = (adminLogin.headers.get('set-cookie') || '').split(';')[0];
+      const created = await (await json('POST', '/api/v1/apikeys', { name: 'Test key' }, { Cookie: adminCookie })).json();
+      assert(created.apiKey.key.startsWith('ss_live_') && created.apiKey.key.length > 40);
+
+      const listed = await (await fetch(`${base}/api/v1/apikeys`, { headers: { Cookie: adminCookie } })).json();
+      const entry = listed.apiKeys.find(k => k.id === created.apiKey.id);
+      assert(entry && entry.key === undefined && entry.secret === undefined, 'List never includes the full key');
+      assert(created.apiKey.key.startsWith(entry.keyPreview.replace('…', '')), 'List shows a short preview');
+
+      const { db } = await import('./server/db/client.js');
+      const { apiKeys } = await import('./server/db/schema.js');
+      const rows = await db.select().from(apiKeys);
+      assert(!JSON.stringify(rows).includes(created.apiKey.key), 'The database holds only a hash of the key');
+
+      const use = await fetch(`${base}/api/v1/documents`, { headers: { 'X-API-Key': created.apiKey.key } });
+      assert.strictEqual(use.status, 200);
+      const revoke = await fetch(`${base}/api/v1/apikeys/${created.apiKey.id}`, { method: 'DELETE', headers: { Cookie: adminCookie } });
+      assert.strictEqual(revoke.status, 200);
+      const after = await fetch(`${base}/api/v1/documents`, { headers: { 'X-API-Key': created.apiKey.key } });
+      assert.strictEqual(after.status, 401);
     });
 
     await runAsyncTest('Logout revokes the session server-side', async () => {

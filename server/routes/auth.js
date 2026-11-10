@@ -1,8 +1,8 @@
 import express from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { sessions, authService, apiKeyService, googleAuthVerifier } from '../services/container.js';
-import { AuthService } from '../services/authService.js';
+import { sessions, authService, googleAuthVerifier } from '../services/container.js';
+import { findApiKey } from '../repos/apiKeys.js';
 import { validateBody } from '../http/validate.js';
 import { authLimiter } from '../http/rateLimits.js';
 
@@ -48,30 +48,40 @@ export function apiKeyFrom(req) {
 }
 
 /**
- * Resolves who is calling, without rejecting. Sets req.user (session) or req.apiKey.
- * Returns 'session', 'apiKey' or null.
+ * Identifies the caller once per request (session cookie/Bearer, or API key) and sets
+ * req.user / req.apiKey and req.orgId. Never rejects: route guards below decide.
  */
-export function resolveCaller(req) {
-  if (req._callerResolved !== undefined) return req._callerResolved;
-  let kind = null;
-  const token = sessionTokenFrom(req);
-  const verified = token ? sessions.verify(token) : null;
-  if (verified) {
-    req.user = AuthService.sanitizeUser(verified.user);
-    kind = 'session';
-  } else {
-    const key = apiKeyFrom(req);
-    if (key && apiKeyService.validateKey(key)) {
-      req.apiKey = { key: key.slice(0, 12) + '…' };
-      kind = 'apiKey';
+export async function identify(req, res, next) {
+  try {
+    req.caller = null;
+    const token = sessionTokenFrom(req);
+    const user = token ? await sessions.verify(token) : null;
+    if (user) {
+      req.user = user;
+      req.orgId = user.orgId;
+      req.caller = 'session';
+    } else {
+      const key = apiKeyFrom(req);
+      const found = key ? await findApiKey(key) : null;
+      if (found) {
+        req.apiKey = found;
+        req.orgId = found.orgId;
+        req.caller = 'apiKey';
+      }
     }
+    next();
+  } catch (err) {
+    next(err);
   }
-  req._callerResolved = kind;
-  return kind;
+}
+
+/** 'session', 'apiKey' or null, as determined by identify(). */
+export function resolveCaller(req) {
+  return req.caller || null;
 }
 
 export function requireAuth(req, res, next) {
-  if (resolveCaller(req) !== 'session') {
+  if (req.caller !== 'session') {
     return res.status(401).json({ success: false, error: 'Authentication required. Please sign in.' });
   }
   next();
@@ -88,7 +98,7 @@ export function requireAdmin(req, res, next) {
 
 /** A signed-in user or a server-to-server API key (e.g. the LMS). */
 export function requireAuthOrApiKey(req, res, next) {
-  if (!resolveCaller(req)) {
+  if (!req.caller) {
     return res.status(401).json({
       success: false,
       error: 'Authentication required. Sign in, or send a valid X-API-Key header.'
@@ -173,11 +183,15 @@ router.get('/me', requireAuth, (req, res) => {
 });
 
 // POST /api/v1/auth/logout — revokes the session server-side.
-router.post('/logout', (req, res) => {
-  const token = sessionTokenFrom(req);
-  if (token) authService.logout(token);
-  clearSessionCookie(res);
-  res.json({ success: true, message: 'Logged out successfully' });
+router.post('/logout', async (req, res, next) => {
+  try {
+    const token = sessionTokenFrom(req);
+    if (token) await authService.logout(token);
+    clearSessionCookie(res);
+    res.json({ success: true, message: 'Logged out successfully' });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

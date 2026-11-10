@@ -42,6 +42,8 @@ export default function DeveloperHub({ documents, user = null, preselectedDocId 
   // API Keys
   const [apiKeys, setApiKeys] = useState([]);
   const [copiedKey, setCopiedKey] = useState(null);
+  // The full key of a just-created API key. The server stores only a hash, so it is shown once.
+  const [newApiKey, setNewApiKey] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
   useEffect(() => {
@@ -81,7 +83,8 @@ export default function DeveloperHub({ documents, user = null, preselectedDocId 
     const name = prompt('Enter a name for this API Key:', 'Production Microservice');
     if (!name) return;
     try {
-      await createApiKey(name);
+      const created = await createApiKey(name);
+      setNewApiKey(created);
       await loadKeys();
     } catch (err) {
       alert(err.message || 'Failed to create key');
@@ -269,61 +272,52 @@ onMounted(() => {
 -->`
   };
 
-  // Server SDK Snippets Map
+  // Server SDK Snippets Map. Tokens are minted by SuperShelf from your backend using an
+  // organization API key; the signing secret never leaves SuperShelf.
   const serverSnippets = {
-    node: `// Node.js Backend Token Generator (Express, Next.js, Fastify)
-import crypto from 'crypto';
+    node: `// Node.js backend (Express, Next.js, Fastify). Keep the API key on your server only.
+const SUPERSHELF_URL = process.env.SUPERSHELF_URL;        // e.g. https://api.your-supershelf.com
+const SUPERSHELF_API_KEY = process.env.SUPERSHELF_API_KEY; // ss_live_... from Developer Hub
 
-function generateSuperShelfToken({ documentId, secretKey, expiresIn = 3600, allowDownload = false, userEmail = '' }) {
-  const payload = {
-    docId: documentId,
-    exp: Math.floor(Date.now() / 1000) + expiresIn,
-    dl: allowDownload,
-    email: userEmail,
-    nonce: crypto.randomBytes(6).toString('hex')
-  };
-
-  const b64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const signature = crypto.createHmac('sha256', secretKey).update(b64).digest('base64url');
-  
-  return \`\${b64}.\${signature}\`;
+async function getSuperShelfToken({ documentId, userEmail, expiresInSeconds = 3600 }) {
+  const res = await fetch(\`\${SUPERSHELF_URL}/api/v1/tokens/generate\`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-API-Key': SUPERSHELF_API_KEY },
+    body: JSON.stringify({ documentId, userEmail, expiresInSeconds, allowDownload: false })
+  });
+  if (!res.ok) throw new Error(\`SuperShelf token request failed: \${res.status}\`);
+  return (await res.json()).token;
 }
 
-// In your API Route:
-app.get('/api/get-doc-token', (req, res) => {
-  const token = generateSuperShelfToken({
-    documentId: '${docIdForCode}',
-    secretKey: process.env.SUPERSHELF_SECRET_KEY,
-    expiresIn: 86400, // 24 hours
-    allowDownload: false,
-    userEmail: req.user.email
-  });
+// In your API route, after checking the user may read this document:
+app.get('/api/get-doc-token', async (req, res) => {
+  const token = await getSuperShelfToken({ documentId: '${docIdForCode}', userEmail: req.user.email });
   res.json({ token });
 });`,
 
-    python: `# Python Backend Token Signer (FastAPI / Django / Flask)
-import hmac, hashlib, json, time, base64, secrets
+    python: `# Python backend (FastAPI / Django / Flask). Keep the API key on your server only.
+import os, requests
 
-def generate_supershelf_token(document_id, secret_key, expires_in=3600, allow_download=False, email=''):
-    payload = {
-        'docId': document_id,
-        'exp': int(time.time()) + expires_in,
-        'dl': allow_download,
-        'email': email,
-        'nonce': secrets.token_hex(6)
-    }
-    b64_payload = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip('=')
-    signature = base64.urlsafe_b64encode(
-        hmac.new(secret_key.encode(), b64_payload.encode(), hashlib.sha256).digest()
-    ).decode().rstrip('=')
-    return f"{b64_payload}.{signature}"
+SUPERSHELF_URL = os.environ["SUPERSHELF_URL"]
+SUPERSHELF_API_KEY = os.environ["SUPERSHELF_API_KEY"]  # ss_live_... from Developer Hub
 
-# Example Usage:
-token = generate_supershelf_token('${docIdForCode}', 'ss_sec_demo_key_2026', allow_download=False)`,
+def get_supershelf_token(document_id, user_email="", expires_in_seconds=3600):
+    res = requests.post(
+        f"{SUPERSHELF_URL}/api/v1/tokens/generate",
+        headers={"X-API-Key": SUPERSHELF_API_KEY},
+        json={"documentId": document_id, "userEmail": user_email,
+              "expiresInSeconds": expires_in_seconds, "allowDownload": False},
+        timeout=10,
+    )
+    res.raise_for_status()
+    return res.json()["token"]
 
-    curl: `# REST API: Generate Token via SuperShelf API Endpoint
-curl -X POST http://localhost:4000/api/v1/tokens/generate \\
-  -H "Content-Type: application/json" \\
+token = get_supershelf_token("${docIdForCode}", user_email="reader@example.com")`,
+
+    curl: `# REST API: generate a viewing token with your organization API key
+curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $SUPERSHELF_API_KEY" \
   -d '{
     "documentId": "${docIdForCode}",
     "expiresInSeconds": 86400,
@@ -624,25 +618,49 @@ curl -X POST http://localhost:4000/api/v1/tokens/generate \\
           )}
         </div>
 
+        {newApiKey && (
+          <div className="p-4 rounded-lg border border-emerald-700/50 bg-emerald-950/30 space-y-2 text-xs">
+            <div className="font-semibold text-emerald-300">
+              New key “{newApiKey.name}” created. Copy it now: it will not be shown again.
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <code className="font-mono text-emerald-200 break-all flex-1">{newApiKey.key}</code>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => copyToClipboard(newApiKey.key, newApiKey.id)}
+                  className="px-2.5 py-1 bg-[#161a25] hover:bg-[#1e2433] text-slate-300 border border-[#232b3d] rounded-lg text-xs flex items-center gap-1 transition"
+                >
+                  {copiedKey === newApiKey.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedKey === newApiKey.id ? 'Copied' : 'Copy Key'}</span>
+                </button>
+                <button
+                  onClick={() => setNewApiKey(null)}
+                  className="px-2.5 py-1 text-slate-400 hover:text-white border border-[#232b3d] rounded-lg text-xs transition"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="divide-y divide-[#1e2433] border border-[#1e2433] rounded-lg overflow-hidden bg-[#0e121a]">
+          {apiKeys.length === 0 && (
+            <div className="p-4 text-xs text-slate-500">No API keys yet. Generate one to connect your backend or LMS.</div>
+          )}
           {apiKeys.map((k) => (
             <div key={k.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
                 <div className="font-semibold text-white text-xs">{k.name}</div>
-                <div className="font-mono text-slate-400 mt-1 flex items-center gap-2">
-                  <span>Key: <span className="text-indigo-400">{k.key}</span></span>
+                <div className="font-mono text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>Key: <span className="text-indigo-400">{k.keyPreview}</span></span>
+                  <span className="text-slate-500">
+                    {k.lastUsedAt ? `Last used ${new Date(k.lastUsedAt).toLocaleString()}` : 'Never used'}
+                  </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => copyToClipboard(k.key, k.id)}
-                  className="px-2.5 py-1 bg-[#161a25] hover:bg-[#1e2433] text-slate-300 border border-[#232b3d] rounded-lg text-xs flex items-center gap-1 transition"
-                >
-                  {copiedKey === k.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedKey === k.id ? 'Copied' : 'Copy Key'}</span>
-                </button>
-
                 {user?.role === 'admin' && (
                   <button
                     onClick={() => handleDeleteApiKey(k.id)}

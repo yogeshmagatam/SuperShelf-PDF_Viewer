@@ -1,28 +1,30 @@
-import crypto from 'crypto';
 import { Email } from '../domain/email.js';
 import { PasswordHasher } from './passwordHasher.js';
-
-export const ROLES = Object.freeze(['admin', 'user']);
+import * as usersRepo from '../repos/users.js';
+import * as orgsRepo from '../repos/orgs.js';
 
 const INVALID_CREDENTIALS = 'Invalid email or password.';
+
+// A valid salt:hash pair of nothing, used only to equalise timing for unknown users.
+const DUMMY_HASH = `${'0'.repeat(32)}:${'0'.repeat(128)}`;
 
 export class AuthService {
   /**
    * @param {object} deps
-   * @param {object} deps.db
    * @param {import('./sessionService.js').SessionService} deps.sessions
    * @param {object} deps.googleAuthVerifier
-   * @param {string[]} [deps.allowedSignupDomains] Google users from these domains may self-register.
+   * @param {string[]} [deps.allowedSignupDomains] Google users from these domains may join the default organization.
+   * @param {object} [deps.users] User persistence (defaults to the Postgres repository).
+   * @param {object} [deps.orgs] Organization persistence (defaults to the Postgres repository).
    */
-  constructor({ db, sessions, googleAuthVerifier, allowedSignupDomains = [] }) {
-    if (!db) throw new Error('AuthService requires db');
+  constructor({ sessions, googleAuthVerifier, allowedSignupDomains = [], users = usersRepo, orgs = orgsRepo }) {
     if (!sessions) throw new Error('AuthService requires sessions');
     if (!googleAuthVerifier) throw new Error('AuthService requires googleAuthVerifier');
-
-    this._db = db;
     this._sessions = sessions;
-    this._googleAuthVerifier = googleAuthVerifier;
+    this._google = googleAuthVerifier;
     this._allowedSignupDomains = allowedSignupDomains.map(d => d.toLowerCase());
+    this._users = users;
+    this._orgs = orgs;
   }
 
   async loginWithPassword(rawEmail, password, { remember = true } = {}) {
@@ -37,15 +39,14 @@ export class AuthService {
       throw new Error(INVALID_CREDENTIALS);
     }
 
-    const user = this._db.getUserByEmail(email.value);
+    const user = await this._users.getUserByEmail(email.value);
     if (!user || user.disabled || !user.passwordHash || !user.passwordHash.includes(':')) {
       // Spend the same time as a real check so response time does not reveal which emails exist.
       await PasswordHasher.verify(password, DUMMY_HASH);
       throw new Error(INVALID_CREDENTIALS);
     }
 
-    const isValid = await PasswordHasher.verify(password, user.passwordHash);
-    if (!isValid) {
+    if (!(await PasswordHasher.verify(password, user.passwordHash))) {
       throw new Error(INVALID_CREDENTIALS);
     }
 
@@ -57,62 +58,58 @@ export class AuthService {
       throw new Error('Google ID token is required');
     }
 
-    const verified = await this._googleAuthVerifier.verifyIdToken(credential);
+    const verified = await this._google.verifyIdToken(credential);
     const email = new Email(verified.email);
 
-    let user = this._db.getUserByEmail(email.value);
+    let user = await this._users.getUserByEmail(email.value);
     if (!user) {
-      if (!this._allowedSignupDomains.includes(email.domain)) {
+      const org = this._allowedSignupDomains.includes(email.domain) ? await this._orgs.getDefaultOrg() : null;
+      if (!org) {
         throw new Error('No SuperShelf account exists for this Google account. Ask an administrator for access.');
       }
-      user = {
-        id: 'usr_' + crypto.randomBytes(8).toString('hex'),
-        name: verified.name,
+      user = await this._users.createUser({
         email: email.value,
+        name: verified.name || '',
         avatar: verified.avatar,
-        role: 'user',
-        provider: 'google',
-        createdAt: new Date().toISOString()
-      };
+        provider: 'google'
+      });
+      await this._orgs.setMembership(org.id, user.id, 'member');
     } else {
-      if (user.disabled) {
-        throw new Error('This account has been disabled.');
-      }
-      user.provider = user.provider || 'google';
-      if (verified.avatar && !user.avatar) user.avatar = verified.avatar;
-      if (verified.name && !user.name) user.name = verified.name;
+      if (user.disabled) throw new Error('This account has been disabled.');
+      user = await this._users.updateUser(user.id, {
+        avatar: user.avatar || verified.avatar || undefined,
+        name: user.name || verified.name || undefined
+      });
     }
 
-    this._db.saveUser(user);
     return this._startSession(user, remember);
   }
 
-  logout(token) {
-    this._sessions.revoke(token);
+  async logout(token) {
+    await this._sessions.revoke(token);
   }
 
-  _startSession(user, remember) {
+  async _startSession(user, remember) {
+    const [membership] = await this._orgs.listMembershipsForUser(user.id);
+    if (!membership) {
+      throw new Error('Your account is not a member of any organization. Ask an administrator for access.');
+    }
     // Without "remember me" the session is short-lived (12 hours) and the cookie is browser-session only.
-    const ttlSeconds = remember ? undefined : 12 * 3600;
-    const { token, expiresInSeconds } = this._sessions.create(user, ttlSeconds ? { ttlSeconds } : undefined);
+    const opts = remember ? undefined : { ttlSeconds: 12 * 3600 };
+    const { token, expiresInSeconds } = await this._sessions.create(user.id, membership.orgId, opts);
     return {
       token,
       expiresInSeconds,
       persistent: Boolean(remember),
-      user: AuthService.sanitizeUser(user)
-    };
-  }
-
-  static sanitizeUser(user) {
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: ROLES.includes(user.role) ? user.role : 'user',
-      avatar: user.avatar || null
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar || null,
+        role: membership.role === 'admin' ? 'admin' : 'member',
+        orgId: membership.orgId,
+        orgName: membership.orgName
+      }
     };
   }
 }
-
-// A valid salt:hash pair of a random value, used only to equalise timing for unknown users.
-const DUMMY_HASH = `${'0'.repeat(32)}:${'0'.repeat(128)}`;

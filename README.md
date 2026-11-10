@@ -96,7 +96,13 @@ This creates `server/.env` with a random `SUPERSHELF_SECRET_KEY` and `ADMIN_PASS
 cd server
 npm start
 ```
-The server boots on `http://localhost:4000`, creates the administrator from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, seeds demo documents (outside production), and serves the dashboard, API, and SDK.
+The server boots on `http://localhost:4000`, applies database migrations, creates the administrator from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, seeds demo documents (outside production), starts the background job worker, and serves the dashboard, API, and SDK.
+
+**Database and storage.** Data lives in Postgres. Locally, with no `DATABASE_URL`, an embedded Postgres (PGlite) is kept in `server/data/pglite`, so no database server is needed. In production set `DATABASE_URL` and `STORAGE_DRIVER=s3` (AWS S3, Cloudflare R2, MinIO). See `server/.env.example`.
+
+**Upgrading from the JSON database.** On first start with an empty database, an existing `server/data/db.json` is imported automatically (users, organization roles, API keys, documents, leads, analytics) and renamed to `db.json.imported-<timestamp>`. To import into an existing database instead, run `npm run db:import -- path/to/db.json` in `server/`.
+
+**Database commands** (in `server/`): `npm run db:migrate` applies migrations (run before starting a new release); `npm run db:generate` creates a migration after editing `db/schema.js`.
 
 ### 3. Available Endpoints & Pages
 - **SuperShelf Web Dashboard**: `http://localhost:4000`
@@ -118,9 +124,9 @@ npm run lms
 ```bash
 npm test
 ```
-Runs 164 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+Runs 190 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
 
-Tests run against a throwaway data directory, so they never read or modify your live `server/data/db.json`. To point the server itself at a different data location (db.json + uploads), set `SUPERSHELF_DATA_DIR`.
+Tests run against an in-memory database and a throwaway data directory, so they never touch your real data. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
 
 ---
 

@@ -125,16 +125,49 @@ export async function submitLead(payload) {
   return data.lead;
 }
 
-export async function reportAnalyticsEvent(event) {
-  try {
-    await fetch(`${API_BASE}/analytics/event`, {
-      method: 'POST',
-      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(event)
-    });
-  } catch (e) {
-    console.debug('Telemetry event skipped:', e.message);
+// Viewer telemetry is queued and sent in batches (every few seconds, or when the page is hidden).
+const ANALYTICS_URL = `${API_BASE}/analytics/event`;
+const ANALYTICS_BATCH_SIZE = 50;
+const ANALYTICS_FLUSH_MS = 5000;
+let analyticsQueue = [];
+let analyticsTimer = null;
+
+function flushAnalytics({ useBeacon = false } = {}) {
+  if (analyticsTimer) {
+    clearTimeout(analyticsTimer);
+    analyticsTimer = null;
   }
+  while (analyticsQueue.length) {
+    const events = analyticsQueue.splice(0, ANALYTICS_BATCH_SIZE);
+    const body = JSON.stringify({ events });
+    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      // sendBeacon survives page unload; fall through to fetch if the browser refuses it.
+      if (navigator.sendBeacon(ANALYTICS_URL, new Blob([body], { type: 'application/json' }))) continue;
+    }
+    fetch(ANALYTICS_URL, {
+      method: 'POST',
+      keepalive: true,
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body
+    }).catch((e) => console.debug('Telemetry batch skipped:', e.message));
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => flushAnalytics({ useBeacon: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushAnalytics({ useBeacon: true });
+  });
+}
+
+export function reportAnalyticsEvent(event) {
+  analyticsQueue.push(event);
+  if (analyticsQueue.length >= ANALYTICS_BATCH_SIZE) {
+    flushAnalytics();
+  } else if (!analyticsTimer) {
+    analyticsTimer = setTimeout(() => flushAnalytics(), ANALYTICS_FLUSH_MS);
+  }
+  return Promise.resolve();
 }
 
 export async function askAiChat(documentId, question, conversationHistory = [], token = null) {

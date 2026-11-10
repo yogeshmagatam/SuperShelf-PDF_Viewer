@@ -34,6 +34,8 @@ try {
         GOOGLE_CLIENT_ID: '',
         ALLOWED_SIGNUP_DOMAINS: '',
         SEED_DEMO_DATA: 'true',
+        PGLITE_DIR: 'memory://',
+        STORAGE_DRIVER: 'local',
         DISABLE_RATE_LIMITS: 'true'
       }
     });

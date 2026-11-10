@@ -63,7 +63,34 @@ export const config = Object.freeze({
   seedDemoData: bool(process.env.SEED_DEMO_DATA, !isProduction),
 
   /** Turn off rate limiting (tests only). */
-  disableRateLimits: bool(process.env.DISABLE_RATE_LIMITS, false)
+  disableRateLimits: bool(process.env.DISABLE_RATE_LIMITS, false),
+
+  /**
+   * Postgres connection string. When unset, an embedded PGlite database is used
+   * (stored in PGLITE_DIR, or in memory when PGLITE_DIR=memory://).
+   */
+  databaseUrl: process.env.DATABASE_URL || '',
+  pgliteDir: process.env.PGLITE_DIR || '',
+
+  /** Name of the organization created for the bootstrap admin. */
+  defaultOrgName: process.env.DEFAULT_ORG_NAME || 'Default organization',
+
+  /** File storage: "local" (DATA_DIR/uploads) or "s3" (AWS S3, Cloudflare R2, MinIO, ...). */
+  storage: Object.freeze({
+    driver: (process.env.STORAGE_DRIVER || 'local').toLowerCase(),
+    bucket: process.env.S3_BUCKET || '',
+    region: process.env.S3_REGION || 'auto',
+    endpoint: process.env.S3_ENDPOINT || '',
+    accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+    forcePathStyle: bool(process.env.S3_FORCE_PATH_STYLE, false),
+    prefix: process.env.S3_PREFIX || 'documents/'
+  }),
+
+  /** Run the background job worker inside the API process (default on). */
+  runWorker: bool(process.env.RUN_WORKER, true),
+
+  logLevel: process.env.LOG_LEVEL || (NODE_ENV === 'test' ? 'silent' : 'info')
 });
 
 export function validateConfig() {
@@ -76,6 +103,18 @@ export function validateConfig() {
   }
   if (config.isProduction && config.corsOrigins.includes('*')) {
     problems.push('CORS_ORIGINS must not contain "*" in production.');
+  }
+  if (config.isProduction && !config.databaseUrl) {
+    problems.push('DATABASE_URL must point to a Postgres database in production.');
+  }
+  if (!['local', 's3'].includes(config.storage.driver)) {
+    problems.push('STORAGE_DRIVER must be "local" or "s3".');
+  }
+  if (config.storage.driver === 's3' && !config.storage.bucket) {
+    problems.push('S3_BUCKET is required when STORAGE_DRIVER=s3.');
+  }
+  if (config.isProduction && config.storage.driver === 'local') {
+    problems.push('STORAGE_DRIVER=s3 is required in production (local disk does not survive redeploys or scale out).');
   }
   if (problems.length) {
     const msg = [

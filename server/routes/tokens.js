@@ -1,7 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { TokenService } from '../services/tokenService.js';
-import { db } from '../services/db.js';
+import { getDocument } from '../repos/documents.js';
 import { requireAuthOrApiKey } from './auth.js';
 import { validateBody } from '../http/validate.js';
 
@@ -19,18 +19,18 @@ const generateSchema = z.object({
   watermarkText: z.string().max(200).default('')
 });
 
-// POST /api/v1/tokens/generate — create a viewing token (API key, or signed-in user)
-router.post('/generate', requireAuthOrApiKey, validateBody(generateSchema), (req, res, next) => {
+// POST /api/v1/tokens/generate — create a viewing token for a document in the caller's organization
+router.post('/generate', requireAuthOrApiKey, validateBody(generateSchema), async (req, res, next) => {
   try {
     const { documentId, userEmail, watermarkText } = req.body;
     let { expiresInSeconds, allowDownload, allowPrint } = req.body;
 
-    const doc = db.getDocument(documentId);
+    const doc = await getDocument(req.orgId, documentId);
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Document not found' });
     }
 
-    // API keys (your backend) and admins choose permissions freely. Other users cannot
+    // API keys (your backend) and org admins choose permissions freely. Members cannot
     // grant themselves more than the document allows, and only get short-lived tokens.
     const trusted = Boolean(req.apiKey) || req.user?.role === 'admin';
     if (!trusted) {
@@ -40,12 +40,7 @@ router.post('/generate', requireAuthOrApiKey, validateBody(generateSchema), (req
     }
 
     const token = TokenService.generateToken({
-      documentId,
-      expiresInSeconds,
-      allowDownload,
-      allowPrint,
-      userEmail,
-      watermarkText
+      documentId, expiresInSeconds, allowDownload, allowPrint, userEmail, watermarkText
     });
 
     res.json({

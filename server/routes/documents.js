@@ -1,10 +1,11 @@
 import express from 'express';
 import multer from 'multer';
-import crypto from 'crypto';
-import fs from 'fs';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { db } from '../services/db.js';
+import * as documents from '../repos/documents.js';
+import { storage } from '../storage/index.js';
+import { enqueue } from '../jobs/queue.js';
+import { newId } from '../db/ids.js';
 import { PdfService } from '../services/pdfService.js';
 import { TokenService } from '../services/tokenService.js';
 import { requireAdmin, requireAuthOrApiKey, resolveCaller } from './auth.js';
@@ -21,9 +22,7 @@ const upload = multer({
     if (file.mimetype === 'application/pdf' || file.originalname.toLowerCase().endsWith('.pdf')) {
       cb(null, true);
     } else {
-      const err = new Error('Only PDF files are supported by SuperShelf');
-      err.status = 400;
-      cb(err);
+      cb(Object.assign(new Error('Only PDF files are supported by SuperShelf'), { status: 400 }));
     }
   }
 });
@@ -54,6 +53,12 @@ function flag(value, fallback = false) {
 function viewerTokenFrom(req) {
   const t = req.query.token ?? req.headers['x-viewer-token'];
   return typeof t === 'string' && t ? t : null;
+}
+
+/** API shape for dashboard / API-key callers. `filename` is kept for older clients. */
+function fullView(doc) {
+  const { storageKey, ...rest } = doc;
+  return { ...rest, filename: storageKey };
 }
 
 /** Fields a viewer (public link or token holder) may see. */
@@ -102,29 +107,31 @@ function denyViewer(doc, token) {
   return null;
 }
 
+const notFound = res => res.status(404).json({ success: false, error: 'Document not found' });
+
 // ---------- routes ----------
 
-// GET /api/v1/documents — list documents (signed-in users and API keys only)
-router.get('/', requireAuthOrApiKey, (req, res, next) => {
+// GET /api/v1/documents — the caller's organization's documents
+router.get('/', requireAuthOrApiKey, async (req, res, next) => {
   try {
-    res.json({ success: true, documents: db.getDocuments() });
+    const docs = await documents.listDocuments(req.orgId);
+    res.json({ success: true, documents: docs.map(fullView) });
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/v1/documents/:id — full metadata for users/API keys; public fields for viewers
-router.get('/:id', (req, res, next) => {
+// GET /api/v1/documents/:id — full metadata for org members/API keys; public fields for viewers
+router.get('/:id', async (req, res, next) => {
   try {
-    const doc = db.getDocument(req.params.id);
-    const caller = resolveCaller(req);
-
-    if (caller) {
-      if (!doc) return res.status(404).json({ success: false, error: 'Document not found' });
-      return res.json({ success: true, document: doc });
+    if (resolveCaller(req)) {
+      const doc = await documents.getDocument(req.orgId, req.params.id);
+      if (doc) return res.json({ success: true, document: fullView(doc) });
+      // Not in the caller's organization: fall through to viewer rules.
     }
 
-    if (!doc) return res.status(404).json({ success: false, error: 'Document not found' });
+    const doc = await documents.getDocumentById(req.params.id);
+    if (!doc) return notFound(res);
     const denied = denyViewer(doc, viewerTokenFrom(req));
     if (denied) return res.status(denied.status).json(denied.body);
     res.json({ success: true, document: publicView(doc) });
@@ -133,7 +140,7 @@ router.get('/:id', (req, res, next) => {
   }
 });
 
-// POST /api/v1/documents — upload (admin only)
+// POST /api/v1/documents — upload (organization admins)
 router.post('/', requireAdmin, upload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
@@ -149,23 +156,23 @@ router.post('/', requireAdmin, upload.single('file'), async (req, res, next) => 
     const pagesBeforeGate = Math.min(Math.max(parseInt(body.pagesBeforeGate, 10) || 2, 1), 1000);
     const gateType = body.leadGateType === 'upfront' ? 'upfront' : 'after_pages';
 
-    const parsed = await PdfService.inspectPdf(req.file.buffer);
-    const docId = 'doc_' + crypto.randomBytes(8).toString('hex');
-    const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
-    const filename = `${docId}_${safeName}`;
+    const docId = newId('doc');
+    const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '').slice(-100) || 'document.pdf';
+    const storageKey = `${docId}_${safeName}`;
 
-    PdfService.ensureUploadsDir();
-    fs.writeFileSync(PdfService.getFilePath(filename), req.file.buffer);
+    // Page count is quick and the dashboard needs it now; text extraction runs in the background.
+    const numPages = await PdfService.countPages(req.file.buffer);
+    await storage.put(storageKey, req.file.buffer, 'application/pdf');
 
-    const newDoc = {
+    const doc = await documents.createDocument({
       id: docId,
+      orgId: req.orgId,
       title: title || 'Untitled document',
-      filename,
+      storageKey,
       fileSize: req.file.size,
-      numPages: parsed.numPages || 1,
+      numPages,
       isPublic: flag(body.isPublic),
-      theme: 'dark',
-      accentColor: '#6366f1',
+      status: 'processing',
       settings: {
         allowDownload: flag(body.allowDownload),
         allowPrint: flag(body.allowPrint),
@@ -187,14 +194,11 @@ router.post('/', requireAdmin, upload.single('file'), async (req, res, next) => 
           buttonText: 'Continue Reading',
           requireCompany: true
         }
-      },
-      viewCount: 0,
-      leadCount: 0,
-      createdAt: new Date().toISOString()
-    };
+      }
+    });
 
-    db.saveDocument(newDoc);
-    res.status(201).json({ success: true, document: newDoc });
+    await enqueue('document.process', { documentId: doc.id });
+    res.status(201).json({ success: true, document: fullView(doc) });
   } catch (err) {
     next(err);
   }
@@ -230,13 +234,11 @@ const patchSchema = z.object({
   }).optional()
 }); // unknown keys (id, filename, counters, ...) are stripped
 
-// PATCH /api/v1/documents/:id — update editable metadata and settings (admin only)
-router.patch('/:id', requireAdmin, validateBody(patchSchema), (req, res, next) => {
+// PATCH /api/v1/documents/:id — update editable metadata and settings (organization admins)
+router.patch('/:id', requireAdmin, validateBody(patchSchema), async (req, res, next) => {
   try {
-    const doc = db.getDocument(req.params.id);
-    if (!doc) {
-      return res.status(404).json({ success: false, error: 'Document not found' });
-    }
+    const doc = await documents.getDocument(req.orgId, req.params.id);
+    if (!doc) return notFound(res);
 
     const { settings: settingsUpdate = {}, ...editable } = req.body;
     const settings = { ...doc.settings };
@@ -250,32 +252,20 @@ router.patch('/:id', requireAdmin, validateBody(patchSchema), (req, res, next) =
       }
     }
 
-    const updatedDoc = { ...doc, ...editable, settings };
-    db.saveDocument(updatedDoc);
-    res.json({ success: true, document: updatedDoc });
+    const updated = await documents.updateDocument(req.orgId, doc.id, { ...editable, settings });
+    res.json({ success: true, document: fullView(updated) });
   } catch (err) {
     next(err);
   }
 });
 
-// DELETE /api/v1/documents/:id — delete (admin only)
-router.delete('/:id', requireAdmin, (req, res, next) => {
+// DELETE /api/v1/documents/:id — delete (organization admins)
+router.delete('/:id', requireAdmin, async (req, res, next) => {
   try {
-    const doc = db.getDocument(req.params.id);
-    if (!doc) {
-      return res.status(404).json({ success: false, error: 'Document not found' });
-    }
-
-    const filePath = PdfService.getFilePath(doc.filename);
-    if (fs.existsSync(filePath)) {
-      try {
-        fs.unlinkSync(filePath);
-      } catch (e) {
-        console.warn('Could not delete physical file', e.message);
-      }
-    }
-
-    db.deleteDocument(req.params.id);
+    const doc = await documents.deleteDocument(req.orgId, req.params.id);
+    if (!doc) return notFound(res);
+    // The row is gone (and with it every way to reach the file); remove the file in the background.
+    await enqueue('storage.delete', { key: doc.storageKey });
     res.json({ success: true, message: 'Document deleted successfully' });
   } catch (err) {
     next(err);
@@ -283,18 +273,16 @@ router.delete('/:id', requireAdmin, (req, res, next) => {
 });
 
 // GET /api/v1/documents/:id/view — stream the PDF to the viewer after access checks
-router.get('/:id/view', (req, res, next) => {
+router.get('/:id/view', async (req, res, next) => {
   try {
-    const doc = db.getDocument(req.params.id);
-    if (!doc) {
-      return res.status(404).json({ success: false, error: 'Document not found' });
-    }
+    const doc = await documents.getDocumentById(req.params.id);
+    if (!doc) return notFound(res);
 
     const denied = denyViewer(doc, viewerTokenFrom(req) || req.headers.authorization?.replace(/^Bearer\s+/i, ''));
     if (denied) return res.status(denied.status).json(denied.body);
 
-    const filePath = PdfService.getFilePath(doc.filename);
-    if (!fs.existsSync(filePath)) {
+    const file = await storage.stream(doc.storageKey);
+    if (!file) {
       return res.status(404).json({ success: false, error: 'Document file is missing' });
     }
 
@@ -302,22 +290,20 @@ router.get('/:id/view', (req, res, next) => {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline');
     res.setHeader('Cache-Control', 'private, no-store');
+    if (file.size) res.setHeader('Content-Length', String(file.size));
 
-    db.saveDocument({ id: doc.id, viewCount: (doc.viewCount || 0) + 1 });
-
-    fs.createReadStream(filePath).on('error', next).pipe(res);
+    await documents.incrementViewCount(doc.id);
+    file.body.on('error', next).pipe(res);
   } catch (err) {
     next(err);
   }
 });
 
 // GET /api/v1/documents/:id/download — download, if the document or token allows it
-router.get('/:id/download', (req, res, next) => {
+router.get('/:id/download', async (req, res, next) => {
   try {
-    const doc = db.getDocument(req.params.id);
-    if (!doc) {
-      return res.status(404).json({ success: false, error: 'Document not found' });
-    }
+    const doc = await documents.getDocumentById(req.params.id);
+    if (!doc) return notFound(res);
 
     const token = viewerTokenFrom(req);
     const denied = denyViewer(doc, token);
@@ -328,22 +314,18 @@ router.get('/:id/download', (req, res, next) => {
       const verification = TokenService.verifyToken(token, doc.id);
       if (verification.valid) downloadAllowed = Boolean(verification.payload.allowDownload);
     }
-
     if (!downloadAllowed) {
-      return res.status(403).json({
-        success: false,
-        error: 'Download disabled by document security policy',
-        code: 'DOWNLOAD_FORBIDDEN'
-      });
+      return res.status(403).json({ success: false, error: 'Download disabled by document security policy', code: 'DOWNLOAD_FORBIDDEN' });
     }
 
-    const filePath = PdfService.getFilePath(doc.filename);
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ success: false, error: 'File not found' });
-    }
+    const file = await storage.stream(doc.storageKey);
+    if (!file) return res.status(404).json({ success: false, error: 'File not found' });
 
     const safeTitle = String(doc.title || 'document').replace(/[^\w .-]/g, '_').slice(0, 120);
-    res.download(filePath, `${safeTitle}.pdf`);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeTitle}.pdf"`);
+    if (file.size) res.setHeader('Content-Length', String(file.size));
+    file.body.on('error', next).pipe(res);
   } catch (err) {
     next(err);
   }

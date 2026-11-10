@@ -5,6 +5,14 @@ import helmet from 'helmet';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { sql } from 'drizzle-orm';
+
+import { initDb, db, dbDriver, closeDb } from './db/client.js';
+import { logger, httpLogger } from './http/logger.js';
+import { apiLimiter } from './http/rateLimits.js';
+import { storage } from './storage/index.js';
+import { startWorker, stopWorker, enqueue } from './jobs/queue.js';
+import './jobs/handlers.js';
 
 import documentsRouter from './routes/documents.js';
 import tokensRouter from './routes/tokens.js';
@@ -12,10 +20,10 @@ import analyticsRouter from './routes/analytics.js';
 import leadsRouter from './routes/leads.js';
 import chatRouter from './routes/chat.js';
 import apikeysRouter from './routes/apikeys.js';
-import authRouter, { SESSION_COOKIE } from './routes/auth.js';
+import orgRouter from './routes/org.js';
+import authRouter, { SESSION_COOKIE, identify } from './routes/auth.js';
 import { initSeedData } from './services/seedData.js';
 import { bootstrap } from './services/bootstrap.js';
-import { apiLimiter } from './http/rateLimits.js';
 
 validateConfig();
 
@@ -25,7 +33,9 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', /^\d+$/.test(config.trustProxy) ? Number(config.trustProxy) : config.trustProxy);
 
-// Security headers. The CSP for the app itself is left to Phase 2; frame-ancestors is set below.
+app.use(httpLogger);
+
+// Security headers. A CSP for the app itself is still to do; frame-ancestors is set below.
 app.use(helmet({
   contentSecurityPolicy: false,
   frameguard: false, // embedding is controlled per response with CSP frame-ancestors
@@ -38,13 +48,13 @@ app.use(helmet({
 const allowedOrigins = new Set(config.corsOrigins);
 app.use(cors({
   origin(origin, cb) {
-    // Same-origin and non-browser requests have no Origin header.
     if (!origin || allowedOrigins.has(origin)) return cb(null, true);
     return cb(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Viewer-Token', 'X-Requested-With']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Viewer-Token', 'X-Requested-With', 'X-Request-Id'],
+  exposedHeaders: ['X-Request-Id']
 }));
 
 // CSRF defence in depth (the session cookie is already SameSite=Strict): a cookie-carrying
@@ -82,7 +92,22 @@ if (!config.isProduction) {
   app.use('/demo', express.static(path.join(__dirname, '..', 'demo')));
 }
 
-app.use('/api', apiLimiter);
+// Liveness/readiness: checks the database and file storage.
+app.get('/api/health', async (req, res) => {
+  const checks = {};
+  try { await db.execute(sql`select 1`); checks.database = 'ok'; } catch { checks.database = 'error'; }
+  try { await storage.healthy(); checks.storage = 'ok'; } catch { checks.storage = 'error'; }
+  const ok = Object.values(checks).every(v => v === 'ok');
+  res.status(ok ? 200 : 503).json({
+    status: ok ? 'ok' : 'degraded',
+    service: 'SuperShelf Cloud PDF Engine',
+    version: '1.1.0',
+    checks,
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.use('/api', apiLimiter, identify);
 
 // API routes
 app.use('/api/v1/documents', documentsRouter);
@@ -91,16 +116,8 @@ app.use('/api/v1/analytics', analyticsRouter);
 app.use('/api/v1/leads', leadsRouter);
 app.use('/api/v1/chat', chatRouter);
 app.use('/api/v1/apikeys', apikeysRouter);
+app.use('/api/v1/org', orgRouter);
 app.use('/api/v1/auth', authRouter);
-
-app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'SuperShelf Cloud PDF Engine',
-    timestamp: new Date().toISOString(),
-    version: '1.0.0'
-  });
-});
 
 // Unknown API endpoints always get JSON, never HTML
 app.all('/api/*', (req, res) => {
@@ -136,21 +153,47 @@ app.use((err, req, res, next) => {
     message = err.message;
   }
 
-  if (status >= 500) console.error('Unhandled server error:', err);
+  if (status >= 500) (req.log || logger).error({ err }, 'unhandled error');
   if (res.headersSent) return res.end();
-  res.status(status).json({ success: false, error: message });
+  res.status(status).json({ success: false, error: message, requestId: req.id });
 });
 
-await bootstrap();
+// ---------- startup ----------
+
+await initDb();
+const bootLog = { info: m => logger.info(m), warn: m => logger.warn(m) };
+await bootstrap({ log: bootLog });
 if (config.seedDemoData) {
-  initSeedData();
+  await initSeedData({ log: bootLog });
 }
 
+let server = null;
+let purgeTimer = null;
+
 if (config.nodeEnv !== 'test') {
-  app.listen(config.port, () => {
-    console.log(`\n🚀 SuperShelf API running on http://localhost:${config.port} (${config.nodeEnv})`);
-    console.log(`📚 JavaScript SDK: http://localhost:${config.port}/sdk/supershelf.js\n`);
+  if (config.runWorker) {
+    startWorker();
+    purgeTimer = setInterval(() => enqueue('sessions.purge').catch(() => {}), 3600_000);
+    purgeTimer.unref();
+  }
+
+  server = app.listen(config.port, () => {
+    logger.info(`SuperShelf API listening on http://localhost:${config.port} (${config.nodeEnv}, db: ${dbDriver()}, storage: ${storage.name})`);
   });
+
+  // Graceful shutdown: stop taking requests, let in-flight ones finish, then close the database.
+  const shutdown = signal => {
+    logger.info(`${signal} received, shutting down`);
+    stopWorker();
+    if (purgeTimer) clearInterval(purgeTimer);
+    server.close(async () => {
+      await closeDb();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 export default app;

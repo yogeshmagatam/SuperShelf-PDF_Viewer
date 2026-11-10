@@ -1,90 +1,58 @@
-import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { eq } from 'drizzle-orm';
 import { config } from '../config.js';
-import { db } from './db.js';
+import { db } from '../db/client.js';
+import { memberships, organizations } from '../db/schema.js';
+import { DATA_DIR } from './paths.js';
 import { PasswordHasher } from './passwordHasher.js';
-
-// Credentials that were published in the repository and must never work again.
-const COMPROMISED_API_KEY_IDS = new Set(['key_live_default_demo_supershelf']);
-const COMPROMISED_PASSWORDS = ['supershelf2026'];
+import { importLegacyJson } from './legacyImport.js';
+import * as orgsRepo from '../repos/orgs.js';
+import * as usersRepo from '../repos/users.js';
+import { deleteSessionsForUser } from '../repos/sessions.js';
 
 /**
- * Startup tasks: retire credentials that were committed to git, normalise roles,
- * and create (or update) the bootstrap administrator from ADMIN_EMAIL / ADMIN_PASSWORD.
+ * Startup tasks:
+ *  1. On an empty database, import a Phase 1 db.json if one exists (then rename it).
+ *  2. Create or update the bootstrap administrator from ADMIN_EMAIL / ADMIN_PASSWORD.
  */
 export async function bootstrap({ log = console } = {}) {
-  const data = db.read();
-  let changed = false;
+  const [anyOrg] = await db.select({ id: organizations.id }).from(organizations).limit(1);
+  const legacyPath = path.join(DATA_DIR, 'db.json');
 
-  // 1. Revoke API keys that shipped in the repository.
-  const before = (data.apiKeys || []).length;
-  data.apiKeys = (data.apiKeys || []).filter(k => !COMPROMISED_API_KEY_IDS.has(k.id));
-  if (data.apiKeys.length !== before) {
-    log.warn('[security] Revoked the default demo API key that was published in the repository. Create a new key in the dashboard.');
-    changed = true;
+  if (!anyOrg && fs.existsSync(legacyPath)) {
+    log.info(`[bootstrap] Importing existing data from ${legacyPath} ...`);
+    const result = await importLegacyJson(legacyPath, { orgName: config.defaultOrgName, log });
+    const archived = `${legacyPath}.imported-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    fs.renameSync(legacyPath, archived);
+    log.info(`[bootstrap] Imported ${JSON.stringify(result)}. The JSON file was kept as ${path.basename(archived)}.`);
   }
 
-  // 2. The HMAC secret now comes only from SUPERSHELF_SECRET_KEY.
-  if (data.settings?.secretKey) {
-    delete data.settings.secretKey;
-    changed = true;
-  }
-
-  data.users = data.users || [];
-  data.sessions = data.sessions || [];
-
-  // 3. Roles are stored, not derived from email. Anything unknown becomes a plain user.
-  for (const user of data.users) {
-    if (user.role !== 'admin' && user.role !== 'user') {
-      user.role = 'user';
-      changed = true;
-    }
-  }
-
-  // 4. Disable passwords that are plaintext or publicly known.
-  for (const user of data.users) {
-    if (!user.passwordHash) continue;
-    let compromised = !user.passwordHash.includes(':');
-    for (const pw of COMPROMISED_PASSWORDS) {
-      if (!compromised && await PasswordHasher.verify(pw, user.passwordHash)) compromised = true;
-    }
-    if (compromised) {
-      delete user.passwordHash;
-      log.warn(`[security] Disabled a known or plaintext password for ${user.email}. Set ADMIN_PASSWORD or sign in with Google.`);
-      changed = true;
-    }
-  }
-
-  // 5. Bootstrap administrator.
   if (config.adminEmail && config.adminPassword) {
-    let admin = data.users.find(u => u.email.toLowerCase() === config.adminEmail);
-    const alreadyValid = admin?.passwordHash && await PasswordHasher.verify(config.adminPassword, admin.passwordHash);
+    let org = await orgsRepo.getDefaultOrg();
+    if (!org) org = await orgsRepo.createOrg(config.defaultOrgName);
+
+    let admin = await usersRepo.getUserByEmail(config.adminEmail);
     if (!admin) {
-      admin = {
-        id: 'usr_' + crypto.randomBytes(8).toString('hex'),
-        name: 'Administrator',
+      admin = await usersRepo.createUser({
         email: config.adminEmail,
-        role: 'admin',
-        provider: 'password',
-        createdAt: new Date().toISOString()
-      };
-      data.users.push(admin);
+        name: 'Administrator',
+        passwordHash: await PasswordHasher.hash(config.adminPassword),
+        provider: 'password'
+      });
       log.info(`[bootstrap] Created administrator ${config.adminEmail}.`);
-    }
-    if (admin.role !== 'admin') {
-      admin.role = 'admin';
-      changed = true;
-    }
-    if (!alreadyValid) {
-      admin.passwordHash = await PasswordHasher.hash(config.adminPassword);
+    } else if (!admin.passwordHash || !(await PasswordHasher.verify(config.adminPassword, admin.passwordHash))) {
+      await usersRepo.updateUser(admin.id, { passwordHash: await PasswordHasher.hash(config.adminPassword), disabled: false });
       // A changed password ends every existing session of that account.
-      data.sessions = data.sessions.filter(s => s.userId !== admin.id);
-      changed = true;
+      await deleteSessionsForUser(admin.id);
+      log.info(`[bootstrap] Updated the password of ${config.adminEmail} from ADMIN_PASSWORD.`);
     }
+    await orgsRepo.setMembership(org.id, admin.id, 'admin');
   }
 
-  if (!data.users.some(u => u.role === 'admin')) {
+  const [anyAdmin] = await db.select({ userId: memberships.userId }).from(memberships)
+    .where(eq(memberships.role, 'admin')).limit(1);
+  if (!anyAdmin) {
     log.warn('[bootstrap] No administrator exists. Set ADMIN_EMAIL and ADMIN_PASSWORD in server/.env.');
   }
-
-  if (changed) db.write(data);
 }
