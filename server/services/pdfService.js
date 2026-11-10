@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import pdfParse from 'pdf-parse';
+import { getDocumentProxy, extractText } from 'unpdf';
 
 import { UPLOADS_DIR } from './paths.js';
 
@@ -22,24 +22,35 @@ export class PdfService {
   /**
    * Parse PDF buffer to extract page count, info and text
    */
+  /** True when the buffer starts with the PDF magic bytes (allowing a little leading junk, as readers do). */
+  static looksLikePdf(buffer) {
+    if (!Buffer.isBuffer(buffer) || buffer.length < 8) return false;
+    return buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'));
+  }
+
+  /**
+   * Parse a PDF buffer to extract page count, info and text.
+   */
   static async inspectPdf(buffer) {
     try {
-      const data = await pdfParse(buffer);
+      const pdf = await getDocumentProxy(new Uint8Array(buffer));
+      const { totalPages, text } = await extractText(pdf, { mergePages: true });
+      let info = {};
+      try { info = (await pdf.getMetadata())?.info || {}; } catch { /* optional */ }
+      try { await pdf.cleanup?.(); } catch { /* ignore */ }
       return {
-        numPages: data.numpages || 1,
-        text: data.text || '',
-        info: data.info || {},
-        version: data.version || '1.4'
+        numPages: totalPages || 1,
+        text: text || '',
+        info,
+        version: info.PDFFormatVersion || '1.4'
       };
     } catch (err) {
-      console.warn('pdf-parse warning (fallback to basic count):', err.message);
-      // Fallback page count regex heuristic
+      console.warn('PDF inspection failed, falling back to a basic page count:', err.message);
       const str = buffer.toString('binary');
       const matches = str.match(/\/Type\s*\/Page\b/g);
-      const numPages = matches ? matches.length : 1;
       return {
-        numPages,
-        text: 'Document content ready for viewing.',
+        numPages: matches ? matches.length : 1,
+        text: '',
         info: {},
         version: '1.4'
       };

@@ -4,6 +4,7 @@ import { askAiChat } from '../../lib/api';
 
 export default function AIChatDrawer({
   documentId,
+  token = null,
   documentTitle,
   isOpen,
   onClose,
@@ -43,7 +44,7 @@ export default function AIChatDrawer({
     setLoading(true);
 
     try {
-      const response = await askAiChat(documentId, q);
+      const response = await askAiChat(documentId, q, [], token);
       setMessages(prev => [
         ...prev,
         {

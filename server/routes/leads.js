@@ -1,72 +1,74 @@
 import express from 'express';
 import { db } from '../services/db.js';
+import { z } from 'zod';
 import { requireAdmin } from './auth.js';
+import { Email } from '../domain/email.js';
+import { validateBody } from '../http/validate.js';
+import { leadLimiter } from '../http/rateLimits.js';
 import { CsvSanitizer } from '../services/csvSanitizer.js';
 
 const router = express.Router();
 
-// POST /api/v1/leads - Ingest captured lead (Public viewer lead capture gate)
-router.post('/', (req, res) => {
-  try {
-    const {
-      documentId,
-      name,
-      email,
-      company = '',
-      role = '',
-      page = 1
-    } = req.body;
+const leadSchema = z.object({
+  documentId: z.string().min(1).max(100),
+  name: z.string().trim().max(120).optional(),
+  email: z.string().trim().max(254),
+  company: z.string().trim().max(200).default(''),
+  role: z.string().trim().max(120).default(''),
+  page: z.coerce.number().int().min(1).max(100000).default(1)
+});
 
-    if (!documentId || !email) {
-      return res.status(400).json({ success: false, error: 'documentId and email are required' });
+// POST /api/v1/leads — lead capture gate submission (public, rate limited)
+router.post('/', leadLimiter, validateBody(leadSchema), (req, res, next) => {
+  try {
+    const { documentId, name, company, role, page } = req.body;
+
+    let email;
+    try {
+      email = new Email(req.body.email).value;
+    } catch {
+      return res.status(400).json({ success: false, error: 'Please enter a valid email address' });
     }
 
     const doc = db.getDocument(documentId);
-    const documentTitle = doc ? doc.title : 'Document ' + documentId;
+    if (!doc) {
+      return res.status(404).json({ success: false, error: 'Document not found' });
+    }
 
     const lead = db.saveLead({
       documentId,
-      documentTitle,
+      documentTitle: doc.title,
       name: name || email.split('@')[0],
       email,
       company,
       role,
-      capturedAtPage: parseInt(page, 10) || 1
+      capturedAtPage: page
     });
 
-    // Increment document lead count
-    if (doc) {
-      doc.leadCount = (doc.leadCount || 0) + 1;
-      db.saveDocument(doc);
-    }
+    db.saveDocument({ id: doc.id, leadCount: (doc.leadCount || 0) + 1 });
 
-    // Log telemetry event
-    db.logAnalyticsEvent({
-      documentId,
-      type: 'lead_captured',
-      email,
-      page: parseInt(page, 10) || 1
-    });
+    db.logAnalyticsEvent({ documentId, type: 'lead_captured', page });
 
-    res.status(201).json({ success: true, lead });
+    // The viewer only needs to know it worked; lead data stays with admins.
+    res.status(201).json({ success: true, lead: { id: lead.id, email } });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
 // GET /api/v1/leads - Get leads list (Admin only)
-router.get('/', requireAdmin, (req, res) => {
+router.get('/', requireAdmin, (req, res, next) => {
   try {
     const { documentId } = req.query;
     const leads = db.getLeads(documentId || null);
     res.json({ success: true, leads });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
 // GET /api/v1/leads/export - Export leads to CSV with Formula Injection defense (Admin only)
-router.get('/export', requireAdmin, (req, res) => {
+router.get('/export', requireAdmin, (req, res, next) => {
   try {
     const { documentId } = req.query;
     const leads = db.getLeads(documentId || null);
@@ -92,7 +94,7 @@ router.get('/export', requireAdmin, (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="supershelf-leads-${new Date().toISOString().slice(0, 10)}.csv"`);
     res.send(csvContent);
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 

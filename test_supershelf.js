@@ -140,35 +140,24 @@ async function runTests() {
 
   // Test 7: Authentication & Access Control (RBAC)
   console.log('\n7. Testing Dashboard Authentication & RBAC Layer...');
+  const { bootstrap } = await import('./server/services/bootstrap.js');
+  await bootstrap({ log: { info() {}, warn() {} } });
   const users = db.getUsers();
   const adminUsers = users.filter(u => u.role === 'admin');
-  assert(adminUsers.length === 1 && adminUsers[0].email === 'admin@supershelf.io', 'Only 1 authoritative admin user: admin@supershelf.io');
-  const defaultAdmin = db.getUserByEmail('admin@supershelf.io');
-  assert(defaultAdmin !== undefined, 'Found admin@supershelf.io as primary admin');
-  assert(defaultAdmin.role === 'admin', 'admin@supershelf.io has admin role');
+  assert(adminUsers.length === 1 && adminUsers[0].email === process.env.ADMIN_EMAIL, 'Exactly one administrator, created from ADMIN_EMAIL');
+  const defaultAdmin = db.getUserByEmail(process.env.ADMIN_EMAIL);
   const { PasswordHasher } = await import('./server/services/passwordHasher.js');
-  const isValidPassword = defaultAdmin.passwordHash === 'supershelf2026' || await PasswordHasher.verify('supershelf2026', defaultAdmin.passwordHash);
-  assert(isValidPassword, 'admin@supershelf.io password validated');
-  
-  // Dummy accounts removed
-  const opencsAdmin = db.getUserByEmail('admin@opencs.in');
-  assert(opencsAdmin === undefined, 'Confirmed dummy account admin@opencs.in is completely removed');
+  assert(await PasswordHasher.verify(process.env.ADMIN_PASSWORD, defaultAdmin.passwordHash), 'Administrator password comes from ADMIN_PASSWORD and is hashed');
+  assert(!db.getUserByEmail('admin@supershelf.io'), 'The old hardcoded admin@supershelf.io account is not created');
+  assert(!(await PasswordHasher.verify('supershelf2026', defaultAdmin.passwordHash)), 'The published default password does not work');
 
-  // RBAC Role Resolution Check
-  const { resolveUserRole, createAuthToken, verifyAuthToken } = await import('./server/routes/auth.js');
-  assert(resolveUserRole('admin@supershelf.io') === 'admin', 'resolveUserRole("admin@supershelf.io") -> admin');
-  assert(resolveUserRole('ADMIN@SUPERSHELF.IO') === 'admin', 'Case-insensitive admin role check passed');
-  assert(resolveUserRole('member@company.com') === 'user', 'Normal email receives user role');
-  assert(resolveUserRole('developer@gmail.com') === 'user', 'Google login email receives user role');
-
-  // Token Role Verification
-  const adminToken = createAuthToken(defaultAdmin);
-  const verifiedAdmin = verifyAuthToken(adminToken);
-  assert(verifiedAdmin && verifiedAdmin.role === 'admin', 'Admin token verifies with admin role');
-
-  const regularToken = createAuthToken({ id: 'usr_reg', email: 'user@example.com', name: 'Regular User' });
-  const verifiedUser = verifyAuthToken(regularToken);
-  assert(verifiedUser && verifiedUser.role === 'user', 'Normal user token verifies with user role');
+  const { sessions } = await import('./server/services/container.js');
+  const adminToken = sessions.create(defaultAdmin).token;
+  const regularUser = { id: 'usr_reg', email: 'user@example.com', name: 'Regular User', role: 'user' };
+  db.saveUser(regularUser);
+  const regularToken = sessions.create(regularUser).token;
+  assert(sessions.verify(adminToken)?.user.role === 'admin', 'Admin session resolves to admin role');
+  assert(sessions.verify(regularToken)?.user.role === 'user', 'Normal user session resolves to user role');
 
   // Test 8: Document PATCH only touches editable fields
   console.log('\n8. Testing Document PATCH field allowlist...');

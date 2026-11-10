@@ -85,34 +85,40 @@ C:\Users\hi\.gemini\antigravity\scratch\supershelf
 
 ## ⚡ Quickstart
 
-### 1. Start the SuperShelf Server (API + Viewer + Dashboard)
+### 1. Configure secrets (first run only)
+```bash
+npm run setup
+```
+This creates `server/.env` with a random `SUPERSHELF_SECRET_KEY` and `ADMIN_PASSWORD`. Set `ADMIN_EMAIL` in that file. The server refuses to start without a secret; there are no built-in default credentials. See `server/.env.example` for every option (Google sign-in, CORS origins, embed domains, and so on).
+
+### 2. Start the SuperShelf Server (API + Viewer + Dashboard)
 ```bash
 cd server
 npm start
 ```
-The server will boot on `http://localhost:4000`, seed demo documents, and serve the dashboard, API, and SDK!
+The server boots on `http://localhost:4000`, creates the administrator from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, seeds demo documents (outside production), and serves the dashboard, API, and SDK.
 
-### 2. Available Endpoints & Pages
+### 3. Available Endpoints & Pages
 - **SuperShelf Web Dashboard**: `http://localhost:4000`
 - **Client Embed SDK**: `http://localhost:4000/sdk/supershelf.js`
 - **External Partner Website Demo**: `http://localhost:4000/demo/index.html`
 - **Standalone Embed Viewer Route**: `http://localhost:4000/embed/:documentId`
 - **API Health**: `http://localhost:4000/api/health`
 
-### 3. Start the Separate LMS Application (EduSphere LMS)
+### 4. Start the Separate LMS Application (EduSphere LMS)
 The LMS is an independent third-party application running on Port 5000, communicating with SuperShelf solely via the API key:
 ```bash
 npm run lms
 ```
 - **EduSphere LMS Application**: `http://localhost:5000`
-- Configured with `SUPERSHELF_API_KEY=ss_live_64656661756c745f73757065725f7368`
+- Configured with `SUPERSHELF_API_KEY=<a key created in the SuperShelf dashboard>` in `lms/.env`
 - Demonstrates e-books catalog retrieval and secure viewer embedding with allocated permissions.
 
-### 4. Run Automated Tests
+### 5. Run Automated Tests
 ```bash
 npm test
 ```
-Runs 155 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+Runs 164 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
 
 Tests run against a throwaway data directory, so they never read or modify your live `server/data/db.json`. To point the server itself at a different data location (db.json + uploads), set `SUPERSHELF_DATA_DIR`.
 

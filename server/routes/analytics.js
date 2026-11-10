@@ -1,48 +1,55 @@
 import express from 'express';
 import { db } from '../services/db.js';
+import crypto from 'crypto';
+import { z } from 'zod';
 import { requireAdmin } from './auth.js';
+import { validateBody } from '../http/validate.js';
+import { analyticsLimiter } from '../http/rateLimits.js';
 
 const router = express.Router();
 
-// POST /api/v1/analytics/event - Ingest telemetry event from viewer
-router.post('/event', (req, res) => {
-  try {
-    const {
-      documentId,
-      sessionId = 'sess_' + Math.random().toString(36).substring(2, 8),
-      type,
-      page,
-      duration = 0,
-      query,
-      url,
-      device = 'Desktop',
-      location = 'Global (Direct)'
-    } = req.body;
+const EVENT_TYPES = ['session_start', 'page_view', 'page_change', 'search', 'download', 'print_attempt', 'copy_attempt', 'screenshot_attempt', 'lead_gate_shown', 'chat_question', 'session_end'];
 
-    if (!documentId) {
-      return res.status(400).json({ success: false, error: 'documentId is required' });
+const eventSchema = z.object({
+  documentId: z.string().min(1).max(100),
+  sessionId: z.string().max(64).optional(),
+  type: z.string().max(40).default('page_view'),
+  page: z.coerce.number().int().min(1).max(100000).optional(),
+  duration: z.coerce.number().int().min(0).max(86400).default(0),
+  query: z.string().max(200).optional(),
+  url: z.string().max(500).optional(),
+  device: z.string().max(100).default('Desktop'),
+  location: z.string().max(100).default('Global (Direct)')
+});
+
+// POST /api/v1/analytics/event — ingest a telemetry event from the viewer
+router.post('/event', analyticsLimiter, validateBody(eventSchema), (req, res, next) => {
+  try {
+    const e = req.body;
+    if (!db.getDocument(e.documentId)) {
+      return res.status(404).json({ success: false, error: 'Document not found' });
     }
 
     const event = db.logAnalyticsEvent({
-      documentId,
-      sessionId,
-      type: type || 'page_view',
-      page: page ? parseInt(page, 10) : undefined,
-      duration: parseInt(duration, 10) || 0,
-      query: query || undefined,
-      url: url || undefined,
-      device,
-      location
+      documentId: e.documentId,
+      sessionId: e.sessionId || 'sess_' + crypto.randomBytes(6).toString('hex'),
+      type: EVENT_TYPES.includes(e.type) ? e.type : 'other',
+      page: e.page,
+      duration: e.duration,
+      query: e.query,
+      url: e.url,
+      device: e.device,
+      location: e.location
     });
 
     res.json({ success: true, eventId: event.id });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
 // GET /api/v1/analytics/summary - Platform-wide analytics overview (Admin only)
-router.get('/summary', requireAdmin, (req, res) => {
+router.get('/summary', requireAdmin, (req, res, next) => {
   try {
     const documents = db.getDocuments();
     const leads = db.getLeads();
@@ -66,12 +73,12 @@ router.get('/summary', requireAdmin, (req, res) => {
       }
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
 // GET /api/v1/analytics/documents/:id - Deep document metrics (Admin only)
-router.get('/documents/:id', requireAdmin, (req, res) => {
+router.get('/documents/:id', requireAdmin, (req, res, next) => {
   try {
     const docId = req.params.id;
     const doc = db.getDocument(docId);
@@ -177,7 +184,7 @@ router.get('/documents/:id', requireAdmin, (req, res) => {
       }
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 

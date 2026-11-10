@@ -2,8 +2,6 @@ import { db } from './server/services/db.js';
 import { TokenService } from './server/services/tokenService.js';
 import { ApiKeyService } from './server/services/apiKeyService.js';
 import { initSeedData } from './server/services/seedData.js';
-import tokensRouter from './server/routes/tokens.js';
-import documentsRouter from './server/routes/documents.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -85,116 +83,96 @@ async function runLmsTests() {
   // 2. SuperShelf API Key Integration
   console.log('\n2. Testing SuperShelf API Key Integration with LMS...');
   const apiKeyService = new ApiKeyService(db);
-  const keys = apiKeyService.listKeys();
-  assert(keys.length > 0, `Found ${keys.length} API keys registered in SuperShelf`);
-
-  const activeKey = keys[0].key;
+  const created = apiKeyService.createKey('LMS integration test');
+  const activeKey = created.key;
+  assert(apiKeyService.listKeys().some(k => k.id === created.id), 'API key registered in SuperShelf');
   assert(apiKeyService.validateKey(activeKey), `Active API key ${activeKey.slice(0, 14)}... validated successfully`);
+  assert(!apiKeyService.listKeys().some(k => k.id === 'key_live_default_demo_supershelf'), 'Published demo API key is not present');
 
-  // 3. Testing Token Generation with SuperShelf API Key (Route Handler)
-  console.log('\n3. Testing Token Generation API Route via X-API-Key...');
-  
-  // Find POST /generate route handler
-  const generateRoute = tokensRouter.stack.find(s => s.route && s.route.path === '/generate');
-  assert(generateRoute !== undefined, 'Found POST /api/v1/tokens/generate route handler');
+  const { default: app } = await import('./server/index.js');
+  const server = app.listen(0);
+  await new Promise(r => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (url, body, headers = {}) => fetch(base + url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body)
+  });
 
-  // Scenario A: Student Reading Session (Strict DRM: No Download, No Print, Zero Student Watermark)
-  const studentA = {
-    name: 'Alex Rivera',
-    email: 'alex.rivera@omni-lms.edu',
-    studentId: 'LMS-9402'
-  };
+  let bodyA;
+  try {
+    // 3. Token generation with the API key, over real HTTP
+    console.log('\n3. Testing Token Generation API Route via X-API-Key...');
 
-  const ctxA = mockReqRes(
-    { 'x-api-key': activeKey },
-    {
+    // Scenario A: Student Reading Session (Strict DRM: No Download, No Print, Zero Student Watermark)
+    const studentA = { name: 'Alex Rivera', email: 'alex.rivera@omni-lms.edu', studentId: 'LMS-9402' };
+    const resA = await post('/api/v1/tokens/generate', {
       documentId: secDoc.id,
       expiresInSeconds: 7200,
       allowDownload: false,
       allowPrint: false,
       userEmail: '',
       watermarkText: ''
-    }
-  );
+    }, { 'x-api-key': activeKey });
 
-  // Execute middleware chain
-  for (const layer of generateRoute.route.stack) {
-    if (ctxA.wasNextCalled() || layer === generateRoute.route.stack[0]) {
-      layer.handle(ctxA.req, ctxA.res, ctxA.next);
-    }
-  }
+    assert(resA.status === 200, `Token API returned 200 OK (got ${resA.status})`);
+    bodyA = await resA.json();
+    assert(bodyA.success === true, 'Token API returned success: true');
+    assert(typeof bodyA.token === 'string', 'Token string returned');
+    assert(bodyA.permissions.allowDownload === false, 'Allocated permission allowDownload is FALSE');
+    assert(bodyA.permissions.allowPrint === false, 'Allocated permission allowPrint is FALSE');
 
-  assert(ctxA.getStatus() === 200, `Token API returned 200 OK (got ${ctxA.getStatus()})`);
-  const bodyA = ctxA.getBody();
-  assert(bodyA.success === true, 'Token API returned success: true');
-  assert(typeof bodyA.token === 'string', 'Token string returned');
-  assert(bodyA.permissions.allowDownload === false, 'Allocated permission allowDownload is FALSE');
-  assert(bodyA.permissions.allowPrint === false, 'Allocated permission allowPrint is FALSE');
+    const verifiedA = TokenService.verifyToken(bodyA.token, secDoc.id);
+    assert(verifiedA.valid === true, 'Token verified with cryptographic HMAC-SHA256 signature');
+    assert(verifiedA.payload.allowDownload === false, 'Verified payload enforces allowDownload = false');
+    assert(verifiedA.payload.allowPrint === false, 'Verified payload enforces allowPrint = false');
+    assert(verifiedA.payload.userEmail === '', 'Verified payload contains NO student email (Student watermark removed)');
+    assert(verifiedA.payload.watermarkText === '', 'Verified payload contains NO student watermark text');
+    assert(!JSON.stringify(verifiedA.payload).includes(studentA.name), 'Token payload contains no student name');
+    assert(!JSON.stringify(verifiedA.payload).includes(studentA.studentId), 'Token payload contains no student ID');
 
-  // Verify HMAC signature of generated token
-  const verifiedA = TokenService.verifyToken(bodyA.token, secDoc.id);
-  assert(verifiedA.valid === true, 'Token verified with cryptographic HMAC-SHA256 signature');
-  assert(verifiedA.payload.allowDownload === false, 'Verified payload enforces allowDownload = false');
-  assert(verifiedA.payload.allowPrint === false, 'Verified payload enforces allowPrint = false');
-  assert(verifiedA.payload.userEmail === '', 'Verified payload contains NO student email (Student watermark removed)');
-  assert(verifiedA.payload.watermarkText === '', 'Verified payload contains NO student watermark text');
-  assert(!JSON.stringify(verifiedA.payload).includes(studentA.name), 'Token payload contains no student name');
-  assert(!JSON.stringify(verifiedA.payload).includes(studentA.studentId), 'Token payload contains no student ID');
-
-  // Scenario B: Faculty Auditor (Elevated: Download Permitted, Print Permitted)
-  const faculty = {
-    name: 'Prof. David Vance',
-    email: 'vance@omni-lms.edu'
-  };
-
-  const ctxB = mockReqRes(
-    { 'authorization': `Bearer ${activeKey}` },
-    {
+    // Scenario B: Faculty Auditor (Elevated: Download Permitted, Print Permitted), key as Bearer
+    const faculty = { name: 'Prof. David Vance', email: 'vance@omni-lms.edu' };
+    const resB = await post('/api/v1/tokens/generate', {
       documentId: secDoc.id,
       expiresInSeconds: 14400,
       allowDownload: true,
       allowPrint: true,
       userEmail: faculty.email,
       watermarkText: `FACULTY COPY: ${faculty.name}`
-    }
-  );
+    }, { Authorization: `Bearer ${activeKey}` });
 
-  for (const layer of generateRoute.route.stack) {
-    if (ctxB.wasNextCalled() || layer === generateRoute.route.stack[0]) {
-      layer.handle(ctxB.req, ctxB.res, ctxB.next);
-    }
+    assert(resB.status === 200, 'Faculty Token API returned 200 OK');
+    const bodyB = await resB.json();
+    assert(bodyB.permissions.allowDownload === true, 'Allocated permission allowDownload is TRUE for faculty');
+    assert(bodyB.permissions.allowPrint === true, 'Allocated permission allowPrint is TRUE for faculty');
+
+    const verifiedB = TokenService.verifyToken(bodyB.token, secDoc.id);
+    assert(verifiedB.valid === true, 'Faculty token HMAC valid');
+    assert(verifiedB.payload.allowDownload === true, 'Verified payload has allowDownload = true');
+    assert(verifiedB.payload.allowPrint === true, 'Verified payload has allowPrint = true');
+
+    // Scenario C: Unauthorized request without API key
+    const resC = await post('/api/v1/tokens/generate', { documentId: secDoc.id });
+    assert(resC.status === 401, 'Request without API key rejected with 401 Unauthorized');
+
+    const resRevoked = await post('/api/v1/tokens/generate', { documentId: secDoc.id }, { 'x-api-key': 'ss_live_64656661756c745f73757065725f7368' });
+    assert(resRevoked.status === 401, 'Published demo API key is rejected');
+
+    // 4. Document catalog for the LMS e-book section
+    console.log('\n4. Testing Document Fetching for LMS E-Book Section...');
+    const anon = await fetch(`${base}/api/v1/documents`);
+    assert(anon.status === 401, 'GET /documents without credentials is rejected (401)');
+
+    const resDocs = await fetch(`${base}/api/v1/documents`, { headers: { 'x-api-key': activeKey } });
+    assert(resDocs.status === 200, 'GET /documents with API key returned 200 OK');
+    const docsBody = await resDocs.json();
+    assert(docsBody.success === true, 'GET /documents returned success: true');
+    assert(Array.isArray(docsBody.documents), 'GET /documents returned array of eBooks');
+    assert(docsBody.documents.length >= 3, `LMS received ${docsBody.documents.length} eBooks`);
+  } finally {
+    server.close();
   }
-
-  assert(ctxB.getStatus() === 200, `Faculty Token API returned 200 OK`);
-  const bodyB = ctxB.getBody();
-  assert(bodyB.permissions.allowDownload === true, 'Allocated permission allowDownload is TRUE for faculty');
-  assert(bodyB.permissions.allowPrint === true, 'Allocated permission allowPrint is TRUE for faculty');
-
-  const verifiedB = TokenService.verifyToken(bodyB.token, secDoc.id);
-  assert(verifiedB.valid === true, 'Faculty token HMAC valid');
-  assert(verifiedB.payload.allowDownload === true, 'Verified payload has allowDownload = true');
-  assert(verifiedB.payload.allowPrint === true, 'Verified payload has allowPrint = true');
-
-  // Scenario C: Unauthorized request without API key
-  const ctxUnauth = mockReqRes({}, { documentId: secDoc.id });
-  for (const layer of generateRoute.route.stack) {
-    layer.handle(ctxUnauth.req, ctxUnauth.res, ctxUnauth.next);
-    if (!ctxUnauth.wasNextCalled()) break;
-  }
-  assert(ctxUnauth.getStatus() === 401, 'Request without API key rejected with 401 Unauthorized');
-
-  // 4. Testing Document Catalog for LMS E-Book Section
-  console.log('\n4. Testing Document Fetching for LMS E-Book Section...');
-  const docsRoute = documentsRouter.stack.find(s => s.route && s.route.path === '/' && s.route.methods.get);
-  assert(docsRoute !== undefined, 'Found GET /api/v1/documents route');
-
-  const ctxDocs = mockReqRes();
-  docsRoute.route.stack[0].handle(ctxDocs.req, ctxDocs.res, ctxDocs.next);
-  assert(ctxDocs.getStatus() === 200, 'GET /documents returned 200 OK');
-  const docsBody = ctxDocs.getBody();
-  assert(docsBody.success === true, 'GET /documents returned success: true');
-  assert(Array.isArray(docsBody.documents), 'GET /documents returned array of eBooks');
-  assert(docsBody.documents.length >= 3, `LMS received ${docsBody.documents.length} eBooks`);
 
   // 5. Client-Side Decoding of Allocated Permissions
   console.log('\n5. Testing Client-Side Decoding of Allocated Permissions...');
@@ -218,7 +196,6 @@ async function runLmsTests() {
 
   assert(fs.existsSync(lmsPkgPath), 'lms/package.json exists (separate application package)');
   assert(fs.existsSync(lmsServerPath), 'lms/server.js exists (separate application server)');
-  assert(fs.existsSync(lmsEnvPath), 'lms/.env exists (stores SUPERSHELF_API_KEY)');
   assert(fs.existsSync(lmsHtmlPath), 'lms/index.html exists');
   assert(fs.existsSync(lmsAppPath), 'lms/app.js exists');
   assert(fs.existsSync(lmsCssPath), 'lms/styles.css exists');
@@ -232,8 +209,12 @@ async function runLmsTests() {
   assert(!navbarContent.includes('/lms'), 'SuperShelf dashboard Navbar does NOT link to LMS (completely separate UI)');
 
   // Verify LMS connects ONLY via SuperShelf API Key stored on server
-  const envContent = fs.readFileSync(lmsEnvPath, 'utf8');
-  assert(envContent.includes('SUPERSHELF_API_KEY=ss_live_'), 'LMS .env contains SUPERSHELF_API_KEY for authorization');
+  if (fs.existsSync(lmsEnvPath)) {
+    const envContent = fs.readFileSync(lmsEnvPath, 'utf8');
+    assert(envContent.includes('SUPERSHELF_API_KEY=ss_live_'), 'LMS .env contains SUPERSHELF_API_KEY for authorization');
+  } else {
+    console.log('  ↷ SKIP: lms/.env not present (local-only file)');
+  }
 
   const htmlContent = fs.readFileSync(lmsHtmlPath, 'utf8');
   assert(htmlContent.includes('EduSphere'), 'lms/index.html is branded as EduSphere LMS');

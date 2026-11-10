@@ -4,11 +4,15 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "setup": "node scripts/setup-env.js",
     "test": "node scripts/run-tests.js",
     "install:all": "cd server && npm install && cd ../client && npm install",
     "server": "cd server && npm start",
     "client": "cd client && npm run dev",
     "build:client": "cd client && npm run build",
     "lms": "node lms/server.js"
+  },
+  "engines": {
+    "node": ">=20.12"
   }
 }

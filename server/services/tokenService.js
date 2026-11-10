@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { db } from './db.js';
+import { config } from '../config.js';
 
 function base64UrlEncode(str) {
   return Buffer.from(str)
@@ -21,9 +21,14 @@ export class TokenService {
   /** Longest viewing-token lifetime we will sign: 30 days. */
   static MAX_TTL_SECONDS = 30 * 24 * 60 * 60;
 
+  /** Token type claim; a viewing token is never accepted as anything else. */
+  static TYPE = 'ss.view';
+
   static getMasterSecret() {
-    const settings = db.getSettings();
-    return process.env.SUPERSHELF_SECRET_KEY || settings?.secretKey || 'supershelf_default_secret_key_prod';
+    if (!config.viewerTokenSecret) {
+      throw new Error('SUPERSHELF_SECRET_KEY is not configured');
+    }
+    return config.viewerTokenSecret;
   }
 
   /**
@@ -64,6 +69,7 @@ export class TokenService {
     const expiresAt = issuedAt + ttl;
 
     const payload = {
+      typ: TokenService.TYPE,
       docId: documentId,
       exp: expiresAt,
       iat: issuedAt,
@@ -131,6 +137,10 @@ export class TokenService {
       payload = JSON.parse(base64UrlDecode(encodedPayload));
     } catch (err) {
       return { valid: false, error: 'Failed to decode token payload' };
+    }
+
+    if (payload.typ !== TokenService.TYPE) {
+      return { valid: false, error: 'Not a document viewing token' };
     }
 
     // Check expiration

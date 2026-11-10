@@ -1,39 +1,38 @@
 import express from 'express';
 import { db } from '../services/db.js';
 import { requireAdmin } from './auth.js';
-import { ApiKeyService } from '../services/apiKeyService.js';
+import { apiKeyService } from '../services/container.js';
 
 const router = express.Router();
-const apiKeyService = new ApiKeyService(db);
 
 // GET /api/v1/apikeys - List API keys (Admin only, secrets masked)
-router.get('/', requireAdmin, (req, res) => {
+router.get('/', requireAdmin, (req, res, next) => {
   try {
     const keys = apiKeyService.listKeys();
     res.json({ success: true, apiKeys: keys });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
 // POST /api/v1/apikeys - Create new API key (Admin only)
-router.post('/', requireAdmin, (req, res) => {
+router.post('/', requireAdmin, (req, res, next) => {
   try {
-    const { name = 'Production Secret Key' } = req.body;
+    const name = String(req.body?.name || 'Production Secret Key').trim().slice(0, 100) || 'Production Secret Key';
     const newKey = apiKeyService.createKey(name);
     res.status(201).json({ success: true, apiKey: newKey });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
 // DELETE /api/v1/apikeys/:id - Revoke API key (Admin only)
-router.delete('/:id', requireAdmin, (req, res) => {
+router.delete('/:id', requireAdmin, (req, res, next) => {
   try {
     apiKeyService.revokeKey(req.params.id);
     res.json({ success: true, message: 'API key revoked' });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 

@@ -1,106 +1,80 @@
 import express from 'express';
+import { z } from 'zod';
 import { TokenService } from '../services/tokenService.js';
 import { db } from '../services/db.js';
-import { verifyAuthToken } from './auth.js';
-import { ApiKeyService } from '../services/apiKeyService.js';
+import { requireAuthOrApiKey } from './auth.js';
+import { validateBody } from '../http/validate.js';
 
 const router = express.Router();
-const apiKeyService = new ApiKeyService(db);
 
-function requireTokenGenerationAuth(req, res, next) {
-  const authHeader = req.headers.authorization;
-  const rawToken = authHeader?.replace(/^Bearer\s+/i, '');
-  const apiKey = req.headers['x-api-key'] || (rawToken?.startsWith('ss_live_') ? rawToken : null);
+/** Signed-in members (non-admins) may only mint short tokens that follow the document's own policy. */
+const MEMBER_MAX_TTL_SECONDS = 3600;
 
-  if (apiKey && apiKeyService.validateKey(apiKey)) {
-    return next();
-  }
+const generateSchema = z.object({
+  documentId: z.string().min(1).max(100),
+  expiresInSeconds: z.coerce.number().int().min(1).max(TokenService.MAX_TTL_SECONDS).default(86400),
+  allowDownload: z.boolean().default(false),
+  allowPrint: z.boolean().default(false),
+  userEmail: z.string().max(254).default(''),
+  watermarkText: z.string().max(200).default('')
+});
 
-  if (rawToken) {
-    const verified = verifyAuthToken(rawToken);
-    if (verified) {
-      req.user = verified;
-      return next();
-    }
-  }
-
-  return res.status(401).json({
-    success: false,
-    error: 'Authentication required to generate viewing tokens. Please provide a valid Bearer token or X-API-Key header.'
-  });
-}
-
-// POST /api/v1/tokens/generate - Generate viewing token (Requires Auth or API Key)
-router.post('/generate', requireTokenGenerationAuth, (req, res) => {
+// POST /api/v1/tokens/generate — create a viewing token (API key, or signed-in user)
+router.post('/generate', requireAuthOrApiKey, validateBody(generateSchema), (req, res, next) => {
   try {
-    const {
-      documentId,
-      expiresInSeconds = 86400,
-      allowDownload = false,
-      allowPrint = false,
-      userEmail = '',
-      watermarkText = ''
-    } = req.body;
-
-    if (!documentId) {
-      return res.status(400).json({ success: false, error: 'documentId is required' });
-    }
+    const { documentId, userEmail, watermarkText } = req.body;
+    let { expiresInSeconds, allowDownload, allowPrint } = req.body;
 
     const doc = db.getDocument(documentId);
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Document not found' });
     }
 
-    const ttl = Number(expiresInSeconds);
-    if (!Number.isInteger(ttl) || ttl <= 0 || ttl > TokenService.MAX_TTL_SECONDS) {
-      return res.status(400).json({
-        success: false,
-        error: `expiresInSeconds must be an integer between 1 and ${TokenService.MAX_TTL_SECONDS}`
-      });
+    // API keys (your backend) and admins choose permissions freely. Other users cannot
+    // grant themselves more than the document allows, and only get short-lived tokens.
+    const trusted = Boolean(req.apiKey) || req.user?.role === 'admin';
+    if (!trusted) {
+      allowDownload = allowDownload && Boolean(doc.settings?.allowDownload);
+      allowPrint = allowPrint && Boolean(doc.settings?.allowPrint);
+      expiresInSeconds = Math.min(expiresInSeconds, MEMBER_MAX_TTL_SECONDS);
     }
 
     const token = TokenService.generateToken({
       documentId,
-      expiresInSeconds: ttl,
-      allowDownload: Boolean(allowDownload),
-      allowPrint: Boolean(allowPrint),
+      expiresInSeconds,
+      allowDownload,
+      allowPrint,
       userEmail,
       watermarkText
     });
-
-    const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
 
     res.json({
       success: true,
       token,
       documentId,
-      expiresAt,
-      permissions: {
-        allowDownload: Boolean(allowDownload),
-        allowPrint: Boolean(allowPrint)
-      }
+      expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
+      permissions: { allowDownload, allowPrint }
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
-// POST /api/v1/tokens/verify - Validate token
-router.post('/verify', (req, res) => {
-  try {
-    const { token, documentId } = req.body;
-    if (!token) {
-      return res.status(400).json({ success: false, error: 'Token is required' });
-    }
+const verifySchema = z.object({
+  token: z.string().min(1).max(4096),
+  documentId: z.string().max(100).optional()
+});
 
-    const result = TokenService.verifyToken(token, documentId);
+// POST /api/v1/tokens/verify — check a viewing token
+router.post('/verify', validateBody(verifySchema), (req, res, next) => {
+  try {
+    const result = TokenService.verifyToken(req.body.token, req.body.documentId || null);
     if (!result.valid) {
       return res.status(403).json({ success: false, error: result.error });
     }
-
     res.json({ success: true, payload: result.payload });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 

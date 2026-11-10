@@ -85,11 +85,11 @@ export default function LoginView({ onLoginSuccess }) {
             }
 
             try {
-              const res = await loginWithGoogle(response.credential);
-              if (res.success && res.user && res.token) {
+              const res = await loginWithGoogle({ credential: response.credential, rememberMe });
+              if (res.success && res.user) {
                 setSuccessMsg(`Signed in as ${res.user.email}! Redirecting...`);
                 setTimeout(() => {
-                  onLoginSuccess(res.user, res.token, rememberMe);
+                  onLoginSuccess(res.user);
                 }, 400);
               } else {
                 throw new Error(res.error || 'Google sign-in could not be completed.');
@@ -132,9 +132,9 @@ export default function LoginView({ onLoginSuccess }) {
 
     try {
       setLoading(true);
-      const res = await loginUser(email, password);
-      if (res.success && res.user && res.token) {
-        onLoginSuccess(res.user, res.token, rememberMe);
+      const res = await loginUser(email, password, rememberMe);
+      if (res.success && res.user) {
+        onLoginSuccess(res.user);
       } else {
         throw new Error('Authentication failed');
       }

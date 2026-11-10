@@ -1,39 +1,20 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
 import { DB_PATH } from './paths.js';
 
-// Initial default database structure
-const initialData = {
+// Initial database structure. Holds no users, keys or secrets: the admin is
+// bootstrapped from ADMIN_EMAIL/ADMIN_PASSWORD and API keys are created in the dashboard.
+const initialData = () => ({
   documents: [],
   leads: [],
-  users: [
-    {
-      id: 'usr_admin_default',
-      name: 'SuperShelf Admin',
-      email: 'admin@supershelf.io',
-      passwordHash: 'supershelf2026',
-      role: 'admin',
-      createdAt: new Date().toISOString()
-    }
-  ],
+  users: [],
+  sessions: [],
   analyticsEvents: [],
-  apiKeys: [
-    {
-      id: 'key_live_default_demo_supershelf',
-      name: 'Default Production Key',
-      key: 'ss_live_' + Buffer.from('default_super_shelf_key_2026').toString('hex').slice(0, 32),
-      secret: 'ss_sec_' + Buffer.from('super_shelf_master_secret_2026').toString('hex'),
-      createdAt: new Date().toISOString(),
-      lastUsedAt: new Date().toISOString()
-    }
-  ],
-  settings: {
-    secretKey: 'supershelf_hmac_master_secret_key_prod_v1',
-    allowedOrigins: ['*'],
-    cdnDomain: 'cdn.supershelf.io'
-  }
-};
+  apiKeys: [],
+  settings: {}
+});
 
 class Database {
   constructor() {
@@ -46,7 +27,7 @@ class Database {
       fs.mkdirSync(dir, { recursive: true });
     }
     if (!fs.existsSync(DB_PATH)) {
-      fs.writeFileSync(DB_PATH, JSON.stringify(initialData, null, 2), 'utf-8');
+      fs.writeFileSync(DB_PATH, JSON.stringify(initialData(), null, 2), 'utf-8');
     }
   }
 
@@ -56,8 +37,9 @@ class Database {
       const raw = fs.readFileSync(DB_PATH, 'utf-8');
       return JSON.parse(raw);
     } catch (err) {
-      console.error('Failed to read db, returning fallback', err);
-      return initialData;
+      // Never silently continue on an empty fallback: a later write would wipe the real data.
+      console.error('Failed to read db', err);
+      throw new Error('Database is unreadable');
     }
   }
 
@@ -114,7 +96,7 @@ class Database {
   saveLead(lead) {
     const data = this.read();
     const newLead = {
-      id: 'lead_' + Math.random().toString(36).substring(2, 10),
+      id: 'lead_' + crypto.randomBytes(8).toString('hex'),
       ...lead,
       createdAt: new Date().toISOString()
     };
@@ -126,7 +108,7 @@ class Database {
   logAnalyticsEvent(event) {
     const data = this.read();
     const newEvent = {
-      id: 'evt_' + Math.random().toString(36).substring(2, 11),
+      id: 'evt_' + crypto.randomBytes(8).toString('hex'),
       ...event,
       timestamp: new Date().toISOString()
     };
@@ -188,8 +170,49 @@ class Database {
     return user;
   }
 
+  getUserById(id) {
+    if (!id) return null;
+    return this.getUsers().find(u => u.id === id) || null;
+  }
+
   getSettings() {
-    return this.read().settings;
+    return this.read().settings || {};
+  }
+
+  /** Applies a mutation to the whole dataset in one read-modify-write. */
+  update(mutator) {
+    const data = this.read();
+    const result = mutator(data);
+    this.write(data);
+    return result;
+  }
+
+  // Sessions are stored by the SHA-256 hash of their token, never the token itself.
+  getSession(id) {
+    return (this.read().sessions || []).find(s => s.id === id) || null;
+  }
+
+  saveSession(session) {
+    return this.update(data => {
+      const now = Date.now();
+      data.sessions = (data.sessions || []).filter(s => Date.parse(s.expiresAt) > now);
+      data.sessions.push(session);
+      return session;
+    });
+  }
+
+  deleteSession(id) {
+    return this.update(data => {
+      data.sessions = (data.sessions || []).filter(s => s.id !== id);
+      return true;
+    });
+  }
+
+  deleteSessionsForUser(userId) {
+    return this.update(data => {
+      data.sessions = (data.sessions || []).filter(s => s.userId !== userId);
+      return true;
+    });
   }
 }
 
