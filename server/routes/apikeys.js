@@ -1,39 +1,37 @@
 import express from 'express';
-import { db } from '../services/db.js';
 import { requireAdmin } from './auth.js';
-import { ApiKeyService } from '../services/apiKeyService.js';
+import * as apiKeys from '../repos/apiKeys.js';
 
 const router = express.Router();
-const apiKeyService = new ApiKeyService(db);
 
-// GET /api/v1/apikeys - List API keys (Admin only, secrets masked)
-router.get('/', requireAdmin, (req, res) => {
+// GET /api/v1/apikeys — list the organization's keys (previews only; full keys are never stored)
+router.get('/', requireAdmin, async (req, res, next) => {
   try {
-    const keys = apiKeyService.listKeys();
-    res.json({ success: true, apiKeys: keys });
+    res.json({ success: true, apiKeys: await apiKeys.listApiKeys(req.orgId) });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
-// POST /api/v1/apikeys - Create new API key (Admin only)
-router.post('/', requireAdmin, (req, res) => {
+// POST /api/v1/apikeys — create a key. The full key is returned once, in this response only.
+router.post('/', requireAdmin, async (req, res, next) => {
   try {
-    const { name = 'Production Secret Key' } = req.body;
-    const newKey = apiKeyService.createKey(name);
-    res.status(201).json({ success: true, apiKey: newKey });
+    const name = String(req.body?.name || 'Production Secret Key').trim().slice(0, 100) || 'Production Secret Key';
+    const apiKey = await apiKeys.createApiKey(req.orgId, name);
+    res.status(201).json({ success: true, apiKey });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
-// DELETE /api/v1/apikeys/:id - Revoke API key (Admin only)
-router.delete('/:id', requireAdmin, (req, res) => {
+// DELETE /api/v1/apikeys/:id — revoke a key
+router.delete('/:id', requireAdmin, async (req, res, next) => {
   try {
-    apiKeyService.revokeKey(req.params.id);
+    const revoked = await apiKeys.revokeApiKey(req.orgId, req.params.id);
+    if (!revoked) return res.status(404).json({ success: false, error: 'API key not found' });
     res.json({ success: true, message: 'API key revoked' });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 

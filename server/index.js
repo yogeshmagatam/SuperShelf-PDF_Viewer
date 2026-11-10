@@ -1,7 +1,18 @@
+import { config, validateConfig } from './config.js';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { sql } from 'drizzle-orm';
+
+import { initDb, db, dbDriver, closeDb } from './db/client.js';
+import { logger, httpLogger } from './http/logger.js';
+import { apiLimiter } from './http/rateLimits.js';
+import { storage } from './storage/index.js';
+import { startWorker, stopWorker, enqueue } from './jobs/queue.js';
+import './jobs/handlers.js';
 
 import documentsRouter from './routes/documents.js';
 import tokensRouter from './routes/tokens.js';
@@ -9,102 +20,180 @@ import analyticsRouter from './routes/analytics.js';
 import leadsRouter from './routes/leads.js';
 import chatRouter from './routes/chat.js';
 import apikeysRouter from './routes/apikeys.js';
-import authRouter from './routes/auth.js';
+import orgRouter from './routes/org.js';
+import authRouter, { SESSION_COOKIE, identify } from './routes/auth.js';
 import { initSeedData } from './services/seedData.js';
-import fs from 'fs';
+import { bootstrap } from './services/bootstrap.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+validateConfig();
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
-const PORT = process.env.PORT || 4000;
+app.disable('x-powered-by');
+app.set('trust proxy', /^\d+$/.test(config.trustProxy) ? Number(config.trustProxy) : config.trustProxy);
 
-// Enable CORS for all client domains (including LMS and external portals)
-app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-API-Key', 'x-api-key', 'ngrok-skip-browser-warning']
+app.use(httpLogger);
+
+// Security headers. A CSP for the app itself is still to do; frame-ancestors is set below.
+app.use(helmet({
+  contentSecurityPolicy: false,
+  frameguard: false, // embedding is controlled per response with CSP frame-ancestors
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'same-site' },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 
-// Embed Security Headers: Allow embedding inside https://opencs.in and localhost
+// CORS: only configured origins may call the API with credentials.
+const allowedOrigins = new Set(config.corsOrigins);
+app.use(cors({
+  origin(origin, cb) {
+    if (!origin || allowedOrigins.has(origin)) return cb(null, true);
+    return cb(null, false);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Viewer-Token', 'X-Requested-With', 'X-Request-Id'],
+  exposedHeaders: ['X-Request-Id']
+}));
+
+// CSRF defence in depth (the session cookie is already SameSite=Strict): a cookie-carrying
+// state-changing request from a browser must come from this site or an allowed origin.
 app.use((req, res, next) => {
-  res.setHeader(
-    'Content-Security-Policy',
-    "frame-ancestors 'self' https://opencs.in https://*.opencs.in http://localhost:* http://127.0.0.1:*;"
-  );
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  if (!req.headers.cookie || !req.headers.cookie.includes(`${SESSION_COOKIE}=`)) return next();
+  const origin = req.headers.origin;
+  if (!origin) return next();
+  let sameHost = false;
+  try { sameHost = new URL(origin).host === req.headers.host; } catch { sameHost = false; }
+  if (sameHost || allowedOrigins.has(origin)) return next();
+  return res.status(403).json({ success: false, error: 'Cross-site request blocked' });
+});
+
+// Which sites may frame SuperShelf pages (the embeddable viewer).
+const frameAncestors = ["'self'", ...config.frameAncestors].join(' ');
+app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', `frame-ancestors ${frameAncestors};`);
   next();
 });
 
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-// Static SDK endpoint (serves supershelf.js and viewer.min.js alias)
+// Static SDK (supershelf.js, plus the viewer.min.js alias)
 const sdkDir = path.join(__dirname, '..', 'sdk');
 app.use('/sdk', express.static(sdkDir));
 app.get('/sdk/viewer.min.js', (req, res) => {
   res.sendFile(path.join(sdkDir, 'supershelf.js'));
 });
 
-// Demo external embed page
-const demoDir = path.join(__dirname, '..', 'demo');
-app.use('/demo', express.static(demoDir));
+// Demo external embed page (not in production)
+if (!config.isProduction) {
+  app.use('/demo', express.static(path.join(__dirname, '..', 'demo')));
+}
 
-// Initialize database with realistic seed data
-initSeedData();
+// Liveness/readiness: checks the database and file storage.
+app.get('/api/health', async (req, res) => {
+  const checks = {};
+  try { await db.execute(sql`select 1`); checks.database = 'ok'; } catch { checks.database = 'error'; }
+  try { await storage.healthy(); checks.storage = 'ok'; } catch { checks.storage = 'error'; }
+  const ok = Object.values(checks).every(v => v === 'ok');
+  res.status(ok ? 200 : 503).json({
+    status: ok ? 'ok' : 'degraded',
+    service: 'SuperShelf Cloud PDF Engine',
+    version: '1.1.0',
+    checks,
+    timestamp: new Date().toISOString()
+  });
+});
 
-// Mount API routes
+app.use('/api', apiLimiter, identify);
+
+// API routes
 app.use('/api/v1/documents', documentsRouter);
 app.use('/api/v1/tokens', tokensRouter);
 app.use('/api/v1/analytics', analyticsRouter);
 app.use('/api/v1/leads', leadsRouter);
 app.use('/api/v1/chat', chatRouter);
 app.use('/api/v1/apikeys', apikeysRouter);
+app.use('/api/v1/org', orgRouter);
 app.use('/api/v1/auth', authRouter);
 
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'SuperShelf Cloud PDF Engine',
-    timestamp: new Date().toISOString(),
-    version: '1.0.0-prod'
-  });
-});
-
-// Catch-all 404 for unhandled API endpoints - guarantee clean JSON response, NEVER HTML
+// Unknown API endpoints always get JSON, never HTML
 app.all('/api/*', (req, res) => {
-  res.status(404).json({
-    success: false,
-    error: `API endpoint not found: ${req.method} ${req.originalUrl}`
-  });
+  res.status(404).json({ success: false, error: `API endpoint not found: ${req.method} ${req.path}` });
 });
 
-// Serve static frontend build if present
+// Built frontend, if present
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/sdk')) {
-      return next();
-    }
+    if (req.path.startsWith('/api') || req.path.startsWith('/sdk')) return next();
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }
 
-// Global error handler
+// Global error handler: log details, return only safe messages.
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  console.error('Unhandled server error:', err);
-  res.status(500).json({
-    success: false,
-    error: err.message || 'Internal server error'
-  });
+  let status = err.status || err.statusCode || 500;
+  let message = 'Internal server error';
+
+  if (err.name === 'MulterError') {
+    status = 400;
+    message = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (maximum 50 MB)' : 'Invalid upload';
+  } else if (err.type === 'entity.too.large') {
+    status = 413;
+    message = 'Request body is too large';
+  } else if (err.type === 'entity.parse.failed') {
+    status = 400;
+    message = 'Malformed JSON body';
+  } else if (status < 500 && err.message) {
+    message = err.message;
+  }
+
+  if (status >= 500) (req.log || logger).error({ err }, 'unhandled error');
+  if (res.headersSent) return res.end();
+  res.status(status).json({ success: false, error: message, requestId: req.id });
 });
 
-if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
-    console.log(`\n🚀 SuperShelf API & Cloud PDF Engine running on http://localhost:${PORT}`);
-    console.log(`📚 JavaScript SDK available at: http://localhost:${PORT}/sdk/supershelf.js\n`);
+// ---------- startup ----------
+
+await initDb();
+const bootLog = { info: m => logger.info(m), warn: m => logger.warn(m) };
+await bootstrap({ log: bootLog });
+if (config.seedDemoData) {
+  await initSeedData({ log: bootLog });
+}
+
+let server = null;
+let purgeTimer = null;
+
+if (config.nodeEnv !== 'test') {
+  if (config.runWorker) {
+    startWorker();
+    purgeTimer = setInterval(() => enqueue('sessions.purge').catch(() => {}), 3600_000);
+    purgeTimer.unref();
+  }
+
+  server = app.listen(config.port, () => {
+    logger.info(`SuperShelf API listening on http://localhost:${config.port} (${config.nodeEnv}, db: ${dbDriver()}, storage: ${storage.name})`);
   });
+
+  // Graceful shutdown: stop taking requests, let in-flight ones finish, then close the database.
+  const shutdown = signal => {
+    logger.info(`${signal} received, shutting down`);
+    stopWorker();
+    if (purgeTimer) clearInterval(purgeTimer);
+    server.close(async () => {
+      await closeDb();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 export default app;

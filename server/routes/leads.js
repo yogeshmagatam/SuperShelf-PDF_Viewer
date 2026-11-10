@@ -1,98 +1,107 @@
 import express from 'express';
-import { db } from '../services/db.js';
+import { z } from 'zod';
 import { requireAdmin } from './auth.js';
+import { Email } from '../domain/email.js';
+import { validateBody } from '../http/validate.js';
+import { leadLimiter } from '../http/rateLimits.js';
 import { CsvSanitizer } from '../services/csvSanitizer.js';
+import { getDocumentById, incrementLeadCount } from '../repos/documents.js';
+import { createLead, listLeads } from '../repos/leads.js';
+import { insertEvents } from '../repos/analytics.js';
 
 const router = express.Router();
 
-// POST /api/v1/leads - Ingest captured lead (Public viewer lead capture gate)
-router.post('/', (req, res) => {
-  try {
-    const {
-      documentId,
-      name,
-      email,
-      company = '',
-      role = '',
-      page = 1
-    } = req.body;
+const leadSchema = z.object({
+  documentId: z.string().min(1).max(100),
+  name: z.string().trim().max(120).optional(),
+  email: z.string().trim().max(254),
+  company: z.string().trim().max(200).default(''),
+  role: z.string().trim().max(120).default(''),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  sessionId: z.string().max(64).optional()
+});
 
-    if (!documentId || !email) {
-      return res.status(400).json({ success: false, error: 'documentId and email are required' });
+// POST /api/v1/leads — lead capture gate submission (public, rate limited)
+router.post('/', leadLimiter, validateBody(leadSchema), async (req, res, next) => {
+  try {
+    const { documentId, name, company, role, page } = req.body;
+
+    let email;
+    try {
+      email = new Email(req.body.email).value;
+    } catch {
+      return res.status(400).json({ success: false, error: 'Please enter a valid email address' });
     }
 
-    const doc = db.getDocument(documentId);
-    const documentTitle = doc ? doc.title : 'Document ' + documentId;
+    const doc = await getDocumentById(documentId);
+    if (!doc) {
+      return res.status(404).json({ success: false, error: 'Document not found' });
+    }
 
-    const lead = db.saveLead({
+    const lead = await createLead({
+      orgId: doc.orgId,
       documentId,
-      documentTitle,
+      documentTitle: doc.title,
       name: name || email.split('@')[0],
       email,
       company,
       role,
-      capturedAtPage: parseInt(page, 10) || 1
+      capturedAtPage: page
     });
-
-    // Increment document lead count
-    if (doc) {
-      doc.leadCount = (doc.leadCount || 0) + 1;
-      db.saveDocument(doc);
-    }
-
-    // Log telemetry event
-    db.logAnalyticsEvent({
+    await incrementLeadCount(doc.id);
+    await insertEvents([{
+      orgId: doc.orgId,
       documentId,
+      sessionId: req.body.sessionId || lead.id,
       type: 'lead_captured',
-      email,
-      page: parseInt(page, 10) || 1
-    });
+      page
+    }]);
 
-    res.status(201).json({ success: true, lead });
+    // The viewer only needs to know it worked; lead data stays with the organization.
+    res.status(201).json({ success: true, lead: { id: lead.id, email } });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
-// GET /api/v1/leads - Get leads list (Admin only)
-router.get('/', requireAdmin, (req, res) => {
+function documentFilter(req) {
+  const id = req.query.documentId;
+  return typeof id === 'string' && id ? id.slice(0, 100) : null;
+}
+
+// GET /api/v1/leads — the organization's leads (admins)
+router.get('/', requireAdmin, async (req, res, next) => {
   try {
-    const { documentId } = req.query;
-    const leads = db.getLeads(documentId || null);
-    res.json({ success: true, leads });
+    res.json({ success: true, leads: await listLeads(req.orgId, documentFilter(req)) });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 
-// GET /api/v1/leads/export - Export leads to CSV with Formula Injection defense (Admin only)
-router.get('/export', requireAdmin, (req, res) => {
+// GET /api/v1/leads/export — CSV export with formula-injection defence (admins)
+router.get('/export', requireAdmin, async (req, res, next) => {
   try {
-    const { documentId } = req.query;
-    const leads = db.getLeads(documentId || null);
+    const leads = await listLeads(req.orgId, documentFilter(req));
 
     const headers = ['ID', 'Document ID', 'Document Title', 'Name', 'Email', 'Company', 'Role', 'Page Captured', 'Created At'];
     const headerRow = headers.map(h => `"${h}"`).join(',');
-
     const rows = leads.map(l => CsvSanitizer.toCsvRow([
       l.id,
-      l.documentId,
+      l.documentId || '',
       l.documentTitle || '',
       l.name || '',
       l.email,
       l.company || '',
       l.role || '',
       l.capturedAtPage,
-      l.createdAt
+      new Date(l.createdAt).toISOString()
     ]));
-
-    const csvContent = [headerRow, ...rows].join('\n');
 
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="supershelf-leads-${new Date().toISOString().slice(0, 10)}.csv"`);
-    res.send(csvContent);
+    res.send([headerRow, ...rows].join('\n'));
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    next(err);
   }
 });
 

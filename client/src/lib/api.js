@@ -1,23 +1,18 @@
 const API_BASE = '/api/v1';
 
+// The login session is an httpOnly cookie sent automatically on same-origin requests,
+// so no credentials are kept in JavaScript or browser storage.
 function getAuthHeaders(extra = {}) {
-  let token = null;
-  try {
-    if (typeof window !== 'undefined') {
-      token = localStorage.getItem('supershelf_auth_token') || sessionStorage.getItem('supershelf_auth_token');
-    }
-  } catch (_) {}
-
   return {
+    'X-Requested-With': 'SuperShelf',
     'ngrok-skip-browser-warning': 'true',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...extra
   };
 }
 
 async function safeApiFetch(url, options = {}) {
   const headers = getAuthHeaders(options.headers || {});
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { credentials: 'same-origin', ...options, headers });
   const text = await res.text();
 
   let data;
@@ -39,8 +34,10 @@ export async function fetchDocuments() {
   return data.documents;
 }
 
-export async function fetchDocument(id) {
-  const { res, data } = await safeApiFetch(`${API_BASE}/documents/${id}`);
+export async function fetchDocument(id, viewerToken = null) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/documents/${id}`, {
+    headers: viewerToken ? { 'X-Viewer-Token': viewerToken } : {}
+  });
   if (!res.ok) throw new Error(data.error || 'Failed to fetch document');
   return data.document;
 }
@@ -128,23 +125,56 @@ export async function submitLead(payload) {
   return data.lead;
 }
 
-export async function reportAnalyticsEvent(event) {
-  try {
-    await fetch(`${API_BASE}/analytics/event`, {
+// Viewer telemetry is queued and sent in batches (every few seconds, or when the page is hidden).
+const ANALYTICS_URL = `${API_BASE}/analytics/event`;
+const ANALYTICS_BATCH_SIZE = 50;
+const ANALYTICS_FLUSH_MS = 5000;
+let analyticsQueue = [];
+let analyticsTimer = null;
+
+function flushAnalytics({ useBeacon = false } = {}) {
+  if (analyticsTimer) {
+    clearTimeout(analyticsTimer);
+    analyticsTimer = null;
+  }
+  while (analyticsQueue.length) {
+    const events = analyticsQueue.splice(0, ANALYTICS_BATCH_SIZE);
+    const body = JSON.stringify({ events });
+    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      // sendBeacon survives page unload; fall through to fetch if the browser refuses it.
+      if (navigator.sendBeacon(ANALYTICS_URL, new Blob([body], { type: 'application/json' }))) continue;
+    }
+    fetch(ANALYTICS_URL, {
       method: 'POST',
+      keepalive: true,
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(event)
-    });
-  } catch (e) {
-    console.debug('Telemetry event skipped:', e.message);
+      body
+    }).catch((e) => console.debug('Telemetry batch skipped:', e.message));
   }
 }
 
-export async function askAiChat(documentId, question, conversationHistory = []) {
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => flushAnalytics({ useBeacon: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushAnalytics({ useBeacon: true });
+  });
+}
+
+export function reportAnalyticsEvent(event) {
+  analyticsQueue.push(event);
+  if (analyticsQueue.length >= ANALYTICS_BATCH_SIZE) {
+    flushAnalytics();
+  } else if (!analyticsTimer) {
+    analyticsTimer = setTimeout(() => flushAnalytics(), ANALYTICS_FLUSH_MS);
+  }
+  return Promise.resolve();
+}
+
+export async function askAiChat(documentId, question, conversationHistory = [], token = null) {
   const { res, data } = await safeApiFetch(`${API_BASE}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ documentId, question, conversationHistory })
+    body: JSON.stringify({ documentId, question, conversationHistory, ...(token ? { token } : {}) })
   });
   if (!res.ok) throw new Error(data.error || 'AI Chat failed');
   return data;
@@ -187,7 +217,9 @@ export function getDownloadUrl(documentId, token = null) {
 }
 
 export async function loginWithGoogle(payload = {}) {
-  const body = typeof payload === 'string' ? { credential: payload } : payload;
+  const body = typeof payload === 'string'
+    ? { credential: payload }
+    : { credential: payload.credential, rememberMe: payload.rememberMe !== false };
   const { res, data } = await safeApiFetch(`${API_BASE}/auth/google`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -200,12 +232,12 @@ export async function loginWithGoogle(payload = {}) {
   return data;
 }
 
-export async function loginUser(email, password) {
+export async function loginUser(email, password, rememberMe = true) {
   const trimmed = (email || '').trim().toLowerCase();
   const { res, data } = await safeApiFetch(`${API_BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: trimmed, password })
+    body: JSON.stringify({ email: trimmed, password, rememberMe: Boolean(rememberMe) })
   });
 
   if (!res.ok) {
@@ -214,11 +246,9 @@ export async function loginUser(email, password) {
   return data;
 }
 
-export async function fetchCurrentUser(token) {
+export async function fetchCurrentUser() {
   try {
-    const { res, data } = await safeApiFetch(`${API_BASE}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    const { res, data } = await safeApiFetch(`${API_BASE}/auth/me`);
     if (res.ok && data.user) {
       return data.user;
     }
@@ -232,6 +262,7 @@ export async function logoutUser() {
   try {
     await fetch(`${API_BASE}/auth/logout`, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: getAuthHeaders()
     });
   } catch (_) {}

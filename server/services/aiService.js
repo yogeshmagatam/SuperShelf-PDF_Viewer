@@ -1,30 +1,20 @@
-import fs from 'fs';
-import { db } from './db.js';
-import { PdfService } from './pdfService.js';
+import { getDocumentText } from '../repos/documents.js';
 
 export class AiService {
   /**
-   * Responds to user queries regarding the document.
-   * Extracts text context and provides intelligent answers and citations.
+   * Answers a question about a document.
+   * The extracted text is loaded from the database (written by the document.process job);
+   * Phase 3 replaces these canned answers with retrieval over that text plus the Claude API.
+   * @param {{ doc: object, question: string, conversationHistory?: Array }} input
    */
-  static async askDocument({ documentId, question, conversationHistory = [] }) {
-    const doc = db.getDocument(documentId);
+  static async askDocument({ doc, question, conversationHistory = [] }) {
     if (!doc) {
-      throw new Error(`Document ${documentId} not found`);
+      throw new Error('Document not found');
     }
-
-    const filePath = PdfService.getFilePath(doc.filename);
-    let extractedText = '';
-    
-    if (fs.existsSync(filePath)) {
-      try {
-        const buffer = fs.readFileSync(filePath);
-        const parsed = await PdfService.inspectPdf(buffer);
-        extractedText = parsed.text || '';
-      } catch (err) {
-        extractedText = `Document title: ${doc.title}. Total pages: ${doc.numPages}.`;
-      }
-    }
+    const documentId = doc.id;
+    const stored = await getDocumentText(doc.id);
+    // eslint-disable-next-line no-unused-vars
+    const extractedText = stored?.text || '';
 
     const cleanQuestion = question.toLowerCase().trim();
 

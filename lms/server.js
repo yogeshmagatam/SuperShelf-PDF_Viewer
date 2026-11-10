@@ -13,7 +13,7 @@ function loadEnv() {
   const envPath = path.join(__dirname, '.env');
   const config = {
     SUPERSHELF_API_URL: process.env.SUPERSHELF_API_URL || 'http://localhost:4000',
-    SUPERSHELF_API_KEY: process.env.SUPERSHELF_API_KEY || 'ss_live_64656661756c745f73757065725f7368'
+    SUPERSHELF_API_KEY: process.env.SUPERSHELF_API_KEY || ''
   };
 
   if (fs.existsSync(envPath)) {
@@ -40,6 +40,9 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml'
 };
+
+// Browser-facing assets the LMS is allowed to serve. Everything else falls back to index.html.
+const PUBLIC_FILES = new Set(['/index.html', '/app.js', '/styles.css']);
 
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
@@ -122,6 +125,13 @@ async function handleRequest(req, res) {
         apiUrl: env.SUPERSHELF_API_URL
       });
     }
+  }
+
+  if ((pathname === '/api/ebooks' || pathname.startsWith('/api/ebooks/')) && !env.SUPERSHELF_API_KEY) {
+    return sendJson(res, 503, {
+      success: false,
+      error: 'LMS is not configured: set SUPERSHELF_API_KEY in lms/.env (create a key in the SuperShelf dashboard).'
+    });
   }
 
   // 3. E-Books Catalog: Proxies to SuperShelf using the API Key
@@ -254,11 +264,11 @@ async function handleRequest(req, res) {
     }
   }
 
-  // 6. Serve Static Files (SPA)
-  let filePath = path.join(__dirname, pathname === '/' ? 'index.html' : pathname);
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(__dirname, 'index.html');
-  }
+  // 6. Serve Static Files (SPA) — only an explicit allowlist of public assets.
+  // Never serve arbitrary files from this directory: it contains .env (API key),
+  // server.js and package.json.
+  const publicFile = PUBLIC_FILES.has(pathname) ? pathname.slice(1) : 'index.html';
+  const filePath = path.join(__dirname, publicFile);
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'text/html; charset=utf-8';
@@ -273,7 +283,7 @@ async function handleRequest(req, res) {
 const server = http.createServer((req, res) => {
   handleRequest(req, res).catch(err => {
     console.error('LMS server error:', err);
-    sendJson(res, 500, { error: err.message });
+    sendJson(res, 500, { error: 'Internal server error' });
   });
 });
 

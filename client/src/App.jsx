@@ -9,7 +9,7 @@ import DocumentSettingsModal from './components/Dashboard/DocumentSettingsModal'
 import SuperShelfViewer from './components/Viewer/SuperShelfViewer';
 import StandaloneViewerPage from './components/Embed/StandaloneViewerPage';
 import LoginView from './components/Auth/LoginView';
-import { fetchDocuments, generateToken, logoutUser } from './lib/api';
+import { fetchDocuments, generateToken, logoutUser, fetchCurrentUser } from './lib/api';
 import { X, ExternalLink, ShieldCheck, Sparkles, Layers } from 'lucide-react';
 
 export default function App() {
@@ -17,18 +17,10 @@ export default function App() {
   const [documents, setDocuments] = useState([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
 
-  // Authentication state
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('supershelf_auth_user') || sessionStorage.getItem('supershelf_auth_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch (_) {
-      return null;
-    }
-  });
-  const [authToken, setAuthToken] = useState(() => {
-    return localStorage.getItem('supershelf_auth_token') || sessionStorage.getItem('supershelf_auth_token') || null;
-  });
+  // Authentication state. The session lives in an httpOnly cookie that scripts cannot read;
+  // the signed-in user is fetched from the server on load.
+  const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -45,22 +37,29 @@ export default function App() {
   const pathname = window.location.pathname;
   const embedMatch = pathname.match(/\/embed\/([a-zA-Z0-9_-]+)/);
 
-  const handleLoginSuccess = (loggedInUser, token, rememberMe) => {
+  useEffect(() => {
+    if (embedMatch) return;
+    // Clear tokens stored by older versions of the dashboard.
+    try {
+      for (const store of [localStorage, sessionStorage]) {
+        store.removeItem('supershelf_auth_token');
+        store.removeItem('supershelf_auth_user');
+      }
+    } catch (_) {}
+    fetchCurrentUser().then((u) => {
+      setUser(u);
+      setAuthChecked(true);
+    });
+  }, []);
+
+  const handleLoginSuccess = (loggedInUser) => {
     setUser(loggedInUser);
-    setAuthToken(token);
-    const storage = rememberMe ? localStorage : sessionStorage;
-    storage.setItem('supershelf_auth_user', JSON.stringify(loggedInUser));
-    storage.setItem('supershelf_auth_token', token);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutUser();
     setUser(null);
-    setAuthToken(null);
-    localStorage.removeItem('supershelf_auth_user');
-    localStorage.removeItem('supershelf_auth_token');
-    sessionStorage.removeItem('supershelf_auth_user');
-    sessionStorage.removeItem('supershelf_auth_token');
-    logoutUser();
+    setDocuments([]);
   };
 
   // Load documents only when user is authenticated
@@ -84,6 +83,10 @@ export default function App() {
   if (embedMatch) {
     const docId = embedMatch[1];
     return <StandaloneViewerPage documentId={docId} />;
+  }
+
+  if (!authChecked) {
+    return <div className="min-h-screen bg-slate-950" />;
   }
 
   // First show login before rendering the dashboard

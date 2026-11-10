@@ -125,7 +125,7 @@ export default function SuperShelfViewer({
 
     async function load() {
       try {
-        const meta = await fetchDocument(documentId);
+        const meta = await fetchDocument(documentId, token);
         if (!isMounted) return;
         setDocMeta(meta);
 
@@ -993,6 +993,7 @@ export default function SuperShelfViewer({
         {/* AI "Chat with PDF" Drawer */}
         <AIChatDrawer
           documentId={documentId}
+          token={token}
           documentTitle={docMeta?.title}
           isOpen={isAiChatOpen}
           onClose={() => setIsAiChatOpen(false)}

@@ -1,0 +1,57 @@
+import crypto from 'crypto';
+import { and, asc, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { apiKeys } from '../db/schema.js';
+import { newId, sha256 } from '../db/ids.js';
+
+const PREFIX_LENGTH = 16;
+
+function publicShape(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    keyPreview: `${row.keyPrefix}…`,
+    createdAt: row.createdAt,
+    lastUsedAt: row.lastUsedAt
+  };
+}
+
+export async function listApiKeys(orgId) {
+  const rows = await db.select().from(apiKeys).where(eq(apiKeys.orgId, orgId)).orderBy(asc(apiKeys.createdAt));
+  return rows.map(publicShape);
+}
+
+/** Creates a key and returns it in full. This is the only time the plaintext exists. */
+export async function createApiKey(orgId, name) {
+  const key = 'ss_live_' + crypto.randomBytes(24).toString('hex');
+  return insertApiKey({ orgId, name, key });
+}
+
+/** Stores an existing plaintext key (used when importing legacy data). */
+export async function insertApiKey({ id = newId('key'), orgId, name, key, createdAt }) {
+  const [row] = await db.insert(apiKeys).values({
+    id,
+    orgId,
+    name,
+    keyPrefix: key.slice(0, PREFIX_LENGTH),
+    keyHash: sha256(key),
+    ...(createdAt ? { createdAt: new Date(createdAt) } : {})
+  }).returning();
+  return { ...publicShape(row), key };
+}
+
+export async function revokeApiKey(orgId, id) {
+  const deleted = await db.delete(apiKeys).where(and(eq(apiKeys.orgId, orgId), eq(apiKeys.id, id))).returning({ id: apiKeys.id });
+  return deleted.length > 0;
+}
+
+/** Resolves a plaintext key to { id, orgId }, or null. Records last use (at most once a minute). */
+export async function findApiKey(key) {
+  if (typeof key !== 'string' || !key.startsWith('ss_live_') || key.length > 200) return null;
+  const [row] = await db.select().from(apiKeys).where(eq(apiKeys.keyHash, sha256(key)));
+  if (!row) return null;
+  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) {
+    await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.id));
+  }
+  return { id: row.id, orgId: row.orgId, name: row.name };
+}

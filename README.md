@@ -85,34 +85,48 @@ C:\Users\hi\.gemini\antigravity\scratch\supershelf
 
 ## ⚡ Quickstart
 
-### 1. Start the SuperShelf Server (API + Viewer + Dashboard)
+### 1. Configure secrets (first run only)
+```bash
+npm run setup
+```
+This creates `server/.env` with a random `SUPERSHELF_SECRET_KEY` and `ADMIN_PASSWORD`. Set `ADMIN_EMAIL` in that file. The server refuses to start without a secret; there are no built-in default credentials. See `server/.env.example` for every option (Google sign-in, CORS origins, embed domains, and so on).
+
+### 2. Start the SuperShelf Server (API + Viewer + Dashboard)
 ```bash
 cd server
 npm start
 ```
-The server will boot on `http://localhost:4000`, seed demo documents, and serve the dashboard, API, and SDK!
+The server boots on `http://localhost:4000`, applies database migrations, creates the administrator from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, seeds demo documents (outside production), starts the background job worker, and serves the dashboard, API, and SDK.
 
-### 2. Available Endpoints & Pages
+**Database and storage.** Data lives in Postgres. Locally, with no `DATABASE_URL`, an embedded Postgres (PGlite) is kept in `server/data/pglite`, so no database server is needed. In production set `DATABASE_URL` and `STORAGE_DRIVER=s3` (AWS S3, Cloudflare R2, MinIO). See `server/.env.example`.
+
+**Upgrading from the JSON database.** On first start with an empty database, an existing `server/data/db.json` is imported automatically (users, organization roles, API keys, documents, leads, analytics) and renamed to `db.json.imported-<timestamp>`. To import into an existing database instead, run `npm run db:import -- path/to/db.json` in `server/`.
+
+**Database commands** (in `server/`): `npm run db:migrate` applies migrations (run before starting a new release); `npm run db:generate` creates a migration after editing `db/schema.js`.
+
+### 3. Available Endpoints & Pages
 - **SuperShelf Web Dashboard**: `http://localhost:4000`
 - **Client Embed SDK**: `http://localhost:4000/sdk/supershelf.js`
 - **External Partner Website Demo**: `http://localhost:4000/demo/index.html`
 - **Standalone Embed Viewer Route**: `http://localhost:4000/embed/:documentId`
 - **API Health**: `http://localhost:4000/api/health`
 
-### 3. Start the Separate LMS Application (EduSphere LMS)
+### 4. Start the Separate LMS Application (EduSphere LMS)
 The LMS is an independent third-party application running on Port 5000, communicating with SuperShelf solely via the API key:
 ```bash
 npm run lms
 ```
 - **EduSphere LMS Application**: `http://localhost:5000`
-- Configured with `SUPERSHELF_API_KEY=ss_live_64656661756c745f73757065725f7368`
+- Configured with `SUPERSHELF_API_KEY=<a key created in the SuperShelf dashboard>` in `lms/.env`
 - Demonstrates e-books catalog retrieval and secure viewer embedding with allocated permissions.
 
-### 4. Run Automated Tests
+### 5. Run Automated Tests
 ```bash
 npm test
 ```
-Runs 115 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+Runs 190 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+
+Tests run against an in-memory database and a throwaway data directory, so they never touch your real data. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
 
 ---
 

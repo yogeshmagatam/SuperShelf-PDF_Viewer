@@ -1,47 +1,47 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import pdfParse from 'pdf-parse';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const UPLOADS_DIR = path.join(__dirname, '..', 'data', 'uploads');
+import { getDocumentProxy, extractText } from 'unpdf';
 
 export class PdfService {
-  static ensureUploadsDir() {
-    if (!fs.existsSync(UPLOADS_DIR)) {
-      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  /** True when the buffer starts with the PDF magic bytes (allowing a little leading junk, as readers do). */
+  static looksLikePdf(buffer) {
+    if (!Buffer.isBuffer(buffer) || buffer.length < 8) return false;
+    return buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'));
+  }
+
+  /** Fast page count, used inline during upload. */
+  static async countPages(buffer) {
+    try {
+      const pdf = await getDocumentProxy(new Uint8Array(buffer));
+      const n = pdf.numPages || 1;
+      try { await pdf.cleanup?.(); } catch { /* ignore */ }
+      return n;
+    } catch {
+      const matches = buffer.toString('binary').match(/\/Type\s*\/Page\b/g);
+      return matches ? matches.length : 1;
     }
   }
 
-  static getFilePath(filename) {
-    return path.join(UPLOADS_DIR, filename);
-  }
-
   /**
-   * Parse PDF buffer to extract page count, info and text
+   * Parse a PDF buffer to extract page count, info and text (whole document and per page).
+   * Runs in the background job after upload.
    */
   static async inspectPdf(buffer) {
     try {
-      const data = await pdfParse(buffer);
+      const pdf = await getDocumentProxy(new Uint8Array(buffer));
+      const { totalPages, text } = await extractText(pdf, { mergePages: false });
+      const pages = (Array.isArray(text) ? text : [text]).map(t => String(t || '').trim());
+      let info = {};
+      try { info = (await pdf.getMetadata())?.info || {}; } catch { /* optional */ }
+      try { await pdf.cleanup?.(); } catch { /* ignore */ }
       return {
-        numPages: data.numpages || 1,
-        text: data.text || '',
-        info: data.info || {},
-        version: data.version || '1.4'
+        numPages: totalPages || 1,
+        text: pages.join('\n\n'),
+        pages,
+        info,
+        version: info.PDFFormatVersion || '1.4'
       };
     } catch (err) {
-      console.warn('pdf-parse warning (fallback to basic count):', err.message);
-      // Fallback page count regex heuristic
-      const str = buffer.toString('binary');
-      const matches = str.match(/\/Type\s*\/Page\b/g);
-      const numPages = matches ? matches.length : 1;
-      return {
-        numPages,
-        text: 'Document content ready for viewing.',
-        info: {},
-        version: '1.4'
-      };
+      const numPages = await PdfService.countPages(buffer);
+      return { numPages, text: '', pages: [], info: {}, version: '1.4', error: err.message };
     }
   }
 

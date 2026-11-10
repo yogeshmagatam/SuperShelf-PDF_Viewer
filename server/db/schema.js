@@ -1,0 +1,122 @@
+import { sql } from 'drizzle-orm';
+import {
+  pgTable, text, integer, boolean, timestamp, jsonb, bigserial, primaryKey, index, uniqueIndex
+} from 'drizzle-orm/pg-core';
+
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const organizations = pgTable('organizations', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  createdAt: createdAt()
+});
+
+export const users = pgTable('users', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull(),
+  name: text('name').notNull().default(''),
+  avatar: text('avatar'),
+  passwordHash: text('password_hash'),
+  provider: text('provider').notNull().default('password'),
+  disabled: boolean('disabled').notNull().default(false),
+  createdAt: createdAt()
+}, t => [uniqueIndex('users_email_idx').on(t.email)]);
+
+/** A user's role inside one organization: 'admin' or 'member'. */
+export const memberships = pgTable('memberships', {
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  role: text('role').notNull().default('member'),
+  createdAt: createdAt()
+}, t => [primaryKey({ columns: [t.orgId, t.userId] }), index('memberships_user_idx').on(t.userId)]);
+
+/** Login sessions, keyed by the SHA-256 of the cookie token. */
+export const sessions = pgTable('sessions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+}, t => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)]);
+
+/** Server-to-server API keys. Only a SHA-256 hash of the key is stored. */
+export const apiKeys = pgTable('api_keys', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  keyPrefix: text('key_prefix').notNull(),
+  keyHash: text('key_hash').notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true })
+}, t => [uniqueIndex('api_keys_hash_idx').on(t.keyHash), index('api_keys_org_idx').on(t.orgId)]);
+
+export const documents = pgTable('documents', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  storageKey: text('storage_key').notNull(),
+  fileSize: integer('file_size').notNull().default(0),
+  numPages: integer('num_pages').notNull().default(1),
+  isPublic: boolean('is_public').notNull().default(false),
+  theme: text('theme').notNull().default('dark'),
+  accentColor: text('accent_color').notNull().default('#6366f1'),
+  settings: jsonb('settings').notNull().default({}),
+  /** 'processing' while background extraction runs, then 'ready' (or 'failed'). */
+  status: text('status').notNull().default('ready'),
+  viewCount: integer('view_count').notNull().default(0),
+  leadCount: integer('lead_count').notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [index('documents_org_idx').on(t.orgId, t.createdAt)]);
+
+/** Extracted text, kept apart from documents so list queries stay small. */
+export const documentTexts = pgTable('document_texts', {
+  documentId: text('document_id').primaryKey().references(() => documents.id, { onDelete: 'cascade' }),
+  text: text('text').notNull().default(''),
+  pages: jsonb('pages').notNull().default([]),
+  extractedAt: createdAt()
+});
+
+export const leads = pgTable('leads', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  documentId: text('document_id').references(() => documents.id, { onDelete: 'set null' }),
+  documentTitle: text('document_title').notNull().default(''),
+  name: text('name').notNull().default(''),
+  email: text('email').notNull(),
+  company: text('company').notNull().default(''),
+  role: text('role').notNull().default(''),
+  capturedAtPage: integer('captured_at_page').notNull().default(1),
+  createdAt: createdAt()
+}, t => [index('leads_org_idx').on(t.orgId, t.createdAt), index('leads_doc_idx').on(t.documentId)]);
+
+export const analyticsEvents = pgTable('analytics_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  orgId: text('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  documentId: text('document_id').notNull().references(() => documents.id, { onDelete: 'cascade' }),
+  sessionId: text('session_id').notNull(),
+  type: text('type').notNull(),
+  page: integer('page'),
+  duration: integer('duration').notNull().default(0),
+  query: text('query'),
+  url: text('url'),
+  device: text('device'),
+  location: text('location'),
+  createdAt: createdAt()
+}, t => [index('events_doc_idx').on(t.documentId, t.createdAt), index('events_org_idx').on(t.orgId, t.createdAt)]);
+
+/** Durable job queue, consumed with SELECT ... FOR UPDATE SKIP LOCKED. */
+export const jobs = pgTable('jobs', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  type: text('type').notNull(),
+  payload: jsonb('payload').notNull().default({}),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  maxAttempts: integer('max_attempts').notNull().default(5),
+  runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
+  lockedAt: timestamp('locked_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  createdAt: createdAt()
+}, t => [index('jobs_pending_idx').on(t.status, t.runAt)]);
+
+export const now = sql`now()`;

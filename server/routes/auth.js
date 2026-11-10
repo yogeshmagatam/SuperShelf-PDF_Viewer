@@ -1,163 +1,197 @@
 import express from 'express';
-import { db } from '../services/db.js';
-import { Email } from '../domain/email.js';
-import { AuthTokenManager } from '../services/authTokenManager.js';
-import { GoogleAuthVerifier } from '../services/googleAuthVerifier.js';
-import { AuthService } from '../services/authService.js';
+import { z } from 'zod';
+import { config } from '../config.js';
+import { sessions, authService, googleAuthVerifier } from '../services/container.js';
+import { findApiKey } from '../repos/apiKeys.js';
+import { validateBody } from '../http/validate.js';
+import { authLimiter } from '../http/rateLimits.js';
 
 const router = express.Router();
 
-export const SUPER_ADMIN_EMAIL = Email.SUPER_ADMIN_EMAIL;
+export const SESSION_COOKIE = 'ss_session';
 
-export function resolveUserRole(email) {
-  try {
-    return new Email(email).resolveRole();
-  } catch {
-    return 'user';
+function parseCookies(header) {
+  const out = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    const value = part.slice(idx + 1).trim();
+    if (key && !(key in out)) {
+      try { out[key] = decodeURIComponent(value); } catch { out[key] = value; }
+    }
   }
+  return out;
 }
 
-function getSecretKey() {
-  const settings = db.getSettings();
-  return process.env.SUPERSHELF_SECRET_KEY || settings?.secretKey || 'supershelf_hmac_master_secret_key_prod_v1';
+function bearerToken(req) {
+  const header = req.headers.authorization;
+  if (!header || !/^Bearer\s+/i.test(header)) return null;
+  return header.replace(/^Bearer\s+/i, '').trim() || null;
 }
 
-const tokenManager = new AuthTokenManager(getSecretKey());
-const googleAuthVerifier = new GoogleAuthVerifier();
-const authService = new AuthService({ db, tokenManager, googleAuthVerifier });
-
-export function createAuthToken(user) {
-  return tokenManager.createToken(user);
+/** The session token from the cookie (browsers) or Authorization header (scripts/CLI). */
+export function sessionTokenFrom(req) {
+  const fromCookie = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  if (fromCookie) return fromCookie;
+  const bearer = bearerToken(req);
+  return bearer && bearer.startsWith('sss_') ? bearer : null;
 }
 
-export function verifyAuthToken(token) {
-  return tokenManager.verifyToken(token);
+/** The API key from X-API-Key or an `ss_live_` Bearer token. */
+export function apiKeyFrom(req) {
+  const header = req.headers['x-api-key'];
+  if (typeof header === 'string' && header) return header;
+  const bearer = bearerToken(req);
+  return bearer && bearer.startsWith('ss_live_') ? bearer : null;
 }
 
-// RBAC Middleware: Requires valid authentication
-export function requireAuth(req, res, next) {
+/**
+ * Identifies the caller once per request (session cookie/Bearer, or API key) and sets
+ * req.user / req.apiKey and req.orgId. Never rejects: route guards below decide.
+ */
+export async function identify(req, res, next) {
   try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.replace(/^Bearer\s+/i, '');
-
-    if (!token) {
-      return res.status(401).json({ success: false, error: 'Authentication required. Please sign in.' });
+    req.caller = null;
+    const token = sessionTokenFrom(req);
+    const user = token ? await sessions.verify(token) : null;
+    if (user) {
+      req.user = user;
+      req.orgId = user.orgId;
+      req.caller = 'session';
+    } else {
+      const key = apiKeyFrom(req);
+      const found = key ? await findApiKey(key) : null;
+      if (found) {
+        req.apiKey = found;
+        req.orgId = found.orgId;
+        req.caller = 'apiKey';
+      }
     }
-
-    const payload = verifyAuthToken(token);
-    if (!payload) {
-      return res.status(401).json({ success: false, error: 'Session expired or invalid. Please sign in again.' });
-    }
-
-    req.user = payload;
     next();
-  } catch {
-    return res.status(500).json({ success: false, error: 'Authentication verification failure' });
+  } catch (err) {
+    next(err);
   }
 }
 
-// RBAC Middleware: Requires Admin role (only admin@supershelf.io)
+/** 'session', 'apiKey' or null, as determined by identify(). */
+export function resolveCaller(req) {
+  return req.caller || null;
+}
+
+export function requireAuth(req, res, next) {
+  if (req.caller !== 'session') {
+    return res.status(401).json({ success: false, error: 'Authentication required. Please sign in.' });
+  }
+  next();
+}
+
 export function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
-    if (req.user?.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        error: 'Administrator privileges required. This action is restricted to the SuperShelf administrator.'
-      });
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Administrator privileges required.' });
     }
     next();
   });
 }
 
-// POST /api/v1/auth/signup (Disabled: SuperShelf uses enterprise authentication)
+/** A signed-in user or a server-to-server API key (e.g. the LMS). */
+export function requireAuthOrApiKey(req, res, next) {
+  if (!req.caller) {
+    return res.status(401).json({
+      success: false,
+      error: 'Authentication required. Sign in, or send a valid X-API-Key header.'
+    });
+  }
+  next();
+}
+
+function setSessionCookie(res, { token, expiresInSeconds, persistent }) {
+  res.cookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: config.cookieSecure,
+    sameSite: 'strict',
+    path: '/api',
+    ...(persistent ? { maxAge: expiresInSeconds * 1000 } : {})
+  });
+}
+
+function clearSessionCookie(res) {
+  res.clearCookie(SESSION_COOKIE, {
+    httpOnly: true,
+    secure: config.cookieSecure,
+    sameSite: 'strict',
+    path: '/api'
+  });
+}
+
+const loginSchema = z.object({
+  email: z.string().trim().min(3).max(254),
+  password: z.string().min(1).max(512),
+  rememberMe: z.boolean().optional()
+});
+
+const googleSchema = z.object({
+  credential: z.string().min(10).max(8192),
+  rememberMe: z.boolean().optional()
+});
+
+// POST /api/v1/auth/signup — public registration is disabled.
 router.post('/signup', (req, res) => {
-  return res.status(403).json({
+  res.status(403).json({
     success: false,
     error: 'Public registration is disabled. Please contact your administrator for account access.'
   });
 });
 
-// POST /api/v1/auth/google
-router.post('/google', async (req, res) => {
-  try {
-    const { credential } = req.body;
-    if (!credential) {
-      return res.status(400).json({
-        success: false,
-        error: 'Google ID token credential is required for sign-in.'
-      });
-    }
+// GET /api/v1/auth/config — what sign-in options the server offers.
+router.get('/config', (req, res) => {
+  res.json({ success: true, googleClientId: googleAuthVerifier.enabled ? config.googleClientId : null });
+});
 
-    const result = await authService.loginWithGoogle({ credential });
-    return res.json(result);
-  } catch (err) {
-    console.error('Google auth error:', err.message);
-    return res.status(401).json({
-      success: false,
-      error: err.message || 'Google authentication failed'
+// POST /api/v1/auth/google
+router.post('/google', authLimiter, validateBody(googleSchema), async (req, res) => {
+  try {
+    const result = await authService.loginWithGoogle({
+      credential: req.body.credential,
+      remember: req.body.rememberMe !== false
     });
+    setSessionCookie(res, result);
+    res.json({ success: true, user: result.user });
+  } catch (err) {
+    res.status(401).json({ success: false, error: err.message || 'Google authentication failed' });
   }
 });
 
 // POST /api/v1/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, validateBody(loginSchema), async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        error: 'Please enter both email and password.'
-      });
-    }
-
-    const result = await authService.loginWithPassword(email, password);
-    return res.json(result);
-  } catch (err) {
-    return res.status(401).json({
-      success: false,
-      error: err.message || 'Invalid email or password.'
+    const result = await authService.loginWithPassword(req.body.email, req.body.password, {
+      remember: req.body.rememberMe !== false
     });
+    setSessionCookie(res, result);
+    res.json({ success: true, user: result.user });
+  } catch (err) {
+    res.status(401).json({ success: false, error: err.message || 'Invalid email or password.' });
   }
 });
 
 // GET /api/v1/auth/me
-router.get('/me', (req, res) => {
-  try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.replace(/^Bearer\s+/i, '');
-
-    if (!token) {
-      return res.status(401).json({ success: false, error: 'No authorization token provided' });
-    }
-
-    const payload = verifyAuthToken(token);
-    if (!payload) {
-      return res.status(401).json({ success: false, error: 'Session token invalid or expired' });
-    }
-
-    const user = db.getUserByEmail(payload.email);
-    if (!user) {
-      return res.status(404).json({ success: false, error: 'User profile not found' });
-    }
-
-    return res.json({
-      success: true,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: resolveUserRole(user.email),
-        avatar: user.avatar || null
-      }
-    });
-  } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
-  }
+router.get('/me', requireAuth, (req, res) => {
+  res.json({ success: true, user: req.user });
 });
 
-// POST /api/v1/auth/logout
-router.post('/logout', (req, res) => {
-  return res.json({ success: true, message: 'Logged out successfully' });
+// POST /api/v1/auth/logout — revokes the session server-side.
+router.post('/logout', async (req, res, next) => {
+  try {
+    const token = sessionTokenFrom(req);
+    if (token) await authService.logout(token);
+    clearSessionCookie(res);
+    res.json({ success: true, message: 'Logged out successfully' });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

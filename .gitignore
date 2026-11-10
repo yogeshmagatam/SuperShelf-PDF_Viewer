@@ -21,7 +21,7 @@ server/.env.local
 client_secret_*.json
 *.pem
 *.key
-server/data/uploads/
+server/data/
 
 # Logs
 npm-debug.log*
