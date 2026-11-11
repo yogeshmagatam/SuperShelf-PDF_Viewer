@@ -5,14 +5,36 @@
   "private": true,
   "scripts": {
     "setup": "node scripts/setup-env.js",
-    "test": "node scripts/run-tests.js",
-    "install:all": "cd server && npm install && cd ../client && npm install",
-    "server": "cd server && npm start",
-    "client": "cd client && npm run dev",
-    "build:client": "cd client && npm run build",
-    "lms": "node lms/server.js"
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "server": "npm --prefix server start",
+    "client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "lms": "node lms/server.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:security": "vitest run tests/security",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run build:client && npm run test:e2e",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": ">=20.12"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.9.10",
+    "supertest": "^7.3.2",
+    "vitest": "^4.1.12"
   }
 }

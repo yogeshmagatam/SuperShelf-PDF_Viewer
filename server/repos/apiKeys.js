@@ -33,27 +33,36 @@ export async function createApiKey(orgId, name, scopes = API_KEY_SCOPES) {
 
 /** Stores an existing plaintext key (used when importing legacy data). */
 export async function insertApiKey({ id = newId('key'), orgId, name, key, scopes = [...API_KEY_SCOPES], createdAt }) {
-  const [row] = await db.insert(apiKeys).values({
-    id,
-    orgId,
-    name,
-    scopes,
-    keyPrefix: key.slice(0, PREFIX_LENGTH),
-    keyHash: sha256(key),
-    ...(createdAt ? { createdAt: new Date(createdAt) } : {})
-  }).returning();
+  const [row] = await db
+    .insert(apiKeys)
+    .values({
+      id,
+      orgId,
+      name,
+      scopes,
+      keyPrefix: key.slice(0, PREFIX_LENGTH),
+      keyHash: sha256(key),
+      ...(createdAt ? { createdAt: new Date(createdAt) } : {})
+    })
+    .returning();
   return { ...publicShape(row), key };
 }
 
 export async function revokeApiKey(orgId, id) {
-  const deleted = await db.delete(apiKeys).where(and(eq(apiKeys.orgId, orgId), eq(apiKeys.id, id))).returning({ id: apiKeys.id });
+  const deleted = await db
+    .delete(apiKeys)
+    .where(and(eq(apiKeys.orgId, orgId), eq(apiKeys.id, id)))
+    .returning({ id: apiKeys.id });
   return deleted.length > 0;
 }
 
 /** Resolves a plaintext key to { id, orgId, name, scopes }, or null. Records last use (at most once a minute). */
 export async function findApiKey(key) {
   if (typeof key !== 'string' || !key.startsWith('ss_live_') || key.length > 200) return null;
-  const [row] = await db.select().from(apiKeys).where(eq(apiKeys.keyHash, sha256(key)));
+  const [row] = await db
+    .select()
+    .from(apiKeys)
+    .where(eq(apiKeys.keyHash, sha256(key)));
   if (!row) return null;
   if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) {
     await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.id));

@@ -2,11 +2,7 @@ import crypto from 'crypto';
 import { config } from '../config.js';
 
 function base64UrlEncode(str) {
-  return Buffer.from(str)
-    .toString('base64')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+  return Buffer.from(str).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function base64UrlDecode(str) {
@@ -60,9 +56,7 @@ export class TokenService {
     // without a real expiry — NaN serialises to null, which would never expire.
     const ttl = Number(expiresInSeconds);
     if (!Number.isInteger(ttl) || ttl <= 0 || ttl > TokenService.MAX_TTL_SECONDS) {
-      throw new RangeError(
-        `expiresInSeconds must be an integer between 1 and ${TokenService.MAX_TTL_SECONDS}`
-      );
+      throw new RangeError(`expiresInSeconds must be an integer between 1 and ${TokenService.MAX_TTL_SECONDS}`);
     }
 
     const issuedAt = Math.floor(Date.now() / 1000);
@@ -82,7 +76,7 @@ export class TokenService {
 
     const secret = customSecret || this.getMasterSecret();
     const encodedPayload = base64UrlEncode(JSON.stringify(payload));
-    
+
     // HMAC-SHA256
     const signature = crypto
       .createHmac('sha256', secret)
@@ -154,7 +148,10 @@ export class TokenService {
 
     // Check document ID match if expected
     if (expectedDocumentId && payload.docId !== expectedDocumentId) {
-      return { valid: false, error: `Token docId mismatch (expected: ${expectedDocumentId}, received: ${payload.docId})` };
+      return {
+        valid: false,
+        error: `Token docId mismatch (expected: ${expectedDocumentId}, received: ${payload.docId})`
+      };
     }
 
     return {
@@ -170,4 +167,3 @@ export class TokenService {
     };
   }
 }
-

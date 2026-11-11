@@ -84,13 +84,11 @@ d:\supershelf\
 │   │   ├── tokens.js            # HMAC-SHA256 viewing token generation
 │   │   ├── analytics.js         # Telemetry ingestion, retention & search terms
 │   │   ├── leads.js             # Lead gate capture engine & CSV export
-│   │   ├── chat.js              # Document AI assistant route
 │   │   └── apikeys.js           # Developer API key management
 │   ├── services/
 │   │   ├── db.js                # Database service managing persistent state
 │   │   ├── tokenService.js      # HMAC-SHA256 signature generation & verification
 │   │   ├── pdfService.js        # PDF parser & vector streaming
-│   │   ├── aiService.js         # AI Q&A and summary engine
 │   │   └── seedData.js          # Default documents, users & telemetry data
 │   └── data/
 │       ├── db.json              # Local persistent database
@@ -116,8 +114,7 @@ d:\supershelf\
 │       │   │   ├── SuperShelfViewer.jsx  # HTML5 Canvas viewer with anti-capture DRM
 │       │   │   ├── ViewerToolbar.jsx     # Navigation, zoom, search & fullscreen
 │       │   │   ├── WatermarkOverlay.jsx  # Forensic reader watermark overlay
-│       │   │   ├── LeadCaptureGate.jsx   # Email capture form modal
-│       │   │   └── AIChatDrawer.jsx      # Slide-out AI assistant drawer
+│       │   │   └── LeadCaptureGate.jsx   # Email capture form modal
 │       │   └── Embed/
 │       │       └── StandaloneViewerPage.jsx # Full-screen iframe-friendly viewer
 │       └── styles/

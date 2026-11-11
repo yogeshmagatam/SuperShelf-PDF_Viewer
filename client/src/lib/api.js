@@ -20,7 +20,9 @@ async function safeApiFetch(url, options = {}) {
     data = JSON.parse(text);
   } catch (parseErr) {
     if (text.includes('<!DOCTYPE') || text.includes('<html')) {
-      throw new Error(`SuperShelf backend is unreachable (${res.status || 'offline'}). Please ensure the backend server is running on port 4000.`);
+      throw new Error(
+        `SuperShelf backend is unreachable (${res.status || 'offline'}). Please ensure the backend server is running on port 4000.`
+      );
     }
     throw new Error(`Server returned unexpected response (${res.status}): ${text.slice(0, 100)}`);
   }
@@ -79,7 +81,14 @@ export async function deleteDocument(id) {
   return true;
 }
 
-export async function generateToken({ documentId, expiresInSeconds, allowDownload, allowPrint, userEmail, watermarkText }) {
+export async function generateToken({
+  documentId,
+  expiresInSeconds,
+  allowDownload,
+  allowPrint,
+  userEmail,
+  watermarkText
+}) {
   const { res, data } = await safeApiFetch(`${API_BASE}/tokens/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -129,7 +138,7 @@ export async function submitLead(payload) {
 const ANALYTICS_URL = `${API_BASE}/analytics/event`;
 const ANALYTICS_BATCH_SIZE = 50;
 const ANALYTICS_FLUSH_MS = 5000;
-let analyticsQueue = [];
+const analyticsQueue = [];
 let analyticsTimer = null;
 
 function flushAnalytics({ useBeacon = false } = {}) {
@@ -149,7 +158,7 @@ function flushAnalytics({ useBeacon = false } = {}) {
       keepalive: true,
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body
-    }).catch((e) => console.debug('Telemetry batch skipped:', e.message));
+    }).catch(e => console.debug('Telemetry batch skipped:', e.message));
   }
 }
 
@@ -170,65 +179,6 @@ export function reportAnalyticsEvent(event) {
   return Promise.resolve();
 }
 
-export async function askAiChat(documentId, question, conversationHistory = [], token = null) {
-  const { res, data } = await safeApiFetch(`${API_BASE}/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ documentId, question, conversationHistory, ...(token ? { token } : {}) })
-  });
-  if (!res.ok) throw new Error(data.error || 'AI Chat failed');
-  return data;
-}
-
-/**
- * Streams an answer. Calls onDelta(text) as text arrives and resolves with the final
- * { answer, citations, mode } object. Pass an AbortSignal to stop early.
- */
-export async function askAiChatStream(documentId, question, conversationHistory = [], token = null, { onDelta, signal } = {}) {
-  const res = await fetch(`${API_BASE}/chat/stream`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    signal,
-    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ documentId, question, conversationHistory, ...(token ? { token } : {}) })
-  });
-
-  if (!res.ok || !res.body) {
-    let message = 'AI Chat failed';
-    try { message = (await res.json()).error || message; } catch (_) {}
-    throw new Error(message);
-  }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let final = null;
-
-  const handle = (block) => {
-    const lines = block.split('\n');
-    const event = (lines.find((l) => l.startsWith('event: ')) || '').slice(7);
-    const dataLine = lines.find((l) => l.startsWith('data: '));
-    if (!event || !dataLine) return;
-    const data = JSON.parse(dataLine.slice(6));
-    if (event === 'delta') onDelta && onDelta(data.text);
-    else if (event === 'done') final = data;
-    else if (event === 'error') throw new Error(data.error || 'AI Chat failed');
-  };
-
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let idx;
-    while ((idx = buffer.indexOf('\n\n')) >= 0) {
-      handle(buffer.slice(0, idx));
-      buffer = buffer.slice(idx + 2);
-    }
-  }
-  if (!final) throw new Error('The answer was interrupted. Please try again.');
-  return final;
-}
-
 async function jsonRequest(method, path, body, fallbackError) {
   const { res, data } = await safeApiFetch(`${API_BASE}${path}`, {
     method,
@@ -240,19 +190,32 @@ async function jsonRequest(method, path, body, fallbackError) {
 }
 
 // Team
-export const fetchMembers = () => jsonRequest('GET', '/org/members', undefined, 'Failed to load members').then((d) => d.members);
-export const addMember = (member) => jsonRequest('POST', '/org/members', member, 'Failed to add member').then((d) => d.member);
-export const changeMemberRole = (userId, role) => jsonRequest('PATCH', `/org/members/${encodeURIComponent(userId)}`, { role }, 'Failed to change role');
-export const removeMember = (userId) => jsonRequest('DELETE', `/org/members/${encodeURIComponent(userId)}`, undefined, 'Failed to remove member');
+export const fetchMembers = () =>
+  jsonRequest('GET', '/org/members', undefined, 'Failed to load members').then(d => d.members);
+export const addMember = member =>
+  jsonRequest('POST', '/org/members', member, 'Failed to add member').then(d => d.member);
+export const changeMemberRole = (userId, role) =>
+  jsonRequest('PATCH', `/org/members/${encodeURIComponent(userId)}`, { role }, 'Failed to change role');
+export const removeMember = userId =>
+  jsonRequest('DELETE', `/org/members/${encodeURIComponent(userId)}`, undefined, 'Failed to remove member');
 
 // Webhooks
-export const fetchWebhooks = () => jsonRequest('GET', '/webhooks', undefined, 'Failed to load webhooks').then((d) => d.webhooks);
-export const fetchWebhookEvents = () => jsonRequest('GET', '/webhooks/events', undefined, 'Failed to load events').then((d) => d.events);
-export const createWebhook = (hook) => jsonRequest('POST', '/webhooks', hook, 'Failed to create webhook').then((d) => d.webhook);
-export const updateWebhook = (id, patch) => jsonRequest('PATCH', `/webhooks/${encodeURIComponent(id)}`, patch, 'Failed to update webhook').then((d) => d.webhook);
-export const deleteWebhook = (id) => jsonRequest('DELETE', `/webhooks/${encodeURIComponent(id)}`, undefined, 'Failed to delete webhook');
-export const testWebhook = (id) => jsonRequest('POST', `/webhooks/${encodeURIComponent(id)}/test`, undefined, 'Failed to send test event');
-export const fetchWebhookDeliveries = (id) => jsonRequest('GET', `/webhooks/${encodeURIComponent(id)}/deliveries`, undefined, 'Failed to load deliveries').then((d) => d.deliveries);
+export const fetchWebhooks = () =>
+  jsonRequest('GET', '/webhooks', undefined, 'Failed to load webhooks').then(d => d.webhooks);
+export const fetchWebhookEvents = () =>
+  jsonRequest('GET', '/webhooks/events', undefined, 'Failed to load events').then(d => d.events);
+export const createWebhook = hook =>
+  jsonRequest('POST', '/webhooks', hook, 'Failed to create webhook').then(d => d.webhook);
+export const updateWebhook = (id, patch) =>
+  jsonRequest('PATCH', `/webhooks/${encodeURIComponent(id)}`, patch, 'Failed to update webhook').then(d => d.webhook);
+export const deleteWebhook = id =>
+  jsonRequest('DELETE', `/webhooks/${encodeURIComponent(id)}`, undefined, 'Failed to delete webhook');
+export const testWebhook = id =>
+  jsonRequest('POST', `/webhooks/${encodeURIComponent(id)}/test`, undefined, 'Failed to send test event');
+export const fetchWebhookDeliveries = id =>
+  jsonRequest('GET', `/webhooks/${encodeURIComponent(id)}/deliveries`, undefined, 'Failed to load deliveries').then(
+    d => d.deliveries
+  );
 
 // Activity log
 export const fetchAudit = ({ limit = 50, before = null } = {}) =>
@@ -295,9 +258,10 @@ export function getDownloadUrl(documentId, token = null) {
 }
 
 export async function loginWithGoogle(payload = {}) {
-  const body = typeof payload === 'string'
-    ? { credential: payload }
-    : { credential: payload.credential, rememberMe: payload.rememberMe !== false };
+  const body =
+    typeof payload === 'string'
+      ? { credential: payload }
+      : { credential: payload.credential, rememberMe: payload.rememberMe !== false };
   const { res, data } = await safeApiFetch(`${API_BASE}/auth/google`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

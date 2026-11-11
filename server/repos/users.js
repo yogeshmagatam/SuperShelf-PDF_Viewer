@@ -5,7 +5,10 @@ import { newId } from '../db/ids.js';
 
 export async function getUserByEmail(email) {
   if (!email) return null;
-  const [u] = await db.select().from(users).where(eq(users.email, String(email).trim().toLowerCase()));
+  const [u] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, String(email).trim().toLowerCase()));
   return u || null;
 }
 
@@ -15,10 +18,25 @@ export async function getUserById(id) {
   return u || null;
 }
 
-export async function createUser({ id = newId('usr'), email, name = '', avatar = null, passwordHash = null, provider = 'password' }) {
-  const [u] = await db.insert(users).values({
-    id, email: email.trim().toLowerCase(), name, avatar, passwordHash, provider
-  }).returning();
+export async function createUser({
+  id = newId('usr'),
+  email,
+  name = '',
+  avatar = null,
+  passwordHash = null,
+  provider = 'password'
+}) {
+  const [u] = await db
+    .insert(users)
+    .values({
+      id,
+      email: email.trim().toLowerCase(),
+      name,
+      avatar,
+      passwordHash,
+      provider
+    })
+    .returning();
   return u;
 }
 

@@ -130,7 +130,8 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
         gateType: 'after_pages', // preview first 2 pages, gate after page 2
         pagesBeforeGate: 2,
         title: 'Unlock Full Enterprise Security Report',
-        description: 'Please provide your work email to continue reading the remaining 3 pages and architectural blueprints.',
+        description:
+          'Please provide your work email to continue reading the remaining 3 pages and architectural blueprints.',
         buttonText: 'Unlock Full Document',
         requireCompany: true
       }
@@ -166,7 +167,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
           '* Fast Global CDN delivery across edge nodes.',
           '* Canvas-based secure viewer running in any web application.',
           '* Page-by-page dwell time analytics and drop-off tracking.',
-          '* Built-in AI Document Assistant for instant Q&A.'
+          '* Lead capture gates that turn readers into pipeline.'
         ]
       },
       {
@@ -378,4 +379,3 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
   await insertEvents(seedEvents);
   log.info('Seed data successfully initialized.');
 }
-

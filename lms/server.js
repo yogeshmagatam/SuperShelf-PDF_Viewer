@@ -54,21 +54,6 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
-function parseJsonBody(req) {
-  return new Promise((resolve) => {
-    let body = '';
-    req.on('data', chunk => { body += chunk; });
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(body || '{}'));
-      } catch (_) {
-        resolve({});
-      }
-    });
-    req.on('error', () => resolve({}));
-  });
-}
-
 // Request dispatcher
 async function handleRequest(req, res) {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -141,7 +126,7 @@ async function handleRequest(req, res) {
       const response = await fetch(targetUrl, {
         headers: {
           'x-api-key': env.SUPERSHELF_API_KEY,
-          'Authorization': `Bearer ${env.SUPERSHELF_API_KEY}`
+          Authorization: `Bearer ${env.SUPERSHELF_API_KEY}`
         }
       });
 
@@ -184,7 +169,7 @@ async function handleRequest(req, res) {
       const docRes = await fetch(`${env.SUPERSHELF_API_URL}/api/v1/documents/${documentId}`, {
         headers: {
           'x-api-key': env.SUPERSHELF_API_KEY,
-          'Authorization': `Bearer ${env.SUPERSHELF_API_KEY}`
+          Authorization: `Bearer ${env.SUPERSHELF_API_KEY}`
         }
       });
 
@@ -213,7 +198,7 @@ async function handleRequest(req, res) {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': env.SUPERSHELF_API_KEY,
-          'Authorization': `Bearer ${env.SUPERSHELF_API_KEY}`
+          Authorization: `Bearer ${env.SUPERSHELF_API_KEY}`
         },
         body: JSON.stringify({
           documentId,

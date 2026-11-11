@@ -35,7 +35,6 @@
 | **Security & DRM** | Private by default, HMAC-SHA256 signed micro-tokens with expiry, right-click disabled, print/save shortcuts intercepted (`Ctrl+P`, `Ctrl+S`), forensic watermark overlay | ✅ Fully Implemented |
 | **Analytics Engine** | Telemetry ingestion: dwell time per page (seconds), reader drop-off retention funnel, top search terms, device breakdown, CSV export | ✅ Fully Implemented |
 | **Lead Generation Gate** | Upfront gate (before page 1) or preview teaser gate (after page N), configurable fields, real-time lead capture table, CSV export | ✅ Fully Implemented |
-| **AI "Chat with your PDF"**| Document AI Assistant with contextual Q&A, page citations, and instant summaries | ✅ Fully Implemented |
 | **Developer Tools** | Interactive Live Token Signer, Client Embed Generator (HTML, React, Vue, Svelte, Iframe, CMS), Server SDK (Node, Python, cURL), API Keys | ✅ Fully Implemented |
 
 ---
@@ -56,13 +55,11 @@ C:\Users\hi\.gemini\antigravity\scratch\supershelf
 │   │   ├── tokens.js          # Cryptographic HMAC token generator
 │   │   ├── analytics.js       # Dwell time & retention analytics
 │   │   ├── leads.js           # Lead capture gate ingest & CSV export
-│   │   ├── chat.js            # AI Document Assistant route
 │   │   └── apikeys.js         # API Key management
 │   ├── services/
 │   │   ├── db.js              # Resilient JSON database
 │   │   ├── tokenService.js    # HMAC-SHA256 signing & validation
 │   │   ├── pdfService.js      # PDF parsing & binary streaming
-│   │   ├── aiService.js       # AI Chat with PDF engine
 │   │   └── seedData.js        # Realistic seed documents & telemetry
 │   └── data/
 │       ├── db.json            # Persistent documents & analytics database
@@ -74,11 +71,15 @@ C:\Users\hi\.gemini\antigravity\scratch\supershelf
 │   │   ├── App.jsx            # Main app router & layout
 │   │   ├── components/
 │   │   │   ├── Navbar.jsx
-│   │   │   ├── Viewer/        # SuperShelf Canvas Viewer, Toolbar, Watermark, AI Chat, Lead Gate
+│   │   │   ├── Viewer/        # SuperShelf Canvas Viewer, Toolbar, Watermark, Lead Gate
 │   │   │   ├── Dashboard/     # DocumentList, AnalyticsView, LeadsView, DeveloperHub, UploadModal
 │   │   │   └── Embed/         # StandaloneViewerPage
 │   │   └── styles/index.css   # Tailwind directives & DRM CSS classes
-└── test_supershelf.js         # Comprehensive 20-point test verification suite
+└── tests/
+    ├── unit/                  # Pure service tests (hashing, sessions, auth, CSV, email)
+    ├── api/                   # Vitest + Supertest against the real Express app
+    ├── security/              # Regression tests for the Phase 1 security fixes
+    └── e2e/                   # Playwright: login → upload → embed → view → lead capture
 ```
 
 ---
@@ -112,8 +113,7 @@ The server boots on `http://localhost:4000`, applies database migrations, create
 - **API Health**: `http://localhost:4000/api/health`
 - **API reference** (OpenAPI): `http://localhost:4000/api/docs`, spec at `/api/v1/openapi.json`
 
-#### Ask AI, webhooks and team (Phase 3)
-- **Ask AI.** The viewer's "Ask AI" button answers questions from the document's own text and cites pages (`[p3]` becomes a button that jumps there). Documents are split into searchable chunks when uploaded; each question retrieves the best matches and sends only those to Claude. Set `ANTHROPIC_API_KEY` to turn it on; without it the assistant shows the best-matching passages. Cost controls: `AI_EFFORT`, `AI_MAX_OUTPUT_TOKENS`, and `AI_DAILY_QUESTION_LIMIT` per organization (usage is stored in `ai_usage`).
+#### Webhooks, API key scopes and team (Phase 3)
 - **Webhooks** (Team tab, or `/api/v1/webhooks`): `lead.captured` and `document.ready`. Each delivery is signed with `X-SuperShelf-Signature: t=<unix>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret. Failed deliveries retry with increasing delays (6 attempts). In production, targets must be public https URLs.
 - **API key scopes**: `documents:read` and `tokens:create`. Create keys with only what an integration needs.
 - **Team and activity** (admin only): add people, change roles, and review an audit log of sensitive actions.
@@ -127,13 +127,20 @@ npm run lms
 - Configured with `SUPERSHELF_API_KEY=<a key created in the SuperShelf dashboard>` in `lms/.env`
 - Demonstrates e-books catalog retrieval and secure viewer embedding with allocated permissions.
 
-### 5. Run Automated Tests
-```bash
-npm test
-```
-Runs 221 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+### 5. Tests and code quality
+Install the root tooling once with `npm run install:all` (root, `server/` and `client/`).
 
-Tests run against an in-memory database and a throwaway data directory, so they never touch your real data. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
+| Command | What it runs |
+| --- | --- |
+| `npm test` | Unit, API (Vitest + Supertest) and security tests |
+| `npm run test:security` | Only the Phase 1 security regressions (forged admin tokens, private documents, cross-organization IDOR) |
+| `npm run test:coverage` | The same with a coverage report in `coverage/` |
+| `npm run build:client && npm run test:e2e` | Playwright end-to-end flow (first time: `npx playwright install chromium`) |
+| `npm run lint` / `npm run format:check` | ESLint and Prettier (`npm run lint:fix`, `npm run format` to fix) |
+
+Each test file gets its own in-memory Postgres (PGlite), throwaway data directory and random secrets, so tests never touch your real data. The end-to-end server (`tests/e2e/server.js`) does the same on port 4100. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, format check, tests on Node 22 and 24, the client build, the Playwright flow and `npm audit` (high/critical fails the build) on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for each package and for the workflow actions.
 
 ---
 

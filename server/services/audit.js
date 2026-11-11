@@ -15,7 +15,7 @@ export async function audit(req, action, { targetType, targetId, meta = {}, orgI
     await insertAudit({
       orgId: orgId || req.orgId,
       actorId: user?.id || null,
-      actorLabel: user ? (user.email || user.id) : (req.apiKey ? `api-key:${req.apiKey.name}` : 'system'),
+      actorLabel: user ? user.email || user.id : req.apiKey ? `api-key:${req.apiKey.name}` : 'system',
       action,
       targetType: targetType || null,
       targetId: targetId || null,

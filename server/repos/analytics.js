@@ -5,25 +5,33 @@ import { analyticsEvents, documents, leads } from '../db/schema.js';
 /** Bulk insert; events must already be validated and carry orgId. */
 export async function insertEvents(events) {
   if (!events.length) return 0;
-  await db.insert(analyticsEvents).values(events.map(e => ({
-    ...e,
-    ...(e.createdAt ? { createdAt: new Date(e.createdAt) } : {})
-  })));
+  await db.insert(analyticsEvents).values(
+    events.map(e => ({
+      ...e,
+      ...(e.createdAt ? { createdAt: new Date(e.createdAt) } : {})
+    }))
+  );
   return events.length;
 }
 
 export async function orgSummary(orgId) {
-  const [docAgg] = await db.select({
-    totalDocuments: count(),
-    totalViews: sql`coalesce(sum(${documents.viewCount}), 0)`.mapWith(Number)
-  }).from(documents).where(eq(documents.orgId, orgId));
+  const [docAgg] = await db
+    .select({
+      totalDocuments: count(),
+      totalViews: sql`coalesce(sum(${documents.viewCount}), 0)`.mapWith(Number)
+    })
+    .from(documents)
+    .where(eq(documents.orgId, orgId));
 
   const [leadAgg] = await db.select({ totalLeads: count() }).from(leads).where(eq(leads.orgId, orgId));
 
-  const [evtAgg] = await db.select({
-    uniqueSessions: countDistinct(analyticsEvents.sessionId),
-    totalSeconds: sql`coalesce(sum(${analyticsEvents.duration}), 0)`.mapWith(Number)
-  }).from(analyticsEvents).where(eq(analyticsEvents.orgId, orgId));
+  const [evtAgg] = await db
+    .select({
+      uniqueSessions: countDistinct(analyticsEvents.sessionId),
+      totalSeconds: sql`coalesce(sum(${analyticsEvents.duration}), 0)`.mapWith(Number)
+    })
+    .from(analyticsEvents)
+    .where(eq(analyticsEvents.orgId, orgId));
 
   const totalViews = docAgg.totalViews;
   const totalLeads = leadAgg.totalLeads;
@@ -49,28 +57,42 @@ export async function documentMetrics(doc) {
   const docFilter = eq(analyticsEvents.documentId, doc.id);
   const pageViews = and(docFilter, eq(analyticsEvents.type, 'page_view'));
 
-  const perPage = await db.select({
-    page: analyticsEvents.page,
-    views: count(),
-    totalDuration: sql`coalesce(sum(${analyticsEvents.duration}), 0)`.mapWith(Number),
-    readers: countDistinct(analyticsEvents.sessionId)
-  }).from(analyticsEvents).where(pageViews).groupBy(analyticsEvents.page);
+  const perPage = await db
+    .select({
+      page: analyticsEvents.page,
+      views: count(),
+      totalDuration: sql`coalesce(sum(${analyticsEvents.duration}), 0)`.mapWith(Number),
+      readers: countDistinct(analyticsEvents.sessionId)
+    })
+    .from(analyticsEvents)
+    .where(pageViews)
+    .groupBy(analyticsEvents.page);
 
-  const [{ readers: totalReaders }] = await db.select({ readers: countDistinct(analyticsEvents.sessionId) })
-    .from(analyticsEvents).where(pageViews);
+  const [{ readers: totalReaders }] = await db
+    .select({ readers: countDistinct(analyticsEvents.sessionId) })
+    .from(analyticsEvents)
+    .where(pageViews);
 
-  const searches = await db.select({ query: analyticsEvents.query, count: count() })
+  const searches = await db
+    .select({ query: analyticsEvents.query, count: count() })
     .from(analyticsEvents)
     .where(and(docFilter, eq(analyticsEvents.type, 'search')))
     .groupBy(analyticsEvents.query)
     .orderBy(desc(count()))
     .limit(10);
 
-  const deviceRows = await db.select({ device: analyticsEvents.device, n: count() })
-    .from(analyticsEvents).where(docFilter).groupBy(analyticsEvents.device);
+  const deviceRows = await db
+    .select({ device: analyticsEvents.device, n: count() })
+    .from(analyticsEvents)
+    .where(docFilter)
+    .groupBy(analyticsEvents.device);
 
-  const recentEvents = await db.select().from(analyticsEvents).where(docFilter)
-    .orderBy(desc(analyticsEvents.createdAt), desc(analyticsEvents.id)).limit(30);
+  const recentEvents = await db
+    .select()
+    .from(analyticsEvents)
+    .where(docFilter)
+    .orderBy(desc(analyticsEvents.createdAt), desc(analyticsEvents.id))
+    .limit(30);
 
   const [{ leadCount }] = await db.select({ leadCount: count() }).from(leads).where(eq(leads.documentId, doc.id));
 

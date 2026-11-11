@@ -20,7 +20,11 @@ function parseCookies(header) {
     const key = part.slice(0, idx).trim();
     const value = part.slice(idx + 1).trim();
     if (key && !(key in out)) {
-      try { out[key] = decodeURIComponent(value); } catch { out[key] = value; }
+      try {
+        out[key] = decodeURIComponent(value);
+      } catch {
+        out[key] = value;
+      }
     }
   }
   return out;

@@ -12,7 +12,10 @@ const router = express.Router();
 const SUBSCRIBABLE = WEBHOOK_EVENTS.filter(e => e !== 'webhook.test');
 const MAX_WEBHOOKS_PER_ORG = 20;
 
-const eventsField = z.array(z.enum([...SUBSCRIBABLE, '*'])).min(1).max(10);
+const eventsField = z
+  .array(z.enum([...SUBSCRIBABLE, '*']))
+  .min(1)
+  .max(10);
 
 const createSchema = z.object({
   url: z.string().trim().url().max(2000),
@@ -48,12 +51,18 @@ router.get('/', async (req, res, next) => {
 router.post('/', validateBody(createSchema), async (req, res, next) => {
   try {
     if ((await hooks.listWebhooks(req.orgId)).length >= MAX_WEBHOOKS_PER_ORG) {
-      return res.status(400).json({ success: false, error: `An organization can have at most ${MAX_WEBHOOKS_PER_ORG} webhooks` });
+      return res
+        .status(400)
+        .json({ success: false, error: `An organization can have at most ${MAX_WEBHOOKS_PER_ORG} webhooks` });
     }
     await assertSafeWebhookUrl(req.body.url);
     const secret = newSecret();
     const hook = await hooks.createWebhook({ orgId: req.orgId, url: req.body.url, events: req.body.events, secret });
-    await audit(req, 'webhook.create', { targetType: 'webhook', targetId: hook.id, meta: { url: hook.url, events: hook.events } });
+    await audit(req, 'webhook.create', {
+      targetType: 'webhook',
+      targetId: hook.id,
+      meta: { url: hook.url, events: hook.events }
+    });
     res.status(201).json({ success: true, webhook: { ...publicShape(hook), secret } });
   } catch (err) {
     next(err);
@@ -66,7 +75,11 @@ router.patch('/:id', validateBody(patchSchema), async (req, res, next) => {
     if (req.body.url) await assertSafeWebhookUrl(req.body.url);
     const hook = await hooks.updateWebhook(req.orgId, req.params.id, req.body);
     if (!hook) return res.status(404).json({ success: false, error: 'Webhook not found' });
-    await audit(req, 'webhook.update', { targetType: 'webhook', targetId: hook.id, meta: { fields: Object.keys(req.body) } });
+    await audit(req, 'webhook.update', {
+      targetType: 'webhook',
+      targetId: hook.id,
+      meta: { fields: Object.keys(req.body) }
+    });
     res.json({ success: true, webhook: publicShape(hook) });
   } catch (err) {
     next(err);
@@ -97,7 +110,12 @@ router.post('/:id/test', async (req, res, next) => {
       webhookId: hook.id,
       orgId: req.orgId,
       event: 'webhook.test',
-      payload: { id: null, event: 'webhook.test', createdAt: new Date().toISOString(), data: { message: 'Test event from SuperShelf' } }
+      payload: {
+        id: null,
+        event: 'webhook.test',
+        createdAt: new Date().toISOString(),
+        data: { message: 'Test event from SuperShelf' }
+      }
     });
     await enqueue('webhook.deliver', { deliveryId: delivery.id }, { maxAttempts: 1 });
     res.status(202).json({ success: true, deliveryId: delivery.id });

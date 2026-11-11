@@ -6,12 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    allowedHosts: [
-      'upturned-grab-sulphuric.ngrok-free.dev',
-      '.ngrok-free.dev',
-      '.ngrok-free.app',
-      '.ngrok.io'
-    ],
+    allowedHosts: ['upturned-grab-sulphuric.ngrok-free.dev', '.ngrok-free.dev', '.ngrok-free.app', '.ngrok.io'],
     proxy: {
       '/api': {
         target: 'http://localhost:4000',
@@ -24,4 +19,3 @@ export default defineConfig({
     }
   }
 });
-

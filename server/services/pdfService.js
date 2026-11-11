@@ -12,7 +12,11 @@ export class PdfService {
     try {
       const pdf = await getDocumentProxy(new Uint8Array(buffer));
       const n = pdf.numPages || 1;
-      try { await pdf.cleanup?.(); } catch { /* ignore */ }
+      try {
+        await pdf.cleanup?.();
+      } catch {
+        /* ignore */
+      }
       return n;
     } catch {
       const matches = buffer.toString('binary').match(/\/Type\s*\/Page\b/g);
@@ -30,8 +34,16 @@ export class PdfService {
       const { totalPages, text } = await extractText(pdf, { mergePages: false });
       const pages = (Array.isArray(text) ? text : [text]).map(t => String(t || '').trim());
       let info = {};
-      try { info = (await pdf.getMetadata())?.info || {}; } catch { /* optional */ }
-      try { await pdf.cleanup?.(); } catch { /* ignore */ }
+      try {
+        info = (await pdf.getMetadata())?.info || {};
+      } catch {
+        /* optional */
+      }
+      try {
+        await pdf.cleanup?.();
+      } catch {
+        /* ignore */
+      }
       return {
         numPages: totalPages || 1,
         text: pages.join('\n\n'),
@@ -48,7 +60,7 @@ export class PdfService {
   /**
    * Generates a fully compliant, self-contained multi-page PDF buffer without external dependencies.
    */
-  static createDocumentPdf({ title, subtitle, author, pages }) {
+  static createDocumentPdf({ title, subtitle, pages }) {
     // Basic PDF 1.4 generator in pure JavaScript
     const objects = [];
     let objCount = 0;
@@ -86,12 +98,14 @@ export class PdfService {
 
       // Background header bar
       streamLines.push(`0.05 0.08 0.15 rg 0 740 595 102 re f`); // Dark top banner
-      streamLines.push(`0.38 0.40 0.94 rg 0 736 595 4 re f`);   // Indigo accent stripe
+      streamLines.push(`0.38 0.40 0.94 rg 0 736 595 4 re f`); // Indigo accent stripe
 
       // Header Text
       streamLines.push(`BT`);
       streamLines.push(`/F2 18 Tf 1 1 1 rg 40 780 Td (${escapePdfText(title)}) Tj`);
-      streamLines.push(`/F1 10 Tf 0.7 0.75 0.9 rg 40 755 Td (${escapePdfText(subtitle || 'SuperShelf Confidential Whitepaper')} | Page ${pIdx + 1} of ${pages.length}) Tj`);
+      streamLines.push(
+        `/F1 10 Tf 0.7 0.75 0.9 rg 40 755 Td (${escapePdfText(subtitle || 'SuperShelf Confidential Whitepaper')} | Page ${pIdx + 1} of ${pages.length}) Tj`
+      );
       streamLines.push(`ET`);
 
       // Page Title
@@ -125,12 +139,16 @@ export class PdfService {
       // Footer
       streamLines.push(`0.85 0.88 0.92 rg 40 40 515 1 re f`); // divider
       streamLines.push(`BT`);
-      streamLines.push(`/F1 8 Tf 0.5 0.55 0.6 rg 40 26 Td (Protected by SuperShelf Document Cloud -- Unauthorized distribution strictly prohibited) Tj`);
+      streamLines.push(
+        `/F1 8 Tf 0.5 0.55 0.6 rg 40 26 Td (Protected by SuperShelf Document Cloud -- Unauthorized distribution strictly prohibited) Tj`
+      );
       streamLines.push(`/F1 8 Tf 0.5 0.55 0.6 rg 490 26 Td (Page ${pIdx + 1} of ${pages.length}) Tj`);
       streamLines.push(`ET`);
 
       const contentStream = streamLines.join('\n');
-      const contentId = addObj(`<< /Length ${Buffer.byteLength(contentStream, 'utf-8')} >>\nstream\n${contentStream}\nendstream`);
+      const contentId = addObj(
+        `<< /Length ${Buffer.byteLength(contentStream, 'utf-8')} >>\nstream\n${contentStream}\nendstream`
+      );
 
       const pageId = addObj(`<<
   /Type /Page
@@ -188,9 +206,5 @@ export class PdfService {
 
 function escapePdfText(text) {
   if (!text) return '';
-  return text
-    .replace(/\\/g, '\\\\')
-    .replace(/\(/g, '\\(')
-    .replace(/\)/g, '\\)');
+  return text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
-

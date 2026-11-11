@@ -38,7 +38,11 @@ function parseDomains(value) {
   const raw = Array.isArray(value) ? value : String(value).split(',');
   const out = [];
   for (const entry of raw) {
-    const d = String(entry).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    const d = String(entry)
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '');
     if (!d) continue;
     if (!DOMAIN_RE.test(d)) throw Object.assign(new Error(`Invalid domain: ${d}`), { status: 400 });
     out.push(d);
@@ -87,7 +91,11 @@ function publicView(doc) {
 function frameAncestorsFor(doc) {
   const sources = ["'self'", ...config.frameAncestors];
   let domains = [];
-  try { domains = parseDomains(doc.settings?.allowedDomains); } catch { domains = []; }
+  try {
+    domains = parseDomains(doc.settings?.allowedDomains);
+  } catch {
+    domains = [];
+  }
   for (const d of domains) {
     sources.push(d.startsWith('localhost') ? `http://${d}` : `https://${d}`);
     if (!d.startsWith('*.') && !d.startsWith('localhost')) sources.push(`https://*.${d}`);
@@ -99,11 +107,21 @@ function frameAncestorsFor(doc) {
 function denyViewer(doc, token) {
   if (doc.isPublic) return null;
   if (!token) {
-    return { status: 401, body: { success: false, error: 'Document is private. A signed SuperShelf token is required.', code: 'AUTH_REQUIRED' } };
+    return {
+      status: 401,
+      body: {
+        success: false,
+        error: 'Document is private. A signed SuperShelf token is required.',
+        code: 'AUTH_REQUIRED'
+      }
+    };
   }
   const verification = TokenService.verifyToken(token, doc.id);
   if (!verification.valid) {
-    return { status: 403, body: { success: false, error: 'Access denied: the viewing token is invalid or expired.', code: 'TOKEN_INVALID' } };
+    return {
+      status: 403,
+      body: { success: false, error: 'Access denied: the viewing token is invalid or expired.', code: 'TOKEN_INVALID' }
+    };
   }
   return null;
 }
@@ -127,7 +145,11 @@ router.get('/:id', async (req, res, next) => {
   try {
     if (resolveCaller(req)) {
       if (req.caller === 'apiKey' && !(req.apiKey.scopes || []).includes('documents:read')) {
-        return res.status(403).json({ success: false, error: 'This API key does not have the "documents:read" scope.', code: 'INSUFFICIENT_SCOPE' });
+        return res.status(403).json({
+          success: false,
+          error: 'This API key does not have the "documents:read" scope.',
+          code: 'INSUFFICIENT_SCOPE'
+        });
       }
       const doc = await documents.getDocument(req.orgId, req.params.id);
       if (doc) return res.json({ success: true, document: fullView(doc) });
@@ -155,13 +177,19 @@ router.post('/', requireAdmin, upload.single('file'), async (req, res, next) => 
     }
 
     const body = req.body || {};
-    const title = String(body.title || req.file.originalname.replace(/\.pdf$/i, '')).trim().slice(0, 200);
+    const title = String(body.title || req.file.originalname.replace(/\.pdf$/i, ''))
+      .trim()
+      .slice(0, 200);
     const allowedDomains = parseDomains(body.allowedDomains).join(',');
     const pagesBeforeGate = Math.min(Math.max(parseInt(body.pagesBeforeGate, 10) || 2, 1), 1000);
     const gateType = body.leadGateType === 'upfront' ? 'upfront' : 'after_pages';
 
     const docId = newId('doc');
-    const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '').slice(-100) || 'document.pdf';
+    const safeName =
+      req.file.originalname
+        .replace(/[^a-zA-Z0-9._-]/g, '_')
+        .replace(/^\.+/, '')
+        .slice(-100) || 'document.pdf';
     const storageKey = `${docId}_${safeName}`;
 
     // Page count is quick and the dashboard needs it now; text extraction runs in the background.
@@ -202,7 +230,11 @@ router.post('/', requireAdmin, upload.single('file'), async (req, res, next) => 
     });
 
     await enqueue('document.process', { documentId: doc.id });
-    await audit(req, 'document.upload', { targetType: 'document', targetId: doc.id, meta: { title: doc.title, fileSize: doc.fileSize } });
+    await audit(req, 'document.upload', {
+      targetType: 'document',
+      targetId: doc.id,
+      meta: { title: doc.title, fileSize: doc.fileSize }
+    });
     res.status(201).json({ success: true, document: fullView(doc) });
   } catch (err) {
     next(err);
@@ -215,28 +247,34 @@ const patchSchema = z.object({
   isPublic: z.boolean().optional(),
   theme: z.enum(['dark', 'light']).optional(),
   accentColor: hexColor.optional(),
-  settings: z.object({
-    allowDownload: z.boolean().optional(),
-    allowPrint: z.boolean().optional(),
-    preventTextSelection: z.boolean().optional(),
-    restrictScreenCapture: z.boolean().optional(),
-    allowedDomains: z.union([z.string().max(2000), z.array(z.string().max(253)).max(50)]).optional(),
-    watermark: z.object({
-      enabled: z.boolean().optional(),
-      text: z.string().max(120).optional(),
-      opacity: z.number().min(0).max(1).optional(),
-      angle: z.number().min(-180).max(180).optional()
-    }).optional(),
-    leadGate: z.object({
-      enabled: z.boolean().optional(),
-      gateType: z.enum(['upfront', 'after_pages', 'none']).optional(),
-      pagesBeforeGate: z.number().int().min(1).max(1000).optional(),
-      title: z.string().max(200).optional(),
-      description: z.string().max(1000).optional(),
-      buttonText: z.string().max(60).optional(),
-      requireCompany: z.boolean().optional()
-    }).optional()
-  }).optional()
+  settings: z
+    .object({
+      allowDownload: z.boolean().optional(),
+      allowPrint: z.boolean().optional(),
+      preventTextSelection: z.boolean().optional(),
+      restrictScreenCapture: z.boolean().optional(),
+      allowedDomains: z.union([z.string().max(2000), z.array(z.string().max(253)).max(50)]).optional(),
+      watermark: z
+        .object({
+          enabled: z.boolean().optional(),
+          text: z.string().max(120).optional(),
+          opacity: z.number().min(0).max(1).optional(),
+          angle: z.number().min(-180).max(180).optional()
+        })
+        .optional(),
+      leadGate: z
+        .object({
+          enabled: z.boolean().optional(),
+          gateType: z.enum(['upfront', 'after_pages', 'none']).optional(),
+          pagesBeforeGate: z.number().int().min(1).max(1000).optional(),
+          title: z.string().max(200).optional(),
+          description: z.string().max(1000).optional(),
+          buttonText: z.string().max(60).optional(),
+          requireCompany: z.boolean().optional()
+        })
+        .optional()
+    })
+    .optional()
 }); // unknown keys (id, filename, counters, ...) are stripped
 
 // PATCH /api/v1/documents/:id — update editable metadata and settings (organization admins)
@@ -258,7 +296,11 @@ router.patch('/:id', requireAdmin, validateBody(patchSchema), async (req, res, n
     }
 
     const updated = await documents.updateDocument(req.orgId, doc.id, { ...editable, settings });
-    await audit(req, 'document.update', { targetType: 'document', targetId: doc.id, meta: { fields: [...Object.keys(editable), ...Object.keys(settingsUpdate).map(k => 'settings.' + k)] } });
+    await audit(req, 'document.update', {
+      targetType: 'document',
+      targetId: doc.id,
+      meta: { fields: [...Object.keys(editable), ...Object.keys(settingsUpdate).map(k => 'settings.' + k)] }
+    });
     res.json({ success: true, document: fullView(updated) });
   } catch (err) {
     next(err);
@@ -322,13 +364,17 @@ router.get('/:id/download', async (req, res, next) => {
       if (verification.valid) downloadAllowed = Boolean(verification.payload.allowDownload);
     }
     if (!downloadAllowed) {
-      return res.status(403).json({ success: false, error: 'Download disabled by document security policy', code: 'DOWNLOAD_FORBIDDEN' });
+      return res
+        .status(403)
+        .json({ success: false, error: 'Download disabled by document security policy', code: 'DOWNLOAD_FORBIDDEN' });
     }
 
     const file = await storage.stream(doc.storageKey);
     if (!file) return res.status(404).json({ success: false, error: 'File not found' });
 
-    const safeTitle = String(doc.title || 'document').replace(/[^\w .-]/g, '_').slice(0, 120);
+    const safeTitle = String(doc.title || 'document')
+      .replace(/[^\w .-]/g, '_')
+      .slice(0, 120);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${safeTitle}.pdf"`);
     if (file.size) res.setHeader('Content-Length', String(file.size));

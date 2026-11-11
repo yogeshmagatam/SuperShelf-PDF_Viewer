@@ -50,13 +50,15 @@ router.post('/', leadLimiter, validateBody(leadSchema), async (req, res, next) =
       capturedAtPage: page
     });
     await incrementLeadCount(doc.id);
-    await insertEvents([{
-      orgId: doc.orgId,
-      documentId,
-      sessionId: req.body.sessionId || lead.id,
-      type: 'lead_captured',
-      page
-    }]);
+    await insertEvents([
+      {
+        orgId: doc.orgId,
+        documentId,
+        sessionId: req.body.sessionId || lead.id,
+        type: 'lead_captured',
+        page
+      }
+    ]);
 
     await emit(doc.orgId, 'lead.captured', {
       leadId: lead.id,
@@ -95,22 +97,37 @@ router.get('/export', requireAdmin, async (req, res, next) => {
   try {
     const leads = await listLeads(req.orgId, documentFilter(req));
 
-    const headers = ['ID', 'Document ID', 'Document Title', 'Name', 'Email', 'Company', 'Role', 'Page Captured', 'Created At'];
+    const headers = [
+      'ID',
+      'Document ID',
+      'Document Title',
+      'Name',
+      'Email',
+      'Company',
+      'Role',
+      'Page Captured',
+      'Created At'
+    ];
     const headerRow = headers.map(h => `"${h}"`).join(',');
-    const rows = leads.map(l => CsvSanitizer.toCsvRow([
-      l.id,
-      l.documentId || '',
-      l.documentTitle || '',
-      l.name || '',
-      l.email,
-      l.company || '',
-      l.role || '',
-      l.capturedAtPage,
-      new Date(l.createdAt).toISOString()
-    ]));
+    const rows = leads.map(l =>
+      CsvSanitizer.toCsvRow([
+        l.id,
+        l.documentId || '',
+        l.documentTitle || '',
+        l.name || '',
+        l.email,
+        l.company || '',
+        l.role || '',
+        l.capturedAtPage,
+        new Date(l.createdAt).toISOString()
+      ])
+    );
 
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename="supershelf-leads-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="supershelf-leads-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
     res.send([headerRow, ...rows].join('\n'));
   } catch (err) {
     next(err);

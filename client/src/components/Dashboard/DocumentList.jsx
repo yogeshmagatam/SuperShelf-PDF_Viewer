@@ -10,7 +10,6 @@ import {
   Code2,
   Trash2,
   ExternalLink,
-  Shield,
   Search,
   Plus
 } from 'lucide-react';
@@ -19,7 +18,6 @@ import { deleteDocument } from '../../lib/api';
 export default function DocumentList({
   documents,
   user = null,
-  onSelectDocument,
   onOpenViewer,
   onOpenSettings,
   onOpenAnalytics,
@@ -31,7 +29,8 @@ export default function DocumentList({
   const [filter, setFilter] = useState('all'); // all, public, private
 
   const filteredDocs = documents.filter(doc => {
-    const matchesSearch = doc.title.toLowerCase().includes(search.toLowerCase()) || doc.id.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch =
+      doc.title.toLowerCase().includes(search.toLowerCase()) || doc.id.toLowerCase().includes(search.toLowerCase());
     if (filter === 'public') return matchesSearch && doc.isPublic;
     if (filter === 'private') return matchesSearch && !doc.isPublic;
     return matchesSearch;
@@ -67,7 +66,7 @@ export default function DocumentList({
               type="text"
               placeholder="Search documents..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={e => setSearch(e.target.value)}
               className="pl-8 pr-3 py-1.5 text-xs bg-[#11141c] border border-[#1e2433] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-44 sm:w-56"
             />
           </div>
@@ -120,7 +119,7 @@ export default function DocumentList({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredDocs.map((doc) => {
+          {filteredDocs.map(doc => {
             const hasLeadGate = doc.settings?.leadGate?.enabled;
             const hasWatermark = doc.settings?.watermark?.enabled;
 
@@ -165,15 +164,17 @@ export default function DocumentList({
                   >
                     {doc.title}
                   </h3>
-                  <div className="text-[11px] font-mono text-slate-500 mt-1">
-                    {doc.id}
-                  </div>
+                  <div className="text-[11px] font-mono text-slate-500 mt-1">{doc.id}</div>
 
                   {/* Feature Tags */}
                   <div className="flex flex-wrap gap-1 mt-3">
                     {hasLeadGate && (
                       <span className="text-[10px] px-2 py-0.5 rounded bg-[#161a25] text-slate-300 border border-[#232b3d] font-medium">
-                        Lead Gate ({doc.settings.leadGate.gateType === 'upfront' ? 'Upfront' : `Page ${doc.settings.leadGate.pagesBeforeGate}+`})
+                        Lead Gate (
+                        {doc.settings.leadGate.gateType === 'upfront'
+                          ? 'Upfront'
+                          : `Page ${doc.settings.leadGate.pagesBeforeGate}+`}
+                        )
                       </span>
                     )}
                     {hasWatermark && (
@@ -216,7 +217,7 @@ export default function DocumentList({
                   </div>
                   <div>
                     <div className="font-semibold text-white">
-                      {doc.viewCount > 0 ? ((doc.leadCount || 0) / doc.viewCount * 100).toFixed(0) : 0}%
+                      {doc.viewCount > 0 ? (((doc.leadCount || 0) / doc.viewCount) * 100).toFixed(0) : 0}%
                     </div>
                     <span className="text-[10px] text-slate-500 uppercase">Conv.</span>
                   </div>
@@ -278,4 +279,3 @@ export default function DocumentList({
     </div>
   );
 }
-

@@ -4,7 +4,11 @@ import { updateDocument } from '../../lib/api';
 
 export default function DocumentSettingsModal({ document, isOpen, onClose, onUpdated }) {
   if (!isOpen || !document) return null;
+  // Keyed by document so the form state starts fresh for each document opened.
+  return <DocumentSettingsForm key={document.id} document={document} onClose={onClose} onUpdated={onUpdated} />;
+}
 
+function DocumentSettingsForm({ document, onClose, onUpdated }) {
   const [title, setTitle] = useState(document.title || '');
   const [isPublic, setIsPublic] = useState(document.isPublic ?? false);
   const [allowDownload, setAllowDownload] = useState(document.settings?.allowDownload ?? false);
@@ -12,7 +16,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
   const [preventTextSelection, setPreventTextSelection] = useState(document.settings?.preventTextSelection ?? true);
   const [restrictScreenCapture, setRestrictScreenCapture] = useState(document.settings?.restrictScreenCapture ?? true);
   const [allowedDomains, setAllowedDomains] = useState(document.settings?.allowedDomains || 'opencs.in');
-  
+
   const [watermarkEnabled, setWatermarkEnabled] = useState(document.settings?.watermark?.enabled ?? false);
   const [watermarkText, setWatermarkText] = useState(document.settings?.watermark?.text || 'CONFIDENTIAL');
 
@@ -23,7 +27,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSave = async (e) => {
+  const handleSave = async e => {
     e.preventDefault();
     try {
       setSaving(true);
@@ -50,7 +54,8 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
             gateType: leadGateType,
             pagesBeforeGate: parseInt(pagesBeforeGate, 10) || 2,
             title: document.settings?.leadGate?.title || 'Unlock Full Document',
-            description: document.settings?.leadGate?.description || 'Please provide your work email to continue reading.',
+            description:
+              document.settings?.leadGate?.description || 'Please provide your work email to continue reading.',
             buttonText: document.settings?.leadGate?.buttonText || 'Continue Reading',
             requireCompany: true
           }
@@ -95,7 +100,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
               type="text"
               required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={e => setTitle(e.target.value)}
               className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -104,7 +109,11 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
           <div className="p-3.5 rounded-lg bg-[#0e121a] border border-[#1e2433] flex items-center justify-between">
             <div>
               <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                {isPublic ? <Globe className="w-3.5 h-3.5 text-emerald-400" /> : <Lock className="w-3.5 h-3.5 text-indigo-400" />}
+                {isPublic ? (
+                  <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5 text-indigo-400" />
+                )}
                 Access Mode
               </span>
               <p className="text-[11px] text-slate-400">
@@ -133,7 +142,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                 <input
                   type="checkbox"
                   checked={allowDownload}
-                  onChange={(e) => setAllowDownload(e.target.checked)}
+                  onChange={e => setAllowDownload(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span className={allowDownload ? 'text-emerald-400 font-semibold' : 'text-slate-300'}>
@@ -144,7 +153,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                 <input
                   type="checkbox"
                   checked={allowPrint}
-                  onChange={(e) => setAllowPrint(e.target.checked)}
+                  onChange={e => setAllowPrint(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Allow Print</span>
@@ -153,7 +162,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                 <input
                   type="checkbox"
                   checked={preventTextSelection}
-                  onChange={(e) => setPreventTextSelection(e.target.checked)}
+                  onChange={e => setPreventTextSelection(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Block Copy/Select</span>
@@ -162,7 +171,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                 <input
                   type="checkbox"
                   checked={restrictScreenCapture}
-                  onChange={(e) => setRestrictScreenCapture(e.target.checked)}
+                  onChange={e => setRestrictScreenCapture(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span className="text-amber-400 font-medium">Restrict Screen-Capture</span>
@@ -171,7 +180,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                 <input
                   type="checkbox"
                   checked={watermarkEnabled}
-                  onChange={(e) => setWatermarkEnabled(e.target.checked)}
+                  onChange={e => setWatermarkEnabled(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Watermark</span>
@@ -187,7 +196,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                 type="text"
                 placeholder="opencs.in, https://opencs.in"
                 value={allowedDomains}
-                onChange={(e) => setAllowedDomains(e.target.value)}
+                onChange={e => setAllowedDomains(e.target.value)}
                 className="w-full px-3 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-xs text-white"
               />
               <span className="text-[10px] text-slate-400 block mt-0.5">
@@ -200,7 +209,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                 type="text"
                 placeholder="Watermark text"
                 value={watermarkText}
-                onChange={(e) => setWatermarkText(e.target.value)}
+                onChange={e => setWatermarkText(e.target.value)}
                 className="w-full mt-1 px-3 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-xs text-white"
               />
             )}
@@ -216,7 +225,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
               <input
                 type="checkbox"
                 checked={leadGateEnabled}
-                onChange={(e) => setLeadGateEnabled(e.target.checked)}
+                onChange={e => setLeadGateEnabled(e.target.checked)}
                 className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
               />
             </div>
@@ -227,7 +236,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                   <label className="block text-slate-400 mb-1">Gate Mode</label>
                   <select
                     value={leadGateType}
-                    onChange={(e) => setLeadGateType(e.target.value)}
+                    onChange={e => setLeadGateType(e.target.value)}
                     className="w-full px-2 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-white"
                   >
                     <option value="after_pages">After N Pages</option>
@@ -242,7 +251,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
                       min={1}
                       max={20}
                       value={pagesBeforeGate}
-                      onChange={(e) => setPagesBeforeGate(parseInt(e.target.value, 10) || 1)}
+                      onChange={e => setPagesBeforeGate(parseInt(e.target.value, 10) || 1)}
                       className="w-full px-2 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-white"
                     />
                   </div>
@@ -252,11 +261,7 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs text-slate-400 hover:text-white"
-            >
+            <button type="button" onClick={onClose} className="px-4 py-2 text-xs text-slate-400 hover:text-white">
               Cancel
             </button>
             <button
@@ -273,4 +278,3 @@ export default function DocumentSettingsModal({ document, isOpen, onClose, onUpd
     </div>
   );
 }
-

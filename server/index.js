@@ -18,7 +18,6 @@ import documentsRouter from './routes/documents.js';
 import tokensRouter from './routes/tokens.js';
 import analyticsRouter from './routes/analytics.js';
 import leadsRouter from './routes/leads.js';
-import chatRouter from './routes/chat.js';
 import apikeysRouter from './routes/apikeys.js';
 import orgRouter from './routes/org.js';
 import webhooksRouter from './routes/webhooks.js';
@@ -39,26 +38,37 @@ app.set('trust proxy', /^\d+$/.test(config.trustProxy) ? Number(config.trustProx
 app.use(httpLogger);
 
 // Security headers. A CSP for the app itself is still to do; frame-ancestors is set below.
-app.use(helmet({
-  contentSecurityPolicy: false,
-  frameguard: false, // embedding is controlled per response with CSP frame-ancestors
-  crossOriginEmbedderPolicy: false,
-  crossOriginResourcePolicy: { policy: 'same-site' },
-  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
-}));
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    frameguard: false, // embedding is controlled per response with CSP frame-ancestors
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+  })
+);
 
 // CORS: only configured origins may call the API with credentials.
 const allowedOrigins = new Set(config.corsOrigins);
-app.use(cors({
-  origin(origin, cb) {
-    if (!origin || allowedOrigins.has(origin)) return cb(null, true);
-    return cb(null, false);
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Viewer-Token', 'X-Requested-With', 'X-Request-Id'],
-  exposedHeaders: ['X-Request-Id']
-}));
+app.use(
+  cors({
+    origin(origin, cb) {
+      if (!origin || allowedOrigins.has(origin)) return cb(null, true);
+      return cb(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-API-Key',
+      'X-Viewer-Token',
+      'X-Requested-With',
+      'X-Request-Id'
+    ],
+    exposedHeaders: ['X-Request-Id']
+  })
+);
 
 // CSRF defence in depth (the session cookie is already SameSite=Strict): a cookie-carrying
 // state-changing request from a browser must come from this site or an allowed origin.
@@ -68,7 +78,11 @@ app.use((req, res, next) => {
   const origin = req.headers.origin;
   if (!origin) return next();
   let sameHost = false;
-  try { sameHost = new URL(origin).host === req.headers.host; } catch { sameHost = false; }
+  try {
+    sameHost = new URL(origin).host === req.headers.host;
+  } catch {
+    sameHost = false;
+  }
   if (sameHost || allowedOrigins.has(origin)) return next();
   return res.status(403).json({ success: false, error: 'Cross-site request blocked' });
 });
@@ -98,8 +112,18 @@ if (!config.isProduction) {
 // Liveness/readiness: checks the database and file storage.
 app.get('/api/health', async (req, res) => {
   const checks = {};
-  try { await db.execute(sql`select 1`); checks.database = 'ok'; } catch { checks.database = 'error'; }
-  try { await storage.healthy(); checks.storage = 'ok'; } catch { checks.storage = 'error'; }
+  try {
+    await db.execute(sql`select 1`);
+    checks.database = 'ok';
+  } catch {
+    checks.database = 'error';
+  }
+  try {
+    await storage.healthy();
+    checks.storage = 'ok';
+  } catch {
+    checks.storage = 'error';
+  }
   const ok = Object.values(checks).every(v => v === 'ok');
   res.status(ok ? 200 : 503).json({
     status: ok ? 'ok' : 'degraded',
@@ -120,7 +144,6 @@ app.use('/api/v1/documents', documentsRouter);
 app.use('/api/v1/tokens', tokensRouter);
 app.use('/api/v1/analytics', analyticsRouter);
 app.use('/api/v1/leads', leadsRouter);
-app.use('/api/v1/chat', chatRouter);
 app.use('/api/v1/apikeys', apikeysRouter);
 app.use('/api/v1/org', orgRouter);
 app.use('/api/v1/webhooks', webhooksRouter);
@@ -143,8 +166,7 @@ if (fs.existsSync(clientDist)) {
 }
 
 // Global error handler: log details, return only safe messages.
-// eslint-disable-next-line no-unused-vars
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   let status = err.status || err.statusCode || 500;
   let message = 'Internal server error';
 
@@ -186,7 +208,9 @@ if (config.nodeEnv !== 'test') {
   }
 
   server = app.listen(config.port, () => {
-    logger.info(`SuperShelf API listening on http://localhost:${config.port} (${config.nodeEnv}, db: ${dbDriver()}, storage: ${storage.name})`);
+    logger.info(
+      `SuperShelf API listening on http://localhost:${config.port} (${config.nodeEnv}, db: ${dbDriver()}, storage: ${storage.name})`
+    );
   });
 
   // Graceful shutdown: stop taking requests, let in-flight ones finish, then close the database.

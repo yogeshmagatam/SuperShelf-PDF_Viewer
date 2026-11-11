@@ -40,7 +40,12 @@ router.post('/generate', requireAccess('tokens:create'), validateBody(generateSc
     }
 
     const token = TokenService.generateToken({
-      documentId, expiresInSeconds, allowDownload, allowPrint, userEmail, watermarkText
+      documentId,
+      expiresInSeconds,
+      allowDownload,
+      allowPrint,
+      userEmail,
+      watermarkText
     });
 
     res.json({

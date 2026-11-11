@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, UploadCloud, Shield, Lock, FileText, CheckCircle2 } from 'lucide-react';
+import { X, UploadCloud, Shield, Lock, FileText } from 'lucide-react';
 import { uploadDocument } from '../../lib/api';
 
 export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
@@ -24,7 +24,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
 
   if (!isOpen) return null;
 
-  const handleFileChange = (e) => {
+  const handleFileChange = e => {
     const selected = e.target.files[0];
     if (selected) {
       if (!selected.name.toLowerCase().endsWith('.pdf')) {
@@ -39,7 +39,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     if (!file) {
       setError('Please choose a PDF file to upload.');
@@ -125,9 +125,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
             ) : (
               <div>
                 <UploadCloud className="w-10 h-10 mx-auto text-slate-500 mb-2" />
-                <div className="text-sm font-medium text-slate-300">
-                  Click to select or drag and drop a PDF file
-                </div>
+                <div className="text-sm font-medium text-slate-300">Click to select or drag and drop a PDF file</div>
                 <div className="text-xs text-slate-500 mt-1">Up to 50 MB • Encrypted at rest</div>
               </div>
             )}
@@ -141,7 +139,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
               required
               placeholder="e.g. Q4 Security & Compliance Whitepaper"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={e => setTitle(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -154,9 +152,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                   <Lock className="w-3.5 h-3.5 text-indigo-400" />
                   Access Control Model
                 </span>
-                <p className="text-[11px] text-slate-400">
-                  Private documents require an HMAC signed token to view.
-                </p>
+                <p className="text-[11px] text-slate-400">Private documents require an HMAC signed token to view.</p>
               </div>
               <div className="flex items-center gap-1 bg-[#161a25] p-1 rounded-lg border border-[#232b3d] text-xs">
                 <button
@@ -193,7 +189,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 <input
                   type="checkbox"
                   checked={allowDownload}
-                  onChange={(e) => setAllowDownload(e.target.checked)}
+                  onChange={e => setAllowDownload(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Allow Download</span>
@@ -203,7 +199,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 <input
                   type="checkbox"
                   checked={allowPrint}
-                  onChange={(e) => setAllowPrint(e.target.checked)}
+                  onChange={e => setAllowPrint(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Allow Print</span>
@@ -213,7 +209,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 <input
                   type="checkbox"
                   checked={preventTextSelection}
-                  onChange={(e) => setPreventTextSelection(e.target.checked)}
+                  onChange={e => setPreventTextSelection(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Disable Text Selection</span>
@@ -223,7 +219,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 <input
                   type="checkbox"
                   checked={restrictScreenCapture}
-                  onChange={(e) => setRestrictScreenCapture(e.target.checked)}
+                  onChange={e => setRestrictScreenCapture(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span className="text-amber-400 font-medium">Restrict Screen-Capture</span>
@@ -233,7 +229,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 <input
                   type="checkbox"
                   checked={watermarkEnabled}
-                  onChange={(e) => setWatermarkEnabled(e.target.checked)}
+                  onChange={e => setWatermarkEnabled(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Dynamic Watermark</span>
@@ -249,7 +245,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 type="text"
                 placeholder="opencs.in, https://opencs.in"
                 value={allowedDomains}
-                onChange={(e) => setAllowedDomains(e.target.value)}
+                onChange={e => setAllowedDomains(e.target.value)}
                 className="w-full px-3 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-xs text-white placeholder-slate-500"
               />
               <span className="text-[10px] text-slate-400 block mt-0.5">
@@ -262,7 +258,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 type="text"
                 placeholder="Watermark text (e.g. RESTRICTED // INTERNAL)"
                 value={watermarkText}
-                onChange={(e) => setWatermarkText(e.target.value)}
+                onChange={e => setWatermarkText(e.target.value)}
                 className="w-full mt-2 px-3 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-xs text-white placeholder-slate-500"
               />
             )}
@@ -278,7 +274,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
               <input
                 type="checkbox"
                 checked={leadGateEnabled}
-                onChange={(e) => setLeadGateEnabled(e.target.checked)}
+                onChange={e => setLeadGateEnabled(e.target.checked)}
                 className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
               />
             </div>
@@ -289,7 +285,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                   <label className="block text-slate-400 mb-1">Gate Mode</label>
                   <select
                     value={leadGateType}
-                    onChange={(e) => setLeadGateType(e.target.value)}
+                    onChange={e => setLeadGateType(e.target.value)}
                     className="w-full px-2.5 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-white"
                   >
                     <option value="after_pages">Preview N Pages, then Gate</option>
@@ -304,7 +300,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                       min={1}
                       max={20}
                       value={pagesBeforeGate}
-                      onChange={(e) => setPagesBeforeGate(parseInt(e.target.value, 10) || 1)}
+                      onChange={e => setPagesBeforeGate(parseInt(e.target.value, 10) || 1)}
                       className="w-full px-2.5 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-white"
                     />
                   </div>
@@ -345,4 +341,3 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
     </div>
   );
 }
-

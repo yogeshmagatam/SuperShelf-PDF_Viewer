@@ -12,7 +12,11 @@ export async function createOrg(name, id = newId('org')) {
 
 /** The oldest organization: where bootstrap admins and domain sign-ups land. */
 export async function getDefaultOrg() {
-  const [org] = await db.select().from(organizations).orderBy(asc(organizations.createdAt), asc(organizations.id)).limit(1);
+  const [org] = await db
+    .select()
+    .from(organizations)
+    .orderBy(asc(organizations.createdAt), asc(organizations.id))
+    .limit(1);
   return org || null;
 }
 
@@ -22,14 +26,17 @@ export async function getOrg(id) {
 }
 
 export async function getMembership(orgId, userId) {
-  const [m] = await db.select().from(memberships)
+  const [m] = await db
+    .select()
+    .from(memberships)
     .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, userId)));
   return m || null;
 }
 
 /** All organizations a user belongs to, oldest membership first. */
 export async function listMembershipsForUser(userId) {
-  return db.select({ orgId: memberships.orgId, role: memberships.role, orgName: organizations.name })
+  return db
+    .select({ orgId: memberships.orgId, role: memberships.role, orgName: organizations.name })
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.orgId))
     .where(eq(memberships.userId, userId))
@@ -38,21 +45,29 @@ export async function listMembershipsForUser(userId) {
 
 export async function setMembership(orgId, userId, role) {
   if (!ORG_ROLES.includes(role)) throw new Error(`Invalid role: ${role}`);
-  await db.insert(memberships).values({ orgId, userId, role })
+  await db
+    .insert(memberships)
+    .values({ orgId, userId, role })
     .onConflictDoUpdate({ target: [memberships.orgId, memberships.userId], set: { role } });
 }
 
 export async function removeMembership(orgId, userId) {
-  const rows = await db.delete(memberships)
+  const rows = await db
+    .delete(memberships)
     .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, userId)))
     .returning({ userId: memberships.userId });
   return rows.length > 0;
 }
 
 export async function listMembers(orgId) {
-  return db.select({
-    id: users.id, email: users.email, name: users.name, role: memberships.role, disabled: users.disabled
-  })
+  return db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      role: memberships.role,
+      disabled: users.disabled
+    })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(eq(memberships.orgId, orgId))

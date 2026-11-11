@@ -9,7 +9,7 @@
   'use strict';
 
   const COURSE_METADATA = {
-    'doc_sec_arch_2026': {
+    doc_sec_arch_2026: {
       courseCode: 'CS-702',
       courseName: 'Zero-Trust Architecture & Enterprise Security',
       category: 'cybersecurity',
@@ -22,7 +22,7 @@
         '5. Telemetry & Page-Level Engagement Heatmaps'
       ]
     },
-    'doc_pitch_deck': {
+    doc_pitch_deck: {
       courseCode: 'MBA-510',
       courseName: 'Venture Capital & High-Growth FinTech Operations',
       category: 'business',
@@ -34,7 +34,7 @@
         '4. Series A Valuation & Growth Roadmap'
       ]
     },
-    'doc_sdk_quickstart': {
+    doc_sdk_quickstart: {
       courseCode: 'SE-404',
       courseName: 'Cloud Document Infrastructure & SDK Architecture',
       category: 'cloud',
@@ -154,7 +154,7 @@
     const loadingEl = document.getElementById('ebooks-loading');
     const gridEl = document.getElementById('ebooks-grid');
     const listEl = document.getElementById('ebooks-list');
-    
+
     if (loadingEl) loadingEl.classList.remove('hidden');
     if (gridEl) gridEl.classList.add('hidden');
     if (listEl) listEl.classList.add('hidden');
@@ -265,24 +265,25 @@
       return;
     }
 
-    const html = state.filteredEbooks.map(doc => {
-      const meta = COURSE_METADATA[doc.id] || {
-        courseCode: 'CS-GEN',
-        courseName: 'Academic Curricula',
-        instructor: 'Course Faculty',
-        category: 'cloud'
-      };
+    const html = state.filteredEbooks
+      .map(doc => {
+        const meta = COURSE_METADATA[doc.id] || {
+          courseCode: 'CS-GEN',
+          courseName: 'Academic Curricula',
+          instructor: 'Course Faculty',
+          category: 'cloud'
+        };
 
-      const progress = state.readingProgress[doc.id] || { percent: 0, currentPage: 1 };
+        const progress = state.readingProgress[doc.id] || { percent: 0, currentPage: 1 };
 
-      const colorThemes = {
-        cybersecurity: 'from-indigo-600 via-indigo-700 to-slate-900',
-        business: 'from-emerald-600 via-teal-800 to-slate-900',
-        cloud: 'from-blue-600 via-indigo-800 to-slate-900'
-      };
-      const gradient = colorThemes[meta.category] || colorThemes.cybersecurity;
+        const colorThemes = {
+          cybersecurity: 'from-indigo-600 via-indigo-700 to-slate-900',
+          business: 'from-emerald-600 via-teal-800 to-slate-900',
+          cloud: 'from-blue-600 via-indigo-800 to-slate-900'
+        };
+        const gradient = colorThemes[meta.category] || colorThemes.cybersecurity;
 
-      return `
+        return `
         <div class="ebook-card rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col justify-between shadow-lg">
           <!-- E-Book Cover Header -->
           <div class="relative h-44 bg-gradient-to-br ${gradient} p-5 flex flex-col justify-between overflow-hidden">
@@ -336,7 +337,8 @@
           </div>
         </div>
       `;
-    }).join('');
+      })
+      .join('');
 
     container.innerHTML = html;
   }
@@ -349,11 +351,12 @@
       return;
     }
 
-    const html = state.filteredEbooks.map(doc => {
-      const meta = COURSE_METADATA[doc.id] || { courseCode: 'CS-GEN', courseName: 'Academic Curricula' };
-      const progress = state.readingProgress[doc.id] || { percent: 0, currentPage: 1 };
+    const html = state.filteredEbooks
+      .map(doc => {
+        const meta = COURSE_METADATA[doc.id] || { courseCode: 'CS-GEN', courseName: 'Academic Curricula' };
+        const progress = state.readingProgress[doc.id] || { percent: 0, currentPage: 1 };
 
-      return `
+        return `
         <tr class="hover:bg-slate-800/40 transition">
           <td class="px-5 py-4">
             <div class="flex items-center gap-3">
@@ -392,7 +395,8 @@
           </td>
         </tr>
       `;
-    }).join('');
+      })
+      .join('');
 
     tbody.innerHTML = html;
   }
@@ -419,12 +423,16 @@
     const tocList = document.getElementById('reader-toc-list');
     if (tocList) {
       if (meta.syllabus && meta.syllabus.length > 0) {
-        tocList.innerHTML = meta.syllabus.map((item, idx) => `
+        tocList.innerHTML = meta.syllabus
+          .map(
+            (item, idx) => `
           <button onclick="jumpViewerToPage(${idx + 1})" class="w-full text-left p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition flex items-center justify-between text-xs">
             <span class="truncate">${item}</span>
             <span class="font-mono text-[10px] text-slate-500">p.${idx + 1}</span>
           </button>
-        `).join('');
+        `
+          )
+          .join('');
       } else {
         tocList.innerHTML = `<div class="text-slate-500 text-xs italic">Course document</div>`;
       }
@@ -463,16 +471,19 @@
       // Permissions are enforced automatically by the SuperShelf viewer based on the token.
       // In the LMS only, student watermarks ("student@edusphere.edu * Licensed Student copy") are disabled.
       if (typeof window.SuperShelf === 'function') {
-        const viewer = await window.SuperShelf({
-          documentId: doc.id,
-          token: session.token,
-          hostUrl: hostUrl,
-          watermark: '', // Explicitly ensure no watermark in LMS only
-          darkMode: true,
-          primaryColor: '#6366f1',
-          height: '740px',
-          onEvent: (evt) => handleViewerEvent(evt)
-        }, '#supershelf-lms-viewer-mount');
+        const viewer = await window.SuperShelf(
+          {
+            documentId: doc.id,
+            token: session.token,
+            hostUrl: hostUrl,
+            watermark: '', // Explicitly ensure no watermark in LMS only
+            darkMode: true,
+            primaryColor: '#6366f1',
+            height: '740px',
+            onEvent: evt => handleViewerEvent(evt)
+          },
+          '#supershelf-lms-viewer-mount'
+        );
 
         state.activeViewerInstance = viewer;
       } else {
@@ -598,7 +609,9 @@
       }
     ];
 
-    container.innerHTML = courses.map(c => `
+    container.innerHTML = courses
+      .map(
+        c => `
       <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl flex flex-col justify-between">
         <div class="h-28 bg-gradient-to-r ${c.gradient} p-5 flex flex-col justify-between">
           <span class="px-2 py-0.5 rounded font-mono font-bold text-xs bg-black/40 text-white w-max border border-white/10">
@@ -630,7 +643,9 @@
           </div>
         </div>
       </div>
-    `).join('');
+    `
+      )
+      .join('');
   }
 
   // 5. NAVIGATION & EVENT HANDLERS
@@ -701,11 +716,12 @@
       const isHidden = sb.classList.contains('hidden');
       sb.classList.toggle('hidden');
       if (isHidden) {
-        vc.className = 'lg:col-span-3 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-900 relative flex flex-col';
+        vc.className =
+          'lg:col-span-3 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-900 relative flex flex-col';
       } else {
-        vc.className = 'col-span-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-900 relative flex flex-col';
+        vc.className =
+          'col-span-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-900 relative flex flex-col';
       }
     }
   };
-
 })();

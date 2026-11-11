@@ -1,14 +1,8 @@
 import React, { useState } from 'react';
-import { Lock, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Lock, CheckCircle2, ArrowRight } from 'lucide-react';
 import { submitLead } from '../../lib/api';
 
-export default function LeadCaptureGate({
-  documentId,
-  documentTitle,
-  leadGateConfig = {},
-  currentPage = 1,
-  onUnlocked
-}) {
+export default function LeadCaptureGate({ documentId, leadGateConfig = {}, currentPage = 1, onUnlocked }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
@@ -22,7 +16,7 @@ export default function LeadCaptureGate({
   const buttonText = leadGateConfig.buttonText || 'Continue Reading';
   const requireCompany = leadGateConfig.requireCompany !== false;
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setError('');
 
@@ -83,9 +77,7 @@ export default function LeadCaptureGate({
               </div>
             </div>
 
-            <p className="text-sm text-slate-300 mb-6 leading-relaxed">
-              {description}
-            </p>
+            <p className="text-sm text-slate-300 mb-6 leading-relaxed">{description}</p>
 
             {error && (
               <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
@@ -100,7 +92,7 @@ export default function LeadCaptureGate({
                   type="text"
                   placeholder="Alex Morgan"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={e => setName(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
@@ -114,7 +106,7 @@ export default function LeadCaptureGate({
                   required
                   placeholder="alex@company.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={e => setEmail(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
@@ -129,7 +121,7 @@ export default function LeadCaptureGate({
                     required={requireCompany}
                     placeholder="Acme Corp"
                     value={company}
-                    onChange={(e) => setCompany(e.target.value)}
+                    onChange={e => setCompany(e.target.value)}
                     className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
@@ -139,7 +131,7 @@ export default function LeadCaptureGate({
                     type="text"
                     placeholder="CTO / Engineer"
                     value={role}
-                    onChange={(e) => setRole(e.target.value)}
+                    onChange={e => setRole(e.target.value)}
                     className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
@@ -170,4 +162,3 @@ export default function LeadCaptureGate({
     </div>
   );
 }
-

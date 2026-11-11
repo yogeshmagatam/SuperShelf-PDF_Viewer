@@ -19,7 +19,8 @@ if (fs.existsSync(target)) {
 const secret = crypto.randomBytes(48).toString('base64url');
 const adminPassword = crypto.randomBytes(12).toString('base64url');
 
-const content = fs.readFileSync(example, 'utf-8')
+const content = fs
+  .readFileSync(example, 'utf-8')
   .replace(/^SUPERSHELF_SECRET_KEY=.*$/m, `SUPERSHELF_SECRET_KEY=${secret}`)
   .replace(/^ADMIN_PASSWORD=.*$/m, `ADMIN_PASSWORD=${adminPassword}`);
 

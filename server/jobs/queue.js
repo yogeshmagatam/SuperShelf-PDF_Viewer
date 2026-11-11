@@ -13,12 +13,15 @@ export function registerJob(type, handler) {
 }
 
 export async function enqueue(type, payload = {}, { delaySeconds = 0, maxAttempts = 5 } = {}) {
-  const [job] = await db.insert(jobs).values({
-    type,
-    payload,
-    maxAttempts,
-    runAt: new Date(Date.now() + delaySeconds * 1000)
-  }).returning({ id: jobs.id });
+  const [job] = await db
+    .insert(jobs)
+    .values({
+      type,
+      payload,
+      maxAttempts,
+      runAt: new Date(Date.now() + delaySeconds * 1000)
+    })
+    .returning({ id: jobs.id });
   return job.id;
 }
 
@@ -45,7 +48,9 @@ async function finish(id) {
 async function fail(job, err) {
   const message = String(err?.stack || err).slice(0, 2000);
   if (job.attempts >= job.maxAttempts) {
-    await db.execute(sql`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = ${message} WHERE id = ${job.id}`);
+    await db.execute(
+      sql`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = ${message} WHERE id = ${job.id}`
+    );
     return 'failed';
   }
   const backoff = Math.min(2 ** job.attempts * 5, 3600);
@@ -77,7 +82,7 @@ export async function runOnce() {
 /** Runs due jobs until none are left (tests and one-off scripts). */
 export async function drain(limit = 1000) {
   let n = 0;
-  while (n < limit && await runOnce()) n++;
+  while (n < limit && (await runOnce())) n++;
   return n;
 }
 
@@ -91,7 +96,9 @@ export function startWorker({ intervalMs = 1000 } = {}) {
   const tick = async () => {
     if (stopped) return;
     try {
-      while (!stopped && await runOnce()) { /* keep going while work is due */ }
+      while (!stopped && (await runOnce())) {
+        /* keep going while work is due */
+      }
     } catch (err) {
       logger.error({ err }, 'job worker error');
     }

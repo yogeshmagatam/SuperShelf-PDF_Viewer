@@ -76,14 +76,21 @@ export async function deliver(deliveryId, { attempt = 1, maxAttempts = MAX_ATTEM
 
   if (!failure) {
     await hooks.updateDelivery(delivery.id, {
-      status: 'delivered', attempts: attempt, responseStatus, lastError: null, deliveredAt: new Date()
+      status: 'delivered',
+      attempts: attempt,
+      responseStatus,
+      lastError: null,
+      deliveredAt: new Date()
     });
     return;
   }
 
   const finalAttempt = attempt >= maxAttempts;
   await hooks.updateDelivery(delivery.id, {
-    status: finalAttempt ? 'failed' : 'retrying', attempts: attempt, responseStatus, lastError: failure
+    status: finalAttempt ? 'failed' : 'retrying',
+    attempts: attempt,
+    responseStatus,
+    lastError: failure
   });
   log.warn?.({ deliveryId, attempt, failure }, 'webhook delivery failed');
   throw new Error(failure);

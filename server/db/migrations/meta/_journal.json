@@ -15,6 +15,13 @@
       "when": 1794288445356,
       "tag": "0001_phase3",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794374013121,
+      "tag": "0002_remove_ai_chat",
+      "breakpoints": true
     }
   ]
 }
