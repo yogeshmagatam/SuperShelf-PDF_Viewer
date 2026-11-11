@@ -67,7 +67,10 @@ export default function ViewerToolbar({
 
         <div className="flex items-center gap-1.5 truncate">
           <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-          <span className="text-xs sm:text-sm font-medium text-slate-200 truncate max-w-[140px] sm:max-w-xs" title={title}>
+          <span
+            className="text-xs sm:text-sm font-medium text-slate-200 truncate max-w-[140px] sm:max-w-xs"
+            title={title}
+          >
             {title || 'SuperShelf Viewer'}
           </span>
         </div>
@@ -90,7 +93,7 @@ export default function ViewerToolbar({
             min={1}
             max={numPages || 1}
             value={currentPage}
-            onChange={(e) => {
+            onChange={e => {
               const val = parseInt(e.target.value, 10);
               if (val >= 1 && val <= numPages) onSetPage(val);
             }}
@@ -235,7 +238,7 @@ export default function ViewerToolbar({
               type="text"
               placeholder="Find in document..."
               value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
+              onChange={e => onSearchChange(e.target.value)}
               autoFocus
               className="w-full px-3 py-1.5 text-xs bg-[#161a25] border border-[#232b3d] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />
@@ -259,10 +262,7 @@ export default function ViewerToolbar({
           >
             Next
           </button>
-          <button
-            onClick={onToggleSearch}
-            className="p-1 rounded text-slate-500 hover:text-slate-300"
-          >
+          <button onClick={onToggleSearch} className="p-1 rounded text-slate-500 hover:text-slate-300">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -270,4 +270,3 @@ export default function ViewerToolbar({
     </div>
   );
 }
-

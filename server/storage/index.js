@@ -72,9 +72,11 @@ export class S3Storage {
         region: this.opts.region,
         ...(this.opts.endpoint ? { endpoint: this.opts.endpoint } : {}),
         forcePathStyle: this.opts.forcePathStyle,
-        ...(this.opts.accessKeyId ? {
-          credentials: { accessKeyId: this.opts.accessKeyId, secretAccessKey: this.opts.secretAccessKey }
-        } : {})
+        ...(this.opts.accessKeyId
+          ? {
+              credentials: { accessKeyId: this.opts.accessKeyId, secretAccessKey: this.opts.secretAccessKey }
+            }
+          : {})
       });
     }
     return this._client;
@@ -87,9 +89,14 @@ export class S3Storage {
 
   async put(key, buffer, contentType = 'application/pdf') {
     const s3 = await this._s3();
-    await s3.send(new this._sdk.PutObjectCommand({
-      Bucket: this.opts.bucket, Key: this._key(key), Body: buffer, ContentType: contentType
-    }));
+    await s3.send(
+      new this._sdk.PutObjectCommand({
+        Bucket: this.opts.bucket,
+        Key: this._key(key),
+        Body: buffer,
+        ContentType: contentType
+      })
+    );
   }
 
   async get(key) {

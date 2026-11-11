@@ -1,30 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Code2,
-  Key,
-  Shield,
-  Copy,
-  Check,
-  Play,
-  Terminal,
-  ExternalLink,
-  Plus,
-  Trash2,
-  Lock,
-  Layers,
-  Sparkles
-} from 'lucide-react';
-import {
-  generateToken,
-  fetchApiKeys,
-  createApiKey,
-  deleteApiKey
-} from '../../lib/api';
+import { Code2, Key, Shield, Copy, Check, Play, Terminal, Plus, Trash2, Lock, Sparkles } from 'lucide-react';
+import { generateToken, fetchApiKeys, createApiKey, deleteApiKey } from '../../lib/api';
 
 export default function DeveloperHub({ documents, user = null, preselectedDocId = null, onOpenViewerWithToken }) {
-  const [selectedDocId, setSelectedDocId] = useState(
-    preselectedDocId || (documents[0] ? documents[0].id : '')
-  );
+  const [selectedDocId, setSelectedDocId] = useState(preselectedDocId || (documents[0] ? documents[0].id : ''));
 
   // Token Generator state
   const [expiresInHours, setExpiresInHours] = useState(24);
@@ -91,7 +70,7 @@ export default function DeveloperHub({ documents, user = null, preselectedDocId 
     }
   };
 
-  const handleDeleteApiKey = async (id) => {
+  const handleDeleteApiKey = async id => {
     if (confirm('Revoke this API Key? Any requests using it will be blocked.')) {
       try {
         await deleteApiKey(id);
@@ -115,7 +94,9 @@ export default function DeveloperHub({ documents, user = null, preselectedDocId 
 
   const activeDoc = documents.find(d => d.id === selectedDocId) || documents[0];
   const docIdForCode = activeDoc ? activeDoc.id : 'doc_sec_arch_2026';
-  const tokenForCode = generatedTokenData ? generatedTokenData.token : 'eyJkb2NJZCI6ImRvY18xMjMiLCJleHAiOjE3NzA5MDAwMDB9.s1gNaTuRe_2026';
+  const tokenForCode = generatedTokenData
+    ? generatedTokenData.token
+    : 'eyJkb2NJZCI6ImRvY18xMjMiLCJleHAiOjE3NzA5MDAwMDB9.s1gNaTuRe_2026';
 
   // Embed Snippets Map
   const clientSnippets = {
@@ -334,7 +315,14 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
         <h1 className="text-2xl font-extrabold text-white tracking-tight">Developer Hub & Client SDK</h1>
         <p className="text-xs text-slate-400 mt-0.5">
           Embed the secure canvas viewer, generate HMAC signed tokens, and manage API keys.{' '}
-          <a href="/api/docs" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline">API reference</a>
+          <a
+            href="/api/docs"
+            target="_blank"
+            rel="noreferrer"
+            className="text-indigo-400 hover:text-indigo-300 underline"
+          >
+            API reference
+          </a>
         </p>
       </div>
 
@@ -347,7 +335,9 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
             </div>
             <div>
               <h2 className="font-semibold text-base text-white">Live HMAC Token Signer</h2>
-              <p className="text-xs text-slate-400">Generate time-limited cryptographic signatures for private documents</p>
+              <p className="text-xs text-slate-400">
+                Generate time-limited cryptographic signatures for private documents
+              </p>
             </div>
           </div>
 
@@ -355,10 +345,10 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
             <label className="text-xs text-slate-400">Select Document:</label>
             <select
               value={selectedDocId}
-              onChange={(e) => setSelectedDocId(e.target.value)}
+              onChange={e => setSelectedDocId(e.target.value)}
               className="px-3 py-1.5 bg-[#0e121a] border border-[#1e2433] rounded-lg text-xs font-medium text-slate-200"
             >
-              {documents.map((d) => (
+              {documents.map(d => (
                 <option key={d.id} value={d.id}>
                   {d.title} ({d.isPublic ? 'Public' : 'Private'})
                 </option>
@@ -373,7 +363,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
             <label className="block text-slate-400 mb-1">Expiration Lifespan</label>
             <select
               value={expiresInHours}
-              onChange={(e) => setExpiresInHours(parseInt(e.target.value, 10))}
+              onChange={e => setExpiresInHours(parseInt(e.target.value, 10))}
               className="w-full px-2.5 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-slate-200"
             >
               <option value={1}>1 Hour (Short-lived)</option>
@@ -388,7 +378,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
             <input
               type="email"
               value={userEmail}
-              onChange={(e) => setUserEmail(e.target.value)}
+              onChange={e => setUserEmail(e.target.value)}
               className="w-full px-2.5 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-slate-200 placeholder-slate-600"
               placeholder="viewer@client.com"
             />
@@ -399,7 +389,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
             <input
               type="text"
               value={watermarkText}
-              onChange={(e) => setWatermarkText(e.target.value)}
+              onChange={e => setWatermarkText(e.target.value)}
               className="w-full px-2.5 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-slate-200 placeholder-slate-600"
               placeholder="CONFIDENTIAL"
             />
@@ -411,7 +401,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 <input
                   type="checkbox"
                   checked={allowDownload}
-                  onChange={(e) => setAllowDownload(e.target.checked)}
+                  onChange={e => setAllowDownload(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Allow Download</span>
@@ -421,7 +411,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 <input
                   type="checkbox"
                   checked={allowPrint}
-                  onChange={(e) => setAllowPrint(e.target.checked)}
+                  onChange={e => setAllowPrint(e.target.checked)}
                   className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
                 />
                 <span>Allow Print</span>
@@ -464,7 +454,11 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 className="absolute right-2 top-2 p-1.5 rounded bg-[#161a25] hover:bg-[#1e2433] text-slate-300 text-xs border border-[#232b3d] flex items-center gap-1"
                 title="Copy Token"
               >
-                {copiedKey === 'token' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedKey === 'token' ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
               </button>
             </div>
 
@@ -490,7 +484,9 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
             </div>
             <div>
               <h2 className="font-semibold text-base text-white">Client Embed Code Snippets</h2>
-              <p className="text-xs text-slate-400">Drop the hardware-accelerated canvas viewer into any web application or CMS</p>
+              <p className="text-xs text-slate-400">
+                Drop the hardware-accelerated canvas viewer into any web application or CMS
+              </p>
             </div>
           </div>
 
@@ -547,7 +543,9 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
             </div>
             <div>
               <h2 className="font-semibold text-base text-white">Server SDK & REST API Integration</h2>
-              <p className="text-xs text-slate-400">Generate signed tokens securely from your backend without exposing secrets</p>
+              <p className="text-xs text-slate-400">
+                Generate signed tokens securely from your backend without exposing secrets
+              </p>
             </div>
           </div>
 
@@ -631,7 +629,11 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                   onClick={() => copyToClipboard(newApiKey.key, newApiKey.id)}
                   className="px-2.5 py-1 bg-[#161a25] hover:bg-[#1e2433] text-slate-300 border border-[#232b3d] rounded-lg text-xs flex items-center gap-1 transition"
                 >
-                  {copiedKey === newApiKey.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  {copiedKey === newApiKey.id ? (
+                    <Check className="w-3 h-3 text-emerald-400" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
                   <span>{copiedKey === newApiKey.id ? 'Copied' : 'Copy Key'}</span>
                 </button>
                 <button
@@ -647,14 +649,18 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
 
         <div className="divide-y divide-[#1e2433] border border-[#1e2433] rounded-lg overflow-hidden bg-[#0e121a]">
           {apiKeys.length === 0 && (
-            <div className="p-4 text-xs text-slate-500">No API keys yet. Generate one to connect your backend or LMS.</div>
+            <div className="p-4 text-xs text-slate-500">
+              No API keys yet. Generate one to connect your backend or LMS.
+            </div>
           )}
-          {apiKeys.map((k) => (
+          {apiKeys.map(k => (
             <div key={k.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
                 <div className="font-semibold text-white text-xs">{k.name}</div>
                 <div className="font-mono text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span>Key: <span className="text-indigo-400">{k.keyPreview}</span></span>
+                  <span>
+                    Key: <span className="text-indigo-400">{k.keyPreview}</span>
+                  </span>
                   <span className="text-slate-500">Can: {(k.scopes || []).join(', ')}</span>
                   <span className="text-slate-500">
                     {k.lastUsedAt ? `Last used ${new Date(k.lastUsedAt).toLocaleString()}` : 'Never used'}
@@ -680,4 +686,3 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
     </div>
   );
 }
-

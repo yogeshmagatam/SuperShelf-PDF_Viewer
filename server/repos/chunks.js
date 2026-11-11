@@ -6,16 +6,19 @@ import { documentChunks } from '../db/schema.js';
 export async function replaceChunks(doc, chunks) {
   await db.delete(documentChunks).where(eq(documentChunks.documentId, doc.id));
   for (let i = 0; i < chunks.length; i += 500) {
-    await db.insert(documentChunks).values(
-      chunks.slice(i, i + 500).map(c => ({ orgId: doc.orgId, documentId: doc.id, ...c }))
-    );
+    await db
+      .insert(documentChunks)
+      .values(chunks.slice(i, i + 500).map(c => ({ orgId: doc.orgId, documentId: doc.id, ...c })));
   }
   return chunks.length;
 }
 
 /** Distinct words (3+ letters/digits) of a question, for an OR-style full-text query. */
 export function queryTerms(question) {
-  const words = String(question || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+  const words =
+    String(question || '')
+      .toLowerCase()
+      .match(/[a-z0-9]{3,}/g) || [];
   return [...new Set(words)].slice(0, 12);
 }
 
@@ -34,7 +37,8 @@ export async function searchChunks(documentId, question, limit = 8) {
 
 /** The first chunk of up to `count` pages spread evenly through the document (for overviews). */
 export async function sampleChunks(documentId, count = 6) {
-  const rows = await db.select({ page: documentChunks.page, idx: documentChunks.idx, content: documentChunks.content })
+  const rows = await db
+    .select({ page: documentChunks.page, idx: documentChunks.idx, content: documentChunks.content })
     .from(documentChunks)
     .where(eq(documentChunks.documentId, documentId))
     .orderBy(asc(documentChunks.page), asc(documentChunks.idx));
@@ -52,6 +56,9 @@ export async function sampleChunks(documentId, count = 6) {
 }
 
 export async function countChunks(documentId) {
-  const [row] = await db.select({ n: sql`count(*)::int` }).from(documentChunks).where(eq(documentChunks.documentId, documentId));
+  const [row] = await db
+    .select({ n: sql`count(*)::int` })
+    .from(documentChunks)
+    .where(eq(documentChunks.documentId, documentId));
   return row.n;
 }

@@ -9,7 +9,12 @@ import { config } from '../config.js';
  *     { text, stopReason, refusal, usage: { inputTokens, outputTokens } }
  */
 export class AnthropicLlm {
-  constructor({ model = config.ai.model, effort = config.ai.effort, fallbacks = config.ai.fallbacks, clientOptions = {} } = {}) {
+  constructor({
+    model = config.ai.model,
+    effort = config.ai.effort,
+    fallbacks = config.ai.fallbacks,
+    clientOptions = {}
+  } = {}) {
     this.model = model;
     this.effort = effort;
     this.fallbacks = fallbacks;
@@ -56,9 +61,10 @@ export class AnthropicLlm {
       stopReason: final.stop_reason,
       refusal: final.stop_reason === 'refusal',
       usage: {
-        inputTokens: (final.usage?.input_tokens || 0)
-          + (final.usage?.cache_read_input_tokens || 0)
-          + (final.usage?.cache_creation_input_tokens || 0),
+        inputTokens:
+          (final.usage?.input_tokens || 0) +
+          (final.usage?.cache_read_input_tokens || 0) +
+          (final.usage?.cache_creation_input_tokens || 0),
         outputTokens: final.usage?.output_tokens || 0
       }
     };

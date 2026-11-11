@@ -1,7 +1,7 @@
 /**
  * SuperShelf Embeddable Client SDK
  * Version 1.0.0 (Production)
- * 
+ *
  * Usage:
  * <script src="http://localhost:4000/sdk/supershelf.js"></script>
  * <script>
@@ -45,9 +45,9 @@
 
     _setupHostSecurityListeners() {
       let isMetaDown = false;
-      let isShiftDown = false;
+      let _isShiftDown = false;
 
-      const onKeyDown = (e) => {
+      const onKeyDown = e => {
         const key = e.key;
         const code = e.code || '';
         const keyCode = e.keyCode || e.which;
@@ -61,7 +61,7 @@
 
         // Shift key tracking
         if (key === 'Shift' || code === 'ShiftLeft' || code === 'ShiftRight' || keyCode === 16) {
-          isShiftDown = true;
+          _isShiftDown = true;
           if (e.metaKey || isMetaDown) {
             this.sendAction('restrict_screen_capture');
           }
@@ -73,7 +73,10 @@
           this.sendAction('restrict_screen_capture');
         }
         // Win + Shift + S
-        else if ((key === 's' || key === 'S' || code === 'KeyS' || keyCode === 83) && ((e.metaKey || isMetaDown) || (e.shiftKey && (e.metaKey || isMetaDown)))) {
+        else if (
+          (key === 's' || key === 'S' || code === 'KeyS' || keyCode === 83) &&
+          (e.metaKey || isMetaDown || (e.shiftKey && (e.metaKey || isMetaDown)))
+        ) {
           this.sendAction('restrict_screen_capture');
         }
         // macOS screenshot shortcuts
@@ -82,7 +85,7 @@
         }
       };
 
-      const onKeyUp = (e) => {
+      const onKeyUp = e => {
         const key = e.key;
         const code = e.code || '';
         const keyCode = e.keyCode || e.which;
@@ -98,11 +101,12 @@
           return;
         }
 
-        if (key === 'Meta' || code === 'MetaLeft' || code === 'MetaRight' || keyCode === 91 || keyCode === 92) isMetaDown = false;
-        if (key === 'Shift' || code === 'ShiftLeft' || code === 'ShiftRight' || keyCode === 16) isShiftDown = false;
+        if (key === 'Meta' || code === 'MetaLeft' || code === 'MetaRight' || keyCode === 91 || keyCode === 92)
+          isMetaDown = false;
+        if (key === 'Shift' || code === 'ShiftLeft' || code === 'ShiftRight' || keyCode === 16) _isShiftDown = false;
       };
 
-      const onTouchStart = (e) => {
+      const onTouchStart = e => {
         // Mobile 3-finger screenshot gesture on host page
         if (e.touches && e.touches.length >= 3) {
           this.sendAction('restrict_screen_capture');
@@ -128,7 +132,7 @@
     }
 
     _setupPostMessageListener() {
-      this.messageHandler = (event) => {
+      this.messageHandler = event => {
         if (this.targetOrigin !== '*' && event.origin !== this.targetOrigin) return;
         if (!event.data || typeof event.data !== 'object') return;
         if (event.data.source !== 'supershelf-viewer') return;
@@ -156,11 +160,14 @@
 
     sendAction(action, data = {}) {
       if (this.iframe && this.iframe.contentWindow) {
-        this.iframe.contentWindow.postMessage({
-          source: 'supershelf-host',
-          action,
-          data
-        }, this.targetOrigin);
+        this.iframe.contentWindow.postMessage(
+          {
+            source: 'supershelf-host',
+            action,
+            data
+          },
+          this.targetOrigin
+        );
       }
     }
 
@@ -261,7 +268,7 @@
         resolve(viewerInstance);
       };
 
-      iframe.onerror = (err) => {
+      iframe.onerror = err => {
         reject(new Error(`[SuperShelf] Failed to load viewer: ${err}`));
       };
     });
@@ -271,4 +278,3 @@
   window.SuperShelf = SuperShelf;
   window.CloudPDF = SuperShelf; // Compatibility alias
 })(typeof window !== 'undefined' ? window : this, typeof document !== 'undefined' ? document : {});
-

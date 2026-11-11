@@ -1,15 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  CartesianGrid
-} from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
 import {
   Eye,
   Clock,
@@ -19,19 +9,16 @@ import {
   Smartphone,
   Tablet,
   Globe,
-  Sparkles,
   TrendingDown,
   ArrowUpRight
 } from 'lucide-react';
 import { fetchAnalyticsSummary, fetchDocumentAnalytics } from '../../lib/api';
 
 export default function AnalyticsView({ documents, preselectedDocId = null }) {
-  const [selectedDocId, setSelectedDocId] = useState(
-    preselectedDocId || (documents[0] ? documents[0].id : null)
-  );
+  const [selectedDocId, setSelectedDocId] = useState(preselectedDocId || (documents[0] ? documents[0].id : null));
   const [summary, setSummary] = useState(null);
   const [docAnalytics, setDocAnalytics] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadData() {
@@ -53,8 +40,6 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
     loadData();
   }, [selectedDocId]);
 
-  const selectedDoc = documents.find(d => d.id === selectedDocId);
-
   return (
     <div className="space-y-6 animate-fade-in text-slate-100">
       {/* Top Header */}
@@ -71,7 +56,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
           <label className="text-xs text-slate-400 font-medium">Document:</label>
           <select
             value={selectedDocId || ''}
-            onChange={(e) => setSelectedDocId(e.target.value)}
+            onChange={e => setSelectedDocId(e.target.value)}
             className="px-3 py-1.5 bg-[#11141c] border border-[#1e2433] rounded-lg text-xs font-medium text-white focus:outline-none focus:border-indigo-500"
           >
             {documents.map(d => (
@@ -122,12 +107,8 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
               <Clock className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-white mt-2">
-            {summary?.totalReadTimeMinutes || 342}m
-          </div>
-          <span className="text-[11px] text-slate-400 mt-1">
-            ~3.4 min avg per reader
-          </span>
+          <div className="text-2xl font-bold text-white mt-2">{summary?.totalReadTimeMinutes || 342}m</div>
+          <span className="text-[11px] text-slate-400 mt-1">~3.4 min avg per reader</span>
         </div>
 
         <div className="bg-[#11141c] p-4 rounded-xl border border-[#1e2433] shadow-sm">
@@ -137,12 +118,8 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
               <Globe className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-base font-semibold text-white mt-2 truncate">
-            SuperShelf Edge CDN
-          </div>
-          <span className="text-[11px] text-emerald-400 font-mono mt-1">
-            Sub-200ms TTFB
-          </span>
+          <div className="text-base font-semibold text-white mt-2 truncate">SuperShelf Edge CDN</div>
+          <span className="text-[11px] text-emerald-400 font-mono mt-1">Sub-200ms TTFB</span>
         </div>
       </div>
 
@@ -156,9 +133,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                 <Clock className="w-4 h-4 text-slate-400" />
                 Reader Attention Per Page
               </h3>
-              <p className="text-[11px] text-slate-400">
-                Average seconds readers spend analyzing each page
-              </p>
+              <p className="text-[11px] text-slate-400">Average seconds readers spend analyzing each page</p>
             </div>
             <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#161a25] text-slate-300 border border-[#232b3d]">
               Seconds / Page
@@ -173,7 +148,12 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                   <XAxis dataKey="page" stroke="#64748b" fontSize={11} />
                   <YAxis stroke="#64748b" fontSize={11} unit="s" />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#11141c', borderColor: '#1e2433', borderRadius: '8px', fontSize: '12px' }}
+                    contentStyle={{
+                      backgroundColor: '#11141c',
+                      borderColor: '#1e2433',
+                      borderRadius: '8px',
+                      fontSize: '12px'
+                    }}
                     itemStyle={{ color: '#818cf8' }}
                   />
                   <Bar dataKey="avgSeconds" fill="#4f46e5" radius={[4, 4, 0, 0]} name="Avg Seconds" />
@@ -195,9 +175,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                 <TrendingDown className="w-4 h-4 text-slate-400" />
                 Reader Retention Funnel
               </h3>
-              <p className="text-[11px] text-slate-400">
-                Percentage of readers who advance through each page
-              </p>
+              <p className="text-[11px] text-slate-400">Percentage of readers who advance through each page</p>
             </div>
             <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#161a25] text-slate-300 border border-[#232b3d]">
               Retention %
@@ -210,18 +188,31 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                 <AreaChart data={docAnalytics.dropOffFunnel} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorRetention" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1e2433" />
                   <XAxis dataKey="page" stroke="#64748b" fontSize={11} />
                   <YAxis stroke="#64748b" fontSize={11} unit="%" domain={[0, 100]} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#11141c', borderColor: '#1e2433', borderRadius: '8px', fontSize: '12px' }}
+                    contentStyle={{
+                      backgroundColor: '#11141c',
+                      borderColor: '#1e2433',
+                      borderRadius: '8px',
+                      fontSize: '12px'
+                    }}
                     itemStyle={{ color: '#34d399' }}
                   />
-                  <Area type="monotone" dataKey="retentionPct" stroke="#10b981" strokeWidth={1.5} fillOpacity={1} fill="url(#colorRetention)" name="Retention %" />
+                  <Area
+                    type="monotone"
+                    dataKey="retentionPct"
+                    stroke="#10b981"
+                    strokeWidth={1.5}
+                    fillOpacity={1}
+                    fill="url(#colorRetention)"
+                    name="Retention %"
+                  />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -241,9 +232,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
             <Search className="w-4 h-4 text-slate-400" />
             Top Searches
           </h3>
-          <p className="text-[11px] text-slate-400">
-            Terms searched inside the viewer
-          </p>
+          <p className="text-[11px] text-slate-400">Terms searched inside the viewer</p>
 
           <div className="space-y-2 pt-1">
             {docAnalytics?.topSearches && docAnalytics.topSearches.length > 0 ? (
@@ -270,9 +259,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
             <Monitor className="w-4 h-4 text-slate-400" />
             Devices
           </h3>
-          <p className="text-[11px] text-slate-400">
-            Hardware platforms reading your documents
-          </p>
+          <p className="text-[11px] text-slate-400">Hardware platforms reading your documents</p>
 
           <div className="space-y-3 pt-2 text-xs">
             <div>
@@ -319,9 +306,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
             <Globe className="w-4 h-4 text-slate-400" />
             Regions
           </h3>
-          <p className="text-[11px] text-slate-400">
-            Top origin regions accessing this document
-          </p>
+          <p className="text-[11px] text-slate-400">Top origin regions accessing this document</p>
 
           <div className="space-y-2 pt-1 text-xs">
             <div className="flex items-center justify-between p-2 rounded-lg bg-[#0e121a] border border-[#1e2433]">
@@ -346,4 +331,3 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
     </div>
   );
 }
-

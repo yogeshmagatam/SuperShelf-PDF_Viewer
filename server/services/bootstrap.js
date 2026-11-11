@@ -42,7 +42,10 @@ export async function bootstrap({ log = console } = {}) {
       });
       log.info(`[bootstrap] Created administrator ${config.adminEmail}.`);
     } else if (!admin.passwordHash || !(await PasswordHasher.verify(config.adminPassword, admin.passwordHash))) {
-      await usersRepo.updateUser(admin.id, { passwordHash: await PasswordHasher.hash(config.adminPassword), disabled: false });
+      await usersRepo.updateUser(admin.id, {
+        passwordHash: await PasswordHasher.hash(config.adminPassword),
+        disabled: false
+      });
       // A changed password ends every existing session of that account.
       await deleteSessionsForUser(admin.id);
       log.info(`[bootstrap] Updated the password of ${config.adminEmail} from ADMIN_PASSWORD.`);
@@ -50,8 +53,11 @@ export async function bootstrap({ log = console } = {}) {
     await orgsRepo.setMembership(org.id, admin.id, 'admin');
   }
 
-  const [anyAdmin] = await db.select({ userId: memberships.userId }).from(memberships)
-    .where(eq(memberships.role, 'admin')).limit(1);
+  const [anyAdmin] = await db
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(eq(memberships.role, 'admin'))
+    .limit(1);
   if (!anyAdmin) {
     log.warn('[bootstrap] No administrator exists. Set ADMIN_EMAIL and ADMIN_PASSWORD in server/.env.');
   }

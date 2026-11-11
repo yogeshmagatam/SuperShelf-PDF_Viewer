@@ -58,31 +58,48 @@ router.post('/members', requireAdmin, validateBody(memberSchema), async (req, re
       });
     }
     await orgs.setMembership(req.orgId, user.id, req.body.role);
-    await audit(req, 'member.add', { targetType: 'user', targetId: user.id, meta: { email: user.email, role: req.body.role } });
-    res.status(201).json({ success: true, member: { id: user.id, email: user.email, name: user.name, role: req.body.role } });
+    await audit(req, 'member.add', {
+      targetType: 'user',
+      targetId: user.id,
+      meta: { email: user.email, role: req.body.role }
+    });
+    res
+      .status(201)
+      .json({ success: true, member: { id: user.id, email: user.email, name: user.name, role: req.body.role } });
   } catch (err) {
     next(err);
   }
 });
 
 // PATCH /api/v1/org/members/:userId — change a member's role (admin only; keeps at least one admin)
-router.patch('/members/:userId', requireAdmin, validateBody(z.object({ role: z.enum(['admin', 'member']) })), async (req, res, next) => {
-  try {
-    const target = await orgs.getMembership(req.orgId, req.params.userId);
-    if (!target) return res.status(404).json({ success: false, error: 'Member not found' });
-    if (target.role === 'admin' && req.body.role === 'member') {
-      const admins = (await orgs.listMembers(req.orgId)).filter(m => m.role === 'admin');
-      if (admins.length <= 1) {
-        return res.status(400).json({ success: false, error: 'An organization must keep at least one administrator' });
+router.patch(
+  '/members/:userId',
+  requireAdmin,
+  validateBody(z.object({ role: z.enum(['admin', 'member']) })),
+  async (req, res, next) => {
+    try {
+      const target = await orgs.getMembership(req.orgId, req.params.userId);
+      if (!target) return res.status(404).json({ success: false, error: 'Member not found' });
+      if (target.role === 'admin' && req.body.role === 'member') {
+        const admins = (await orgs.listMembers(req.orgId)).filter(m => m.role === 'admin');
+        if (admins.length <= 1) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'An organization must keep at least one administrator' });
+        }
       }
+      await orgs.setMembership(req.orgId, req.params.userId, req.body.role);
+      await audit(req, 'member.role_change', {
+        targetType: 'user',
+        targetId: req.params.userId,
+        meta: { role: req.body.role }
+      });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
     }
-    await orgs.setMembership(req.orgId, req.params.userId, req.body.role);
-    await audit(req, 'member.role_change', { targetType: 'user', targetId: req.params.userId, meta: { role: req.body.role } });
-    res.json({ success: true });
-  } catch (err) {
-    next(err);
   }
-});
+);
 
 // DELETE /api/v1/org/members/:userId — remove access (admin only, not yourself)
 router.delete('/members/:userId', requireAdmin, async (req, res, next) => {

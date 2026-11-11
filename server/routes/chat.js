@@ -13,10 +13,15 @@ const chatSchema = z.object({
   documentId: z.string().min(1).max(100),
   question: z.string().trim().min(1).max(2000),
   token: z.string().max(4096).optional(),
-  conversationHistory: z.array(z.object({
-    role: z.string().max(20),
-    content: z.string().max(4000)
-  })).max(20).optional()
+  conversationHistory: z
+    .array(
+      z.object({
+        role: z.string().max(20),
+        content: z.string().max(4000)
+      })
+    )
+    .max(20)
+    .optional()
 });
 
 /**
@@ -37,7 +42,11 @@ async function authorize(req) {
       return {
         error: {
           status: 403,
-          body: { success: false, error: 'Access denied: this document is private. A valid viewing token is required.', code: 'AUTH_REQUIRED' }
+          body: {
+            success: false,
+            error: 'Access denied: this document is private. A valid viewing token is required.',
+            code: 'AUTH_REQUIRED'
+          }
         }
       };
     }
@@ -88,7 +97,9 @@ router.post('/stream', chatLimiter, validateBody(chatSchema), async (req, res, n
 
     // Stop paying for tokens if the reader goes away.
     const controller = new AbortController();
-    res.on('close', () => { if (!res.writableFinished) controller.abort(); });
+    res.on('close', () => {
+      if (!res.writableFinished) controller.abort();
+    });
 
     try {
       const result = await assistant.answer({

@@ -11,7 +11,7 @@ import SuperShelfViewer from './components/Viewer/SuperShelfViewer';
 import StandaloneViewerPage from './components/Embed/StandaloneViewerPage';
 import LoginView from './components/Auth/LoginView';
 import { fetchDocuments, generateToken, logoutUser, fetchCurrentUser } from './lib/api';
-import { X, ExternalLink, ShieldCheck, Sparkles, Layers } from 'lucide-react';
+import { X, ExternalLink, Layers } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('documents'); // documents, analytics, leads, developer
@@ -47,13 +47,13 @@ export default function App() {
         store.removeItem('supershelf_auth_user');
       }
     } catch (_) {}
-    fetchCurrentUser().then((u) => {
+    fetchCurrentUser().then(u => {
       setUser(u);
       setAuthChecked(true);
     });
   }, []);
 
-  const handleLoginSuccess = (loggedInUser) => {
+  const handleLoginSuccess = loggedInUser => {
     setUser(loggedInUser);
   };
 
@@ -112,7 +112,7 @@ export default function App() {
           allowDownload: Boolean(doc.settings?.allowDownload),
           allowPrint: Boolean(doc.settings?.allowPrint),
           userEmail: user?.email || 'name@example.com',
-          watermarkText: doc.settings?.watermark?.enabled ? (doc.settings?.watermark?.text || 'CONFIDENTIAL') : ''
+          watermarkText: doc.settings?.watermark?.enabled ? doc.settings?.watermark?.text || 'CONFIDENTIAL' : ''
         });
         setViewerToken(tokenRes.token);
       } catch (e) {
@@ -129,28 +129,28 @@ export default function App() {
     handleOpenViewer(doc, token);
   };
 
-  const handleDocumentUploaded = (newDoc) => {
+  const handleDocumentUploaded = newDoc => {
     setDocuments(prev => [newDoc, ...prev]);
     handleOpenViewer(newDoc);
   };
 
-  const handleDocumentUpdated = (updatedDoc) => {
-    setDocuments(prev => prev.map(d => d.id === updatedDoc.id ? updatedDoc : d));
+  const handleDocumentUpdated = updatedDoc => {
+    setDocuments(prev => prev.map(d => (d.id === updatedDoc.id ? updatedDoc : d)));
     if (viewerDoc && viewerDoc.id === updatedDoc.id) {
       setViewerDoc(updatedDoc);
     }
   };
 
-  const handleDocumentDeleted = (id) => {
+  const handleDocumentDeleted = id => {
     setDocuments(prev => prev.filter(d => d.id !== id));
   };
 
-  const navigateToAnalytics = (docId) => {
+  const navigateToAnalytics = docId => {
     setPreselectedDocId(docId);
     setActiveTab('analytics');
   };
 
-  const navigateToDeveloper = (docId) => {
+  const navigateToDeveloper = docId => {
     setPreselectedDocId(docId);
     setActiveTab('developer');
   };
@@ -176,9 +176,7 @@ export default function App() {
         {loadingDocs ? (
           <div className="h-96 flex flex-col items-center justify-center gap-3">
             <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-            <div className="text-xs font-mono text-slate-400">
-              Loading documents...
-            </div>
+            <div className="text-xs font-mono text-slate-400">Loading documents...</div>
           </div>
         ) : (
           <>
@@ -186,9 +184,8 @@ export default function App() {
               <DocumentList
                 documents={documents}
                 user={user}
-                onSelectDocument={(doc) => handleOpenViewer(doc)}
-                onOpenViewer={(doc) => handleOpenViewer(doc)}
-                onOpenSettings={(doc) => setEditingDoc(doc)}
+                onOpenViewer={doc => handleOpenViewer(doc)}
+                onOpenSettings={doc => setEditingDoc(doc)}
                 onOpenAnalytics={navigateToAnalytics}
                 onOpenDeveloperHub={navigateToDeveloper}
                 onOpenUpload={() => setIsUploadOpen(true)}
@@ -196,20 +193,11 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'analytics' && (
-              <AnalyticsView
-                documents={documents}
-                preselectedDocId={preselectedDocId}
-              />
-            )}
+            {activeTab === 'analytics' && <AnalyticsView documents={documents} preselectedDocId={preselectedDocId} />}
 
-            {activeTab === 'leads' && (
-              <LeadsView documents={documents} />
-            )}
+            {activeTab === 'leads' && <LeadsView documents={documents} />}
 
-            {activeTab === 'team' && user?.role === 'admin' && (
-              <TeamView user={user} />
-            )}
+            {activeTab === 'team' && user?.role === 'admin' && <TeamView user={user} />}
 
             {activeTab === 'developer' && (
               <DeveloperHub
@@ -287,11 +275,7 @@ export default function App() {
 
             {/* Viewer Component */}
             <div className="flex-1 relative overflow-hidden">
-              <SuperShelfViewer
-                documentId={viewerDoc.id}
-                token={viewerToken}
-                darkModeDefault={true}
-              />
+              <SuperShelfViewer documentId={viewerDoc.id} token={viewerToken} darkModeDefault={true} />
             </div>
           </div>
         </div>
@@ -317,4 +301,3 @@ export default function App() {
     </div>
   );
 }
-

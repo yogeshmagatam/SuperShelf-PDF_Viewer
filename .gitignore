@@ -49,3 +49,8 @@ coverage/
 .vite/
 .eslintcache
 
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/

@@ -1,34 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Layers,
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  X,
-  Settings,
-  Sparkles
-} from 'lucide-react';
+import { Layers, Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { loginUser, loginWithGoogle } from '../../lib/api';
 
 const GOOGLE_CLIENT_ID = '691765905759-t4cvf8fn5p0o1ukasn4gbuu5n9e77qfr.apps.googleusercontent.com';
-
-// Check if a valid, registered Google OAuth Client ID is configured
-function isConfiguredGoogleClientId(clientId) {
-  if (!clientId || typeof clientId !== 'string') return false;
-  const trimmed = clientId.trim();
-  if (
-    trimmed.includes('supershelf.apps.googleusercontent.com') ||
-    trimmed.includes('your-google-client-id')
-  ) {
-    return false;
-  }
-  return /^[0-9]+-[a-zA-Z0-9_.-]+\.apps\.googleusercontent\.com$/.test(trimmed);
-}
 
 export default function LoginView({ onLoginSuccess }) {
   // Form Fields
@@ -44,15 +18,17 @@ export default function LoginView({ onLoginSuccess }) {
 
   // Google OAuth State
   const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [googleEmailInput, setGoogleEmailInput] = useState('');
   const [customClientId, setCustomClientId] = useState(() => {
     try {
-      return localStorage.getItem('supershelf_google_client_id') || import.meta.env?.VITE_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID;
+      return (
+        localStorage.getItem('supershelf_google_client_id') ||
+        import.meta.env?.VITE_GOOGLE_CLIENT_ID ||
+        GOOGLE_CLIENT_ID
+      );
     } catch (_) {
       return GOOGLE_CLIENT_ID;
     }
   });
-  const [showConfigClientId, setShowConfigClientId] = useState(false);
 
   // Preload Google Identity Services (GIS) SDK dynamically if not already in document
   useEffect(() => {
@@ -77,7 +53,7 @@ export default function LoginView({ onLoginSuccess }) {
 
         window.google.accounts.id.initialize({
           client_id: effectiveClientId,
-          callback: async (response) => {
+          callback: async response => {
             if (!response.credential) {
               setLoading(false);
               setError('No Google credential returned.');
@@ -102,7 +78,7 @@ export default function LoginView({ onLoginSuccess }) {
           }
         });
 
-        window.google.accounts.id.prompt((notification) => {
+        window.google.accounts.id.prompt(notification => {
           if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
             setLoading(false);
             setShowGoogleModal(true);
@@ -120,7 +96,7 @@ export default function LoginView({ onLoginSuccess }) {
   };
 
   // Submit Handler: Sign In
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
@@ -145,20 +121,6 @@ export default function LoginView({ onLoginSuccess }) {
     }
   };
 
-  const handleSaveCustomClientId = (e) => {
-    e.preventDefault();
-    try {
-      if (customClientId.trim()) {
-        localStorage.setItem('supershelf_google_client_id', customClientId.trim());
-      } else {
-        localStorage.removeItem('supershelf_google_client_id');
-      }
-      setShowConfigClientId(false);
-      setSuccessMsg('Google Client ID configuration saved.');
-      setTimeout(() => setSuccessMsg(''), 3000);
-    } catch (_) {}
-  };
-
   return (
     <div className="min-h-screen w-full bg-[#0b0e14] flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 relative font-sans text-slate-100">
       {/* Main Sign In Card */}
@@ -170,12 +132,8 @@ export default function LoginView({ onLoginSuccess }) {
               <Layers className="w-5 h-5" />
             </div>
 
-            <h1 className="text-xl font-bold text-white tracking-tight">
-              SuperShelf Cloud
-            </h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Sign in to manage your documents and viewer tokens
-            </p>
+            <h1 className="text-xl font-bold text-white tracking-tight">SuperShelf Cloud</h1>
+            <p className="text-xs text-slate-400 mt-1">Sign in to manage your documents and viewer tokens</p>
           </div>
 
           {/* Error Notice */}
@@ -204,10 +162,22 @@ export default function LoginView({ onLoginSuccess }) {
               className="w-full py-2 px-3 rounded-lg border border-[#232b3d] bg-[#161a25] hover:bg-[#1d2332] text-slate-200 text-xs font-medium flex items-center justify-center gap-2.5 transition duration-150 disabled:opacity-50 cursor-pointer"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                />
               </svg>
               <span>Continue with Google</span>
             </button>
@@ -225,9 +195,7 @@ export default function LoginView({ onLoginSuccess }) {
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {/* Email Field */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Email
-              </label>
+              <label className="block text-xs font-medium text-slate-300 mb-1">Email</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                   <Mail className="w-3.5 h-3.5" />
@@ -236,7 +204,7 @@ export default function LoginView({ onLoginSuccess }) {
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={e => setEmail(e.target.value)}
                   placeholder="name@example.com"
                   className="w-full pl-9 pr-3 py-2 bg-[#0e121a] border border-[#232b3d] rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
@@ -246,9 +214,7 @@ export default function LoginView({ onLoginSuccess }) {
             {/* Password Field */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-medium text-slate-300">
-                  Password
-                </label>
+                <label className="block text-xs font-medium text-slate-300">Password</label>
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
@@ -258,7 +224,7 @@ export default function LoginView({ onLoginSuccess }) {
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={e => setPassword(e.target.value)}
                   placeholder="••••••••••••"
                   className="w-full pl-9 pr-9 py-2 bg-[#0e121a] border border-[#232b3d] rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
@@ -278,7 +244,7 @@ export default function LoginView({ onLoginSuccess }) {
                 <input
                   type="checkbox"
                   checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
+                  onChange={e => setRememberMe(e.target.checked)}
                   className="w-3.5 h-3.5 rounded bg-[#0e121a] border-slate-700 text-indigo-600 focus:ring-0"
                 />
                 <span>Remember me</span>
@@ -320,10 +286,22 @@ export default function LoginView({ onLoginSuccess }) {
             <div className="flex items-center justify-between pb-3 border-b border-[#1e2433] mb-4">
               <div className="flex items-center gap-2.5">
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                  />
                 </svg>
                 <h3 className="font-semibold text-sm text-white">Google Sign-In Setup</h3>
               </div>
@@ -336,7 +314,8 @@ export default function LoginView({ onLoginSuccess }) {
             </div>
 
             <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-              To use verified Google Sign-In, ensure your Google Cloud OAuth Client ID is registered with your current origin.
+              To use verified Google Sign-In, ensure your Google Cloud OAuth Client ID is registered with your current
+              origin.
             </p>
 
             {/* Origin Helper Alert */}
@@ -345,10 +324,13 @@ export default function LoginView({ onLoginSuccess }) {
                 <span>Authorized JavaScript Origin</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-relaxed mb-2">
-                Add this URI to <strong className="text-white">Authorized JavaScript origins</strong> in your Google Cloud Console:
+                Add this URI to <strong className="text-white">Authorized JavaScript origins</strong> in your Google
+                Cloud Console:
               </p>
               <div className="flex items-center justify-between gap-2 p-1.5 bg-[#090b10] rounded-lg border border-[#1e2433] font-mono text-[11px] text-white select-all">
-                <span className="truncate">{typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173'}</span>
+                <span className="truncate">
+                  {typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173'}
+                </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -367,14 +349,12 @@ export default function LoginView({ onLoginSuccess }) {
             {/* Configure Client ID */}
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-400 mb-1.5">
-                  Google OAuth Client ID:
-                </label>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1.5">Google OAuth Client ID:</label>
                 <input
                   type="text"
                   placeholder="xxxx.apps.googleusercontent.com"
                   value={customClientId}
-                  onChange={(e) => setCustomClientId(e.target.value)}
+                  onChange={e => setCustomClientId(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 />
               </div>

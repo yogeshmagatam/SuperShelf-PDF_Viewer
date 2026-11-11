@@ -3,10 +3,16 @@ const MAX_CHUNKS_PER_PAGE = 40;
 
 /** Splits one page of text into chunks of roughly TARGET_CHARS, on paragraph then sentence boundaries. */
 export function chunkPage(text, target = TARGET_CHARS) {
-  const clean = String(text || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim();
+  const clean = String(text || '')
+    .replace(/\r/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
   if (!clean) return [];
 
-  const paragraphs = clean.split(/\n{2,}|\n(?=[A-Z0-9•*#-])/).map(p => p.replace(/\n/g, ' ').trim()).filter(Boolean);
+  const paragraphs = clean
+    .split(/\n{2,}|\n(?=[A-Z0-9•*#-])/)
+    .map(p => p.replace(/\n/g, ' ').trim())
+    .filter(Boolean);
   const pieces = [];
   for (const p of paragraphs) {
     if (p.length <= target) {

@@ -12,17 +12,18 @@ export async function insertSession({ id, userId, orgId, expiresAt }) {
  * membership no longer exists.
  */
 export async function findLiveSession(id) {
-  const [row] = await db.select({
-    sessionId: sessions.id,
-    orgId: sessions.orgId,
-    expiresAt: sessions.expiresAt,
-    userId: users.id,
-    email: users.email,
-    name: users.name,
-    avatar: users.avatar,
-    disabled: users.disabled,
-    role: memberships.role
-  })
+  const [row] = await db
+    .select({
+      sessionId: sessions.id,
+      orgId: sessions.orgId,
+      expiresAt: sessions.expiresAt,
+      userId: users.id,
+      email: users.email,
+      name: users.name,
+      avatar: users.avatar,
+      disabled: users.disabled,
+      role: memberships.role
+    })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .innerJoin(memberships, and(eq(memberships.userId, sessions.userId), eq(memberships.orgId, sessions.orgId)))

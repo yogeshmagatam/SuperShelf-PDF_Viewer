@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, X, Send, BookOpen, Bot, User, CornerDownRight } from 'lucide-react';
+import { Sparkles, X, Send, BookOpen, Bot, User } from 'lucide-react';
 import { askAiChatStream } from '../../lib/api';
 
 // Renders **bold** and turns [p3] page markers into buttons that jump to that page.
@@ -7,7 +7,12 @@ function renderAnswer(text, onJump) {
   const parts = String(text).split(/(\*\*[^*]+\*\*|\[\s*p(?:ages?)?\.?\s*\d+\s*\])/gi);
   return parts.map((part, i) => {
     const bold = part.match(/^\*\*([^*]+)\*\*$/);
-    if (bold) return <strong key={i} className="font-semibold text-white">{bold[1]}</strong>;
+    if (bold)
+      return (
+        <strong key={i} className="font-semibold text-white">
+          {bold[1]}
+        </strong>
+      );
     const page = part.match(/^\[\s*p(?:ages?)?\.?\s*(\d+)\s*\]$/i);
     if (page && onJump) {
       const n = parseInt(page[1], 10);
@@ -25,14 +30,7 @@ function renderAnswer(text, onJump) {
   });
 }
 
-export default function AIChatDrawer({
-  documentId,
-  token = null,
-  documentTitle,
-  isOpen,
-  onClose,
-  onJumpToPage
-}) {
+export default function AIChatDrawer({ documentId, token = null, documentTitle, isOpen, onClose, onJumpToPage }) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
@@ -49,11 +47,7 @@ export default function AIChatDrawer({
   // Stop an in-flight answer if the drawer unmounts.
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const quickPrompts = [
-    'Summarize this document',
-    'What are the key takeaways?',
-    'What should I read first?'
-  ];
+  const quickPrompts = ['Summarize this document', 'What are the key takeaways?', 'What should I read first?'];
 
   useEffect(() => {
     if (isOpen) {
@@ -61,33 +55,44 @@ export default function AIChatDrawer({
     }
   }, [messages, isOpen]);
 
-  const handleSend = async (questionText) => {
+  const handleSend = async questionText => {
     const q = (questionText || input).trim();
     if (!q || loading) return;
 
     // Earlier turns give the assistant context for follow-up questions.
     const history = messages
-      .filter((m) => !m.greeting && !m.error && m.text)
-      .map((m) => ({ role: m.role, content: m.text }));
+      .filter(m => !m.greeting && !m.error && m.text)
+      .map(m => ({ role: m.role, content: m.text }));
 
-    setMessages((prev) => [...prev, { role: 'user', text: q }, { role: 'assistant', text: '', citations: [], streaming: true }]);
+    setMessages(prev => [
+      ...prev,
+      { role: 'user', text: q },
+      { role: 'assistant', text: '', citations: [], streaming: true }
+    ]);
     setInput('');
     setLoading(true);
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const updateLast = (patch) =>
-      setMessages((prev) => prev.map((m, i) => (i === prev.length - 1 ? { ...m, ...(typeof patch === 'function' ? patch(m) : patch) } : m)));
+    const updateLast = patch =>
+      setMessages(prev =>
+        prev.map((m, i) => (i === prev.length - 1 ? { ...m, ...(typeof patch === 'function' ? patch(m) : patch) } : m))
+      );
 
     try {
       const result = await askAiChatStream(documentId, q, history, token, {
         signal: controller.signal,
-        onDelta: (delta) => updateLast((m) => ({ text: m.text + delta }))
+        onDelta: delta => updateLast(m => ({ text: m.text + delta }))
       });
       updateLast({ text: result.answer, citations: result.citations || [], streaming: false });
     } catch (err) {
       if (controller.signal.aborted) return;
-      updateLast({ text: err.message || 'Something went wrong. Please try again.', citations: [], streaming: false, error: true });
+      updateLast({
+        text: err.message || 'Something went wrong. Please try again.',
+        citations: [],
+        streaming: false,
+        error: true
+      });
     } finally {
       setLoading(false);
     }
@@ -119,10 +124,7 @@ export default function AIChatDrawer({
       {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.map((msg, idx) => (
-          <div
-            key={idx}
-            className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
+          <div key={idx} className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'assistant' && (
               <div className="w-7 h-7 rounded-full bg-[#161a25] text-indigo-400 border border-[#232b3d] flex items-center justify-center shrink-0 mt-0.5">
                 <Bot className="w-4 h-4" />
@@ -137,14 +139,16 @@ export default function AIChatDrawer({
             >
               <div className="whitespace-pre-line font-normal">
                 {msg.error ? <span className="text-red-300">{msg.text}</span> : renderAnswer(msg.text, onJumpToPage)}
-                {msg.streaming && <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-indigo-400 animate-pulse" />}
+                {msg.streaming && (
+                  <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-indigo-400 animate-pulse" />
+                )}
               </div>
 
               {msg.citations && msg.citations.length > 0 && (
                 <div className="mt-2.5 pt-2 border-t border-[#232b3d] flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
                   <BookOpen className="w-3 h-3 text-indigo-400" />
                   <span>References:</span>
-                  {msg.citations.map((page) => (
+                  {msg.citations.map(page => (
                     <button
                       key={page}
                       onClick={() => onJumpToPage && onJumpToPage(page)}
@@ -200,7 +204,7 @@ export default function AIChatDrawer({
       {/* Input Box */}
       <div className="p-3 border-t border-[#1e2433] bg-[#0e121a]">
         <form
-          onSubmit={(e) => {
+          onSubmit={e => {
             e.preventDefault();
             handleSend();
           }}
@@ -210,7 +214,7 @@ export default function AIChatDrawer({
             type="text"
             placeholder="Ask about this document..."
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={e => setInput(e.target.value)}
             disabled={loading}
             className="flex-1 px-3 py-2 text-xs sm:text-sm bg-[#11141c] border border-[#1e2433] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
           />
@@ -226,4 +230,3 @@ export default function AIChatDrawer({
     </div>
   );
 }
-

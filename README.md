@@ -78,7 +78,11 @@ C:\Users\hi\.gemini\antigravity\scratch\supershelf
 │   │   │   ├── Dashboard/     # DocumentList, AnalyticsView, LeadsView, DeveloperHub, UploadModal
 │   │   │   └── Embed/         # StandaloneViewerPage
 │   │   └── styles/index.css   # Tailwind directives & DRM CSS classes
-└── test_supershelf.js         # Comprehensive 20-point test verification suite
+└── tests/
+    ├── unit/                  # Pure service tests (hashing, sessions, auth, CSV, email)
+    ├── api/                   # Vitest + Supertest against the real Express app
+    ├── security/              # Regression tests for the Phase 1 security fixes
+    └── e2e/                   # Playwright: login → upload → embed → view → lead capture
 ```
 
 ---
@@ -127,13 +131,20 @@ npm run lms
 - Configured with `SUPERSHELF_API_KEY=<a key created in the SuperShelf dashboard>` in `lms/.env`
 - Demonstrates e-books catalog retrieval and secure viewer embedding with allocated permissions.
 
-### 5. Run Automated Tests
-```bash
-npm test
-```
-Runs 221 automated tests validating the full stack, SOLID security practices, API key token generation, and the decoupled LMS application.
+### 5. Tests and code quality
+Install the root tooling once with `npm run install:all` (root, `server/` and `client/`).
 
-Tests run against an in-memory database and a throwaway data directory, so they never touch your real data. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
+| Command | What it runs |
+| --- | --- |
+| `npm test` | Unit, API (Vitest + Supertest) and security tests |
+| `npm run test:security` | Only the Phase 1 security regressions (forged admin tokens, private documents, cross-organization IDOR) |
+| `npm run test:coverage` | The same with a coverage report in `coverage/` |
+| `npm run build:client && npm run test:e2e` | Playwright end-to-end flow (first time: `npx playwright install chromium`) |
+| `npm run lint` / `npm run format:check` | ESLint and Prettier (`npm run lint:fix`, `npm run format` to fix) |
+
+Each test file gets its own in-memory Postgres (PGlite), throwaway data directory and random secrets, so tests never touch your real data. The end-to-end server (`tests/e2e/server.js`) does the same on port 4100. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, format check, tests on Node 22 and 24, the client build, the Playwright flow and `npm audit` (high/critical fails the build) on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for each package and for the workflow actions.
 
 ---
 

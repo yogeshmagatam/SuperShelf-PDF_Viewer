@@ -10,8 +10,17 @@ import { insertEvents, orgSummary, documentMetrics } from '../repos/analytics.js
 const router = express.Router();
 
 const EVENT_TYPES = new Set([
-  'session_start', 'page_view', 'page_change', 'search', 'download', 'print_attempt', 'copy_attempt',
-  'screenshot_attempt', 'lead_gate_shown', 'chat_question', 'session_end'
+  'session_start',
+  'page_view',
+  'page_change',
+  'search',
+  'download',
+  'print_attempt',
+  'copy_attempt',
+  'screenshot_attempt',
+  'lead_gate_shown',
+  'chat_question',
+  'session_end'
 ]);
 
 const MAX_BATCH = 50;
@@ -48,18 +57,20 @@ router.post('/event', analyticsLimiter, validateBody(ingestSchema), async (req, 
     }
 
     const fallbackSession = 'sess_' + crypto.randomBytes(6).toString('hex');
-    const accepted = await insertEvents(events.map(e => ({
-      orgId: orgByDoc.get(e.documentId),
-      documentId: e.documentId,
-      sessionId: e.sessionId || fallbackSession,
-      type: EVENT_TYPES.has(e.type) ? e.type : 'other',
-      page: e.page ?? null,
-      duration: e.duration,
-      query: e.query ?? null,
-      url: e.url ?? null,
-      device: e.device,
-      location: e.location
-    })));
+    const accepted = await insertEvents(
+      events.map(e => ({
+        orgId: orgByDoc.get(e.documentId),
+        documentId: e.documentId,
+        sessionId: e.sessionId || fallbackSession,
+        type: EVENT_TYPES.has(e.type) ? e.type : 'other',
+        page: e.page ?? null,
+        duration: e.duration,
+        query: e.query ?? null,
+        url: e.url ?? null,
+        device: e.device,
+        location: e.location
+      }))
+    );
 
     res.json({ success: true, accepted });
   } catch (err) {

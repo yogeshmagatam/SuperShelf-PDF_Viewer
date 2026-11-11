@@ -1,9 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
@@ -19,21 +16,20 @@ export default {
           700: '#4338ca',
           800: '#3730a3',
           900: '#312e81',
-          950: '#1e1b4b',
+          950: '#1e1b4b'
         },
         navy: {
           800: '#0f172a',
           850: '#0b1120',
           900: '#060a12',
-          950: '#020617',
+          950: '#020617'
         }
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['Fira Code', 'Courier New', 'monospace']
       }
-    },
+    }
   },
-  plugins: [],
-}
-
+  plugins: []
+};

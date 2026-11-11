@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Users, Download, Mail, Building, FileText, Calendar, Copy, Check } from 'lucide-react';
+import { Users, Download, Mail, Building, FileText, Copy, Check } from 'lucide-react';
 import { fetchLeads } from '../../lib/api';
 
 export default function LeadsView({ documents }) {
   const [leads, setLeads] = useState([]);
   const [selectedDocId, setSelectedDocId] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
 
   useEffect(() => {
@@ -42,19 +42,17 @@ export default function LeadsView({ documents }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-white tracking-tight">Captured Leads</h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Prospect contact details collected via document lead gates
-          </p>
+          <p className="text-xs text-slate-400 mt-0.5">Prospect contact details collected via document lead gates</p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <select
             value={selectedDocId}
-            onChange={(e) => setSelectedDocId(e.target.value)}
+            onChange={e => setSelectedDocId(e.target.value)}
             className="px-3 py-1.5 bg-[#11141c] border border-[#1e2433] rounded-lg text-xs font-medium text-white focus:outline-none focus:border-indigo-500"
           >
             <option value="">All Documents ({documents.length})</option>
-            {documents.map((d) => (
+            {documents.map(d => (
               <option key={d.id} value={d.id}>
                 {d.title}
               </option>
@@ -94,7 +92,7 @@ export default function LeadsView({ documents }) {
                   </td>
                 </tr>
               ) : (
-                leads.map((lead) => (
+                leads.map(lead => (
                   <tr key={lead.id} className="hover:bg-[#151924] transition duration-150">
                     <td className="px-5 py-3.5">
                       <div className="font-semibold text-white text-xs">{lead.name || 'Anonymous Reader'}</div>
@@ -109,9 +107,7 @@ export default function LeadsView({ documents }) {
                         <Building className="w-3 h-3 text-slate-500" />
                         <span>{lead.company || 'Not Specified'}</span>
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        {lead.role || 'Visitor'}
-                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{lead.role || 'Visitor'}</div>
                     </td>
 
                     <td className="px-5 py-3.5">
@@ -119,9 +115,7 @@ export default function LeadsView({ documents }) {
                         <FileText className="w-3 h-3 text-indigo-400 shrink-0" />
                         <span className="truncate">{lead.documentTitle}</span>
                       </div>
-                      <div className="text-[10px] font-mono text-slate-500 mt-0.5">
-                        ID: {lead.documentId}
-                      </div>
+                      <div className="text-[10px] font-mono text-slate-500 mt-0.5">ID: {lead.documentId}</div>
                     </td>
 
                     <td className="px-5 py-3.5">
@@ -131,7 +125,8 @@ export default function LeadsView({ documents }) {
                     </td>
 
                     <td className="px-5 py-3.5 text-slate-400 font-mono text-[11px]">
-                      {new Date(lead.createdAt).toLocaleDateString()} {new Date(lead.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(lead.createdAt).toLocaleDateString()}{' '}
+                      {new Date(lead.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </td>
 
                     <td className="px-5 py-3.5 text-right">
@@ -163,4 +158,3 @@ export default function LeadsView({ documents }) {
     </div>
   );
 }
-

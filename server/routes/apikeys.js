@@ -7,7 +7,10 @@ import { audit } from '../services/audit.js';
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(100).default('Production Secret Key'),
-  scopes: z.array(z.enum(apiKeys.API_KEY_SCOPES)).min(1).default([...apiKeys.API_KEY_SCOPES])
+  scopes: z
+    .array(z.enum(apiKeys.API_KEY_SCOPES))
+    .min(1)
+    .default([...apiKeys.API_KEY_SCOPES])
 });
 
 const router = express.Router();
@@ -25,7 +28,11 @@ router.get('/', requireAdmin, async (req, res, next) => {
 router.post('/', requireAdmin, validateBody(createSchema), async (req, res, next) => {
   try {
     const apiKey = await apiKeys.createApiKey(req.orgId, req.body.name, req.body.scopes);
-    await audit(req, 'apikey.create', { targetType: 'api_key', targetId: apiKey.id, meta: { name: apiKey.name, scopes: apiKey.scopes } });
+    await audit(req, 'apikey.create', {
+      targetType: 'api_key',
+      targetId: apiKey.id,
+      meta: { name: apiKey.name, scopes: apiKey.scopes }
+    });
     res.status(201).json({ success: true, apiKey });
   } catch (err) {
     next(err);

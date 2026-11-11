@@ -29,16 +29,16 @@ Rules:
 const neutralise = text => String(text).replace(/<(\/?)(excerpt|document_excerpts)/gi, '‹$1$2');
 
 function buildExcerpts(chunks) {
-  const body = chunks
-    .map(c => `<excerpt page="${c.page}">\n${neutralise(c.content)}\n</excerpt>`)
-    .join('\n');
+  const body = chunks.map(c => `<excerpt page="${c.page}">\n${neutralise(c.content)}\n</excerpt>`).join('\n');
   return `<document_excerpts>\n${body}\n</document_excerpts>`;
 }
 
 /** Keeps the last few well-formed turns, starting with a user turn. */
 function cleanHistory(history) {
   const turns = (Array.isArray(history) ? history : [])
-    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .filter(
+      m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()
+    )
     .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }))
     .slice(-MAX_HISTORY_TURNS);
   while (turns.length && turns[0].role !== 'user') turns.shift();
@@ -48,7 +48,9 @@ function cleanHistory(history) {
 /** Page numbers cited as [p3] that were actually in the context. */
 export function extractCitations(answer, allowedPages) {
   const found = new Set();
-  const add = n => { if (allowedPages.has(n)) found.add(n); };
+  const add = n => {
+    if (allowedPages.has(n)) found.add(n);
+  };
   // Accepts [p3], [page 3], [p2, p3], [pp. 2-4]
   for (const m of String(answer).matchAll(/\[\s*(p(?:ages?|p)?\.?\s*\d[^\]]{0,40})\]/gi)) {
     for (const r of m[1].matchAll(/(\d+)\s*[-–]\s*(\d+)|(\d+)/g)) {
@@ -82,7 +84,10 @@ export class DocumentAssistant {
    * @param {object|null} [deps.llm] Language model provider (see AnthropicLlm). null = passages only.
    * @param {number} [deps.dailyQuestionLimit] Per organization per day; 0 = unlimited.
    */
-  constructor({ llm = config.ai.enabled ? new AnthropicLlm() : null, dailyQuestionLimit = config.ai.dailyQuestionLimit } = {}) {
+  constructor({
+    llm = config.ai.enabled ? new AnthropicLlm() : null,
+    dailyQuestionLimit = config.ai.dailyQuestionLimit
+  } = {}) {
     this.llm = llm;
     this.dailyQuestionLimit = dailyQuestionLimit;
   }
@@ -132,11 +137,20 @@ export class DocumentAssistant {
       const answer = extractiveAnswer(doc, chunks, reason);
       if (onDelta) onDelta(answer);
       await addUsage(doc.orgId, { questions: 1 });
-      return { ...base, answer, citations: extractCitations(answer, pagesInContext), mode, usage: { inputTokens: 0, outputTokens: 0 } };
+      return {
+        ...base,
+        answer,
+        citations: extractCitations(answer, pagesInContext),
+        mode,
+        usage: { inputTokens: 0, outputTokens: 0 }
+      };
     };
 
     if (!this.llm || chunks.length === 0) {
-      return fallback('AI answers are not enabled on this server, so here are the best matches for your question.', 'extractive');
+      return fallback(
+        'AI answers are not enabled on this server, so here are the best matches for your question.',
+        'extractive'
+      );
     }
 
     const messages = [
@@ -156,7 +170,10 @@ export class DocumentAssistant {
     } catch (err) {
       if (signal?.aborted) throw err;
       console.error('AI request failed:', err?.status || '', err?.message || err);
-      return fallback('The AI service is temporarily unavailable, so here are the best matches for your question.', 'degraded');
+      return fallback(
+        'The AI service is temporarily unavailable, so here are the best matches for your question.',
+        'degraded'
+      );
     }
 
     let answer = result.text.trim();
