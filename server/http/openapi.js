@@ -85,22 +85,6 @@ export function buildOpenApi(serverUrl = '/') {
             createdAt: { type: 'string', format: 'date-time' }
           }
         },
-        ChatAnswer: {
-          type: 'object',
-          properties: {
-            answer: { type: 'string', description: 'Markdown. Claims are cited as [p3].' },
-            citations: { type: 'array', items: { type: 'integer' }, description: 'Pages cited in the answer.' },
-            mode: {
-              enum: ['ai', 'extractive', 'degraded'],
-              description:
-                '`extractive`/`degraded` mean the best-matching passages were returned instead of a generated answer.'
-            },
-            usage: {
-              type: 'object',
-              properties: { inputTokens: { type: 'integer' }, outputTokens: { type: 'integer' } }
-            }
-          }
-        },
         WebhookEvent: {
           type: 'object',
           properties: {
@@ -228,55 +212,6 @@ export function buildOpenApi(serverUrl = '/') {
             properties: { token: { type: 'string' }, documentId: { type: 'string' } }
           }),
           responses: { 200: ok('Valid'), ...errors([403, 'Invalid or expired']) }
-        }
-      },
-      '/api/v1/chat': {
-        post: {
-          tags: ['Viewer'],
-          summary: 'Ask a question about a document',
-          security: [{ ViewerToken: [] }, { Session: [] }],
-          description:
-            'Answers come from the document text only and cite pages. Rate limited, and limited per organization per day.',
-          requestBody: body({
-            type: 'object',
-            required: ['documentId', 'question'],
-            properties: {
-              documentId: { type: 'string' },
-              question: { type: 'string', maxLength: 2000 },
-              token: { type: 'string' },
-              conversationHistory: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: { role: { enum: ['user', 'assistant'] }, content: { type: 'string' } }
-                }
-              }
-            }
-          }),
-          responses: {
-            200: {
-              description: 'Answer',
-              content: { 'application/json': { schema: { $ref: '#/components/schemas/ChatAnswer' } } }
-            },
-            ...errors([403, 'Private document without a valid token'], [429, 'Rate or daily limit reached'])
-          }
-        }
-      },
-      '/api/v1/chat/stream': {
-        post: {
-          tags: ['Viewer'],
-          summary: 'Same as /chat, as a server-sent event stream',
-          security: [{ ViewerToken: [] }, { Session: [] }],
-          description: 'Events: `delta` (`{text}`, repeated), then `done` (the full answer object) or `error`.',
-          requestBody: body({
-            type: 'object',
-            required: ['documentId', 'question'],
-            properties: { documentId: { type: 'string' }, question: { type: 'string' }, token: { type: 'string' } }
-          }),
-          responses: {
-            200: { description: 'text/event-stream' },
-            ...errors([403, 'Access denied'], [429, 'Limit reached'])
-          }
         }
       },
       '/api/v1/leads': {

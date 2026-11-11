@@ -167,7 +167,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
           '* Fast Global CDN delivery across edge nodes.',
           '* Canvas-based secure viewer running in any web application.',
           '* Page-by-page dwell time analytics and drop-off tracking.',
-          '* Built-in AI Document Assistant for instant Q&A.'
+          '* Lead capture gates that turn readers into pipeline.'
         ]
       },
       {

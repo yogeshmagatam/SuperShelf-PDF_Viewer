@@ -13,7 +13,6 @@ import {
   Sun,
   Moon,
   Lock,
-  Sparkles,
   X
 } from 'lucide-react';
 
@@ -41,8 +40,6 @@ export default function ViewerToolbar({
   onSearchChange,
   onSearchNext,
   onSearchPrev,
-  onToggleAiChat,
-  isAiChatOpen,
   onToggleFullscreen,
   isFullscreen,
   onToggleDarkMode,
@@ -142,7 +139,7 @@ export default function ViewerToolbar({
         </div>
       </div>
 
-      {/* Right: Actions, Search, AI Assistant, Download */}
+      {/* Right: Actions, Search, Download */}
       <div className="flex items-center gap-1.5">
         {/* In-viewer Search */}
         <button
@@ -193,22 +190,6 @@ export default function ViewerToolbar({
             <Lock className="w-3.5 h-3.5" />
             <span className="text-[10px] uppercase font-mono">DRM</span>
           </div>
-        )}
-
-        {/* Ask questions about the document */}
-        {onToggleAiChat && (
-          <button
-            onClick={onToggleAiChat}
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-medium transition ${
-              isAiChatOpen
-                ? 'bg-indigo-600 border-indigo-500 text-white'
-                : 'border-[#1e2433] hover:bg-[#161a25] text-slate-300 hover:text-white'
-            }`}
-            title="Ask questions about this document"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span className="hidden sm:inline">Ask AI</span>
-          </button>
         )}
 
         {/* Dark Mode */}

@@ -247,17 +247,6 @@ describe('2. Viewing private documents', () => {
     ).toBe(200);
   });
 
-  it('chat on a private document needs a token for that document', async () => {
-    expect(
-      (await call(app, 'POST', '/api/v1/chat', { body: { documentId: DOC_A, question: 'secrets?' } })).status
-    ).toBe(403);
-    const wrong = TokenService.generateToken({ documentId: DOC_B });
-    expect(
-      (await call(app, 'POST', '/api/v1/chat', { body: { documentId: DOC_A, question: 'secrets?', token: wrong } }))
-        .status
-    ).toBe(403);
-  });
-
   it('public documents are still viewable without a token', async () => {
     expect(publicDocId, 'seed data should include a public document').toBeTruthy();
     expect((await call(app, 'GET', `/api/v1/documents/${publicDocId}/view`)).status).toBe(200);

@@ -19,7 +19,6 @@ const EVENT_TYPES = new Set([
   'copy_attempt',
   'screenshot_attempt',
   'lead_gate_shown',
-  'chat_question',
   'session_end'
 ]);
 

@@ -9,11 +9,8 @@ import {
   bigserial,
   primaryKey,
   index,
-  uniqueIndex,
-  customType
+  uniqueIndex
 } from 'drizzle-orm/pg-core';
-
-const tsvector = customType({ dataType: () => 'tsvector' });
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -165,40 +162,6 @@ export const analyticsEvents = pgTable(
     createdAt: createdAt()
   },
   t => [index('events_doc_idx').on(t.documentId, t.createdAt), index('events_org_idx').on(t.orgId, t.createdAt)]
-);
-
-/** Searchable text chunks of each document (one or more per page) for retrieval-augmented chat. */
-export const documentChunks = pgTable(
-  'document_chunks',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    orgId: text('org_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
-    documentId: text('document_id')
-      .notNull()
-      .references(() => documents.id, { onDelete: 'cascade' }),
-    page: integer('page').notNull(),
-    idx: integer('idx').notNull().default(0),
-    content: text('content').notNull(),
-    tsv: tsvector('tsv').generatedAlwaysAs(sql`to_tsvector('english', content)`)
-  },
-  t => [index('chunks_doc_idx').on(t.documentId, t.page, t.idx), index('chunks_tsv_idx').using('gin', t.tsv)]
-);
-
-/** Per-organization daily AI usage, for limits and billing. day is YYYY-MM-DD (UTC). */
-export const aiUsage = pgTable(
-  'ai_usage',
-  {
-    orgId: text('org_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
-    day: text('day').notNull(),
-    questions: integer('questions').notNull().default(0),
-    inputTokens: integer('input_tokens').notNull().default(0),
-    outputTokens: integer('output_tokens').notNull().default(0)
-  },
-  t => [primaryKey({ columns: [t.orgId, t.day] })]
 );
 
 /** Outgoing webhooks. The secret signs every delivery (HMAC-SHA256). */

@@ -35,13 +35,6 @@ export const analyticsLimiter = limiter({
   message: 'Too many analytics events.'
 });
 
-/** AI chat: 30 questions per minute per IP. */
-export const chatLimiter = limiter({
-  windowMs: 60 * 1000,
-  limit: 30,
-  message: 'Too many questions. Please slow down.'
-});
-
 /** Everything under /api: 1000 requests per minute per IP. */
 export const apiLimiter = limiter({
   windowMs: 60 * 1000,

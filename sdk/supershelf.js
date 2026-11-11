@@ -195,10 +195,6 @@
       this.sendAction('search', { query });
     }
 
-    toggleAiChat() {
-      this.sendAction('toggle_ai_chat');
-    }
-
     destroy() {
       window.removeEventListener('message', this.messageHandler);
       if (this.cleanupSecurityListeners) {

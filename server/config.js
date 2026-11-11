@@ -90,21 +90,6 @@ export const config = Object.freeze({
   /** Run the background job worker inside the API process (default on). */
   runWorker: bool(process.env.RUN_WORKER, true),
 
-  /**
-   * AI chat. Without credentials (ANTHROPIC_API_KEY, or ANTHROPIC_AUTH_TOKEN) the assistant
-   * falls back to showing the most relevant passages instead of generating an answer.
-   */
-  ai: Object.freeze({
-    enabled: Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
-    model: process.env.AI_MODEL || 'claude-opus-5-5',
-    effort: process.env.AI_EFFORT || 'low',
-    maxOutputTokens: parseInt(process.env.AI_MAX_OUTPUT_TOKENS || '1500', 10),
-    /** Questions per organization per UTC day. 0 = unlimited. */
-    dailyQuestionLimit: parseInt(process.env.AI_DAILY_QUESTION_LIMIT || '500', 10),
-    /** Server-side refusal fallback. Turn off on Bedrock / Vertex / Foundry, which do not support it. */
-    fallbacks: bool(process.env.AI_FALLBACKS, true)
-  }),
-
   /** Allow webhooks to target localhost / private networks (development only). */
   allowPrivateWebhookTargets: bool(process.env.ALLOW_PRIVATE_WEBHOOK_TARGETS, !isProduction),
 

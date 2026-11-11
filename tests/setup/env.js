@@ -27,8 +27,6 @@ Object.assign(process.env, {
   PGLITE_DIR: 'memory://',
   STORAGE_DRIVER: 'local',
   DISABLE_RATE_LIMITS: 'true',
-  ANTHROPIC_API_KEY: '',
-  ANTHROPIC_AUTH_TOKEN: '',
   LOG_LEVEL: 'silent'
 });
 

@@ -54,21 +54,13 @@ describe('access rules', () => {
     expect((await call(app, 'GET', '/api/v1/apikeys', { cookie: memberCookie })).status).toBe(403);
   });
 
-  it('requires a token for chat on a private document', async () => {
-    const anon = await call(app, 'POST', '/api/v1/chat', { body: { documentId: SEC_DOC, question: 'summary?' } });
-    expect(anon.status).toBe(403);
-    const wrong = await call(app, 'POST', '/api/v1/chat', {
-      body: {
-        documentId: SEC_DOC,
-        question: 'summary?',
-        token: TokenService.generateToken({ documentId: 'some_other_doc' })
-      }
-    });
-    expect(wrong.status).toBe(403);
-    const ok = await call(app, 'POST', '/api/v1/chat', {
-      body: { documentId: SEC_DOC, question: 'summary?', token: TokenService.generateToken({ documentId: SEC_DOC }) }
-    });
-    expect(ok.status).toBe(200);
+  it('no longer exposes the removed AI chat endpoints', async () => {
+    for (const url of ['/api/v1/chat', '/api/v1/chat/stream']) {
+      const res = await call(app, 'POST', url, {
+        body: { documentId: SEC_DOC, question: 'summary?', token: TokenService.generateToken({ documentId: SEC_DOC }) }
+      });
+      expect(res.status, url).toBe(404);
+    }
   });
 
   it('validates lead and analytics input', async () => {

@@ -3,7 +3,6 @@ import { pdfjsLib } from '../../lib/pdfWorker';
 import ViewerToolbar from './ViewerToolbar';
 import WatermarkOverlay from './WatermarkOverlay';
 import LeadCaptureGate from './LeadCaptureGate';
-import AIChatDrawer from './AIChatDrawer';
 import { fetchDocument, getViewUrl, getDownloadUrl, reportAnalyticsEvent } from '../../lib/api';
 import { Lock, FileText, Shield } from 'lucide-react';
 
@@ -37,7 +36,6 @@ export default function SuperShelfViewer({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchMatches, setSearchMatches] = useState([]);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
-  const [isAiChatOpen, setIsAiChatOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Anti-Screen Capture DRM Shield State: cleanly blurs document canvas on Win+Shift+S / PrintScreen
@@ -744,8 +742,6 @@ export default function SuperShelfViewer({
       } else if (action === 'search' && data.query) {
         setShowSearch(true);
         handleSearch(data.query);
-      } else if (action === 'toggle_ai_chat') {
-        setIsAiChatOpen(open => !open);
       } else if (action === 'restrict_screen_capture') {
         blurDocument(true);
       } else if (action === 'unblur_screen_capture') {
@@ -862,8 +858,6 @@ export default function SuperShelfViewer({
         onSearchChange={handleSearch}
         onSearchNext={searchNext}
         onSearchPrev={searchPrev}
-        onToggleAiChat={() => setIsAiChatOpen(!isAiChatOpen)}
-        isAiChatOpen={isAiChatOpen}
         onToggleFullscreen={toggleFullscreen}
         isFullscreen={isFullscreen}
         onToggleDarkMode={() => setDarkMode(!darkMode)}
@@ -1031,16 +1025,6 @@ export default function SuperShelfViewer({
             />
           )}
         </div>
-
-        {/* AI "Chat with PDF" Drawer */}
-        <AIChatDrawer
-          documentId={documentId}
-          token={token}
-          documentTitle={docMeta?.title}
-          isOpen={isAiChatOpen}
-          onClose={() => setIsAiChatOpen(false)}
-          onJumpToPage={p => setCurrentPage(p)}
-        />
       </div>
     </div>
   );

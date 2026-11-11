@@ -11,7 +11,6 @@ import { drain, enqueue, registerJob } from '../../server/jobs/queue.js';
 import { sessions } from '../../server/services/container.js';
 import { TokenService } from '../../server/services/tokenService.js';
 import { PdfService } from '../../server/services/pdfService.js';
-import { DocumentAssistant } from '../../server/services/aiService.js';
 import { PasswordHasher } from '../../server/services/passwordHasher.js';
 import { call } from '../helpers/http.js';
 
@@ -105,7 +104,7 @@ describe('viewing tokens (HMAC-SHA256)', () => {
   });
 });
 
-describe('leads, analytics and the assistant', () => {
+describe('leads and analytics', () => {
   it('stores captured leads', async () => {
     const secDoc = await documents.getDocument(defaultOrg.id, SEC_DOC);
     const lead = await leadsRepo.createLead({
@@ -143,16 +142,6 @@ describe('leads, analytics and the assistant', () => {
     const summary = await analytics.orgSummary(defaultOrg.id);
     expect(summary.totalDocuments).toBeGreaterThanOrEqual(3);
     expect(summary.totalLeads).toBeGreaterThanOrEqual(5);
-  });
-
-  it('answers with page citations when no model is configured', async () => {
-    const doc = await documents.getDocument(defaultOrg.id, SEC_DOC);
-    const res = await new DocumentAssistant({ llm: null, dailyQuestionLimit: 0 }).answer({
-      doc,
-      question: 'How does token security work and what is the signature model?'
-    });
-    expect(res.answer.length).toBeGreaterThan(50);
-    expect(res.citations.length).toBeGreaterThan(0);
   });
 });
 

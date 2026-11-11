@@ -61,12 +61,6 @@
           >
             🔍 Search "Zero-Trust"
           </button>
-          <button
-            id="btn-ai"
-            class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-semibold shadow transition"
-          >
-            ✨ Toggle AI Chat
-          </button>
         </div>
       </div>
 
@@ -129,7 +123,6 @@
             document.getElementById('btn-next').addEventListener('click', () => viewer.nextPage());
             document.getElementById('btn-page2').addEventListener('click', () => viewer.setPage(2));
             document.getElementById('btn-search').addEventListener('click', () => viewer.search('Zero-Trust'));
-            document.getElementById('btn-ai').addEventListener('click', () => viewer.toggleAiChat());
           })
           .catch(function (err) {
             console.error('SuperShelf initialization failed:', err);
