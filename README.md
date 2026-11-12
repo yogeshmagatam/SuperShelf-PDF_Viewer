@@ -155,6 +155,12 @@ Staging deploys on every merge to `main`; production deploys from `vX.Y.Z` tags,
 
 Sentry (API and browser), `/api/health` readiness checks, Prometheus `/metrics`, a Grafana dashboard and alert rules are set up in [docs/MONITORING.md](docs/MONITORING.md). Runbooks: [incident response](docs/runbooks/incident-response.md), [rotating secrets](docs/runbooks/rotating-secrets.md) and [restoring backups](docs/runbooks/restoring-backups.md).
 
+### 8. Launch: legal, billing, load and security tests
+
+Sign-up with Terms and DPA acceptance, consent on lead forms, per-organization data export and deletion, retention limits, plans with limits and Stripe or Razorpay billing, k6 load tests and ZAP scans.
+**Start with the [documentation index](docs/README.md)**: [getting started](docs/GETTING-STARTED.md), [architecture](docs/ARCHITECTURE.md), [costing (AWS and domain)](docs/COSTING.md),
+[launch checklist](docs/LAUNCH-CHECKLIST.md), [customer onboarding](docs/ONBOARDING.md).
+
 ---
 
 ## 🔐 How Token Security Works

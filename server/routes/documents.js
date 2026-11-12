@@ -11,6 +11,7 @@ import { TokenService } from '../services/tokenService.js';
 import { requireAdmin, requireAccess, resolveCaller } from './auth.js';
 import { audit } from '../services/audit.js';
 import { validateBody } from '../http/validate.js';
+import { assertWithinPlan } from '../billing/limits.js';
 
 const router = express.Router();
 
@@ -175,6 +176,9 @@ router.post('/', requireAdmin, upload.single('file'), async (req, res, next) => 
     if (!PdfService.looksLikePdf(req.file.buffer)) {
       return res.status(400).json({ success: false, error: 'The uploaded file is not a valid PDF' });
     }
+
+    // Plan limits: refuse before anything is stored (the error is a 402 with the limit that was hit).
+    await assertWithinPlan(req.orgId, { documents: 1, storageBytes: req.file.size });
 
     const body = req.body || {};
     const title = String(body.title || req.file.originalname.replace(/\.pdf$/i, ''))

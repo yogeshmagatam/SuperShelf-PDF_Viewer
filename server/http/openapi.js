@@ -38,6 +38,7 @@ export function buildOpenApi(serverUrl = '/') {
       { name: 'Analytics' },
       { name: 'Organization' },
       { name: 'Webhooks' },
+      { name: 'Billing' },
       { name: 'Auth' }
     ],
     components: {
@@ -221,10 +222,11 @@ export function buildOpenApi(serverUrl = '/') {
           summary: 'Submit a lead from the viewer gate (public, rate limited)',
           requestBody: body({
             type: 'object',
-            required: ['documentId', 'email'],
+            required: ['documentId', 'email', 'consent'],
             properties: {
               documentId: { type: 'string' },
               email: { type: 'string' },
+              consent: { type: 'boolean', enum: [true], description: 'The reader agreed to share their details' },
               name: { type: 'string' },
               company: { type: 'string' },
               role: { type: 'string' },
@@ -233,7 +235,11 @@ export function buildOpenApi(serverUrl = '/') {
           }),
           responses: {
             201: ok('Created'),
-            ...errors([400, 'Invalid email'], [404, 'Document not found'], [429, 'Too many submissions'])
+            ...errors(
+              [400, 'Invalid email, or consent not given'],
+              [404, 'Document not found'],
+              [429, 'Too many submissions']
+            )
           }
         },
         get: {
@@ -242,6 +248,22 @@ export function buildOpenApi(serverUrl = '/') {
           security: [{ Session: [] }],
           parameters: [{ name: 'documentId', in: 'query', schema: { type: 'string' } }],
           responses: { 200: ok('Leads') }
+        },
+        delete: {
+          tags: ['Leads'],
+          summary: 'Erase everything one person submitted, by email (admins). For data-subject requests',
+          security: [{ Session: [] }],
+          parameters: [{ name: 'email', in: 'query', required: true, schema: { type: 'string' } }],
+          responses: { 200: ok('`{ removed }`'), ...errors([400, 'Missing email']) }
+        }
+      },
+      '/api/v1/leads/{id}': {
+        delete: {
+          tags: ['Leads'],
+          summary: 'Erase one lead (admins)',
+          security: [{ Session: [] }],
+          parameters: [idParam()],
+          responses: { 200: ok('Erased'), ...errors([404, 'Lead not found']) }
         }
       },
       '/api/v1/leads/export': {
@@ -361,6 +383,80 @@ export function buildOpenApi(serverUrl = '/') {
           responses: { 200: ok('Entries, and `next` for the following page') }
         }
       },
+      '/api/v1/org/export': {
+        get: {
+          tags: ['Organization'],
+          summary:
+            'Download all organization data as a ZIP: documents, leads, analytics, members, log (admins; 5 per hour)',
+          security: [{ Session: [] }],
+          responses: {
+            200: { description: 'application/zip' },
+            ...errors([401, 'Not signed in'], [429, 'Too many exports'])
+          }
+        }
+      },
+      '/api/v1/org/deletion': {
+        post: {
+          tags: ['Organization'],
+          summary: 'Schedule erasure of the whole organization after a grace period, or immediately (admins)',
+          security: [{ Session: [] }],
+          requestBody: body({
+            type: 'object',
+            required: ['confirm'],
+            properties: {
+              confirm: { type: 'string', description: 'The exact organization name' },
+              immediate: { type: 'boolean', description: 'Skip the grace period' }
+            }
+          }),
+          responses: { 202: ok('Scheduled'), ...errors([400, 'Confirmation does not match']) }
+        },
+        delete: {
+          tags: ['Organization'],
+          summary: 'Cancel a scheduled deletion (admins)',
+          security: [{ Session: [] }],
+          responses: { 200: ok('Cancelled') }
+        }
+      },
+      '/api/v1/billing': {
+        get: {
+          tags: ['Billing'],
+          summary: 'Current plan, limits, usage and available plans (admins)',
+          security: [{ Session: [] }],
+          responses: { 200: ok('Billing state') }
+        }
+      },
+      '/api/v1/billing/checkout': {
+        post: {
+          tags: ['Billing'],
+          summary: 'Start a subscription (returns a payment page URL) or switch plan (admins)',
+          security: [{ Session: [] }],
+          requestBody: body({
+            type: 'object',
+            required: ['plan'],
+            properties: { plan: { type: 'string', enum: ['starter', 'pro', 'business'] } }
+          }),
+          responses: {
+            200: ok('`{ url }` or `{ changed: true }`'),
+            ...errors([409, 'Already on this plan'], [503, 'Billing not enabled'])
+          }
+        }
+      },
+      '/api/v1/billing/portal': {
+        post: {
+          tags: ['Billing'],
+          summary: 'Open the billing portal of the payment provider (Stripe) (admins)',
+          security: [{ Session: [] }],
+          responses: { 200: ok('`{ url }`'), ...errors([400, 'No portal for this provider']) }
+        }
+      },
+      '/api/v1/billing/cancel': {
+        post: {
+          tags: ['Billing'],
+          summary: 'Stop renewal at the end of the period (Razorpay) (admins)',
+          security: [{ Session: [] }],
+          responses: { 200: ok('Cancelled'), ...errors([400, 'Use the portal'], [409, 'No subscription']) }
+        }
+      },
       '/api/v1/webhooks': {
         get: {
           tags: ['Webhooks'],
@@ -417,6 +513,33 @@ export function buildOpenApi(serverUrl = '/') {
           summary: 'Recent delivery attempts (admins)',
           security: [{ Session: [] }],
           responses: { 200: ok('Deliveries') }
+        }
+      },
+      '/api/v1/auth/signup': {
+        post: {
+          tags: ['Auth'],
+          security: [],
+          summary: 'Create an organization and its first admin (when self-signup is enabled)',
+          requestBody: body({
+            type: 'object',
+            required: ['name', 'email', 'password', 'organizationName', 'acceptTerms'],
+            properties: {
+              name: { type: 'string' },
+              email: { type: 'string' },
+              password: { type: 'string', minLength: 12 },
+              organizationName: { type: 'string' },
+              acceptTerms: { type: 'boolean', enum: [true] }
+            }
+          }),
+          responses: {
+            201: ok('Created and signed in'),
+            ...errors(
+              [400, 'Invalid input'],
+              [403, 'Self-signup is disabled'],
+              [409, 'Email already registered'],
+              [429, 'Too many attempts']
+            )
+          }
         }
       },
       '/api/v1/auth/login': {

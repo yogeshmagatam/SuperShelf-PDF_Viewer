@@ -36,6 +36,12 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } }
   },
 
+  // k6 load tests run in k6's own runtime, which provides these globals.
+  {
+    files: ['tests/load/**/*.js'],
+    languageOptions: { globals: { ...globals.node, __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' } }
+  },
+
   // Plain browser scripts: the embeddable SDK, the LMS front end and the demo page.
   {
     files: ['sdk/**/*.js', 'lms/app.js'],

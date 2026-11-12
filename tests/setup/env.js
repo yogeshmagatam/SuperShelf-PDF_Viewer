@@ -25,6 +25,8 @@ Object.assign(process.env, {
   SEED_DEMO_DATA: 'true',
   DATABASE_URL: '',
   REDIS_URL: '',
+  SELF_SIGNUP_ENABLED: 'false',
+  BILLING_PROVIDER: '',
   SENTRY_DSN: '',
   CLIENT_SENTRY_DSN: 'https://public@o0.ingest.sentry.io/1',
   METRICS_TOKEN: 'test-metrics-token-0123456789abcdef',

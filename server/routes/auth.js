@@ -5,7 +5,11 @@ import { sessions, authService, googleAuthVerifier } from '../services/container
 import { findApiKey } from '../repos/apiKeys.js';
 import { audit } from '../services/audit.js';
 import { validateBody } from '../http/validate.js';
-import { authLimiter } from '../http/rateLimits.js';
+import { authLimiter, signupLimiter } from '../http/rateLimits.js';
+import * as usersRepo from '../repos/users.js';
+import * as orgsRepo from '../repos/orgs.js';
+import { PasswordHasher } from '../services/passwordHasher.js';
+import { Email } from '../domain/email.js';
 
 const router = express.Router();
 
@@ -154,17 +158,73 @@ const googleSchema = z.object({
   rememberMe: z.boolean().optional()
 });
 
-// POST /api/v1/auth/signup — public registration is disabled.
-router.post('/signup', (req, res) => {
+const signupSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().min(3).max(254),
+  password: z.string().min(12, 'Use at least 12 characters.').max(512),
+  organizationName: z.string().trim().min(2).max(120),
+  // Accepting the Terms of Service, Privacy Policy and Data Processing Addendum is recorded with a version.
+  acceptTerms: z.literal(true, { error: 'You must accept the Terms of Service and the Data Processing Addendum.' })
+});
+
+// POST /api/v1/auth/signup — create an organization and its first admin (when self-signup is enabled).
+const signupEnabled = (req, res, next) => {
+  if (config.selfSignup) return next();
   res.status(403).json({
     success: false,
     error: 'Public registration is disabled. Please contact your administrator for account access.'
   });
+};
+
+router.post('/signup', signupLimiter, signupEnabled, validateBody(signupSchema), async (req, res) => {
+  try {
+    let email;
+    try {
+      email = new Email(req.body.email).value;
+    } catch {
+      return res.status(400).json({ success: false, error: 'Please enter a valid email address' });
+    }
+    if (await usersRepo.getUserByEmail(email)) {
+      return res
+        .status(409)
+        .json({ success: false, error: 'An account with this email already exists. Sign in instead.' });
+    }
+
+    const user = await usersRepo.createUser({
+      email,
+      name: req.body.name,
+      passwordHash: await PasswordHasher.hash(req.body.password),
+      provider: 'password'
+    });
+    const org = await orgsRepo.createOrg(req.body.organizationName, undefined, {
+      termsVersion: config.legal.version,
+      termsAcceptedAt: new Date()
+    });
+    await orgsRepo.setMembership(org.id, user.id, 'admin');
+
+    const result = await authService.loginWithPassword(email, req.body.password, { remember: true });
+    setSessionCookie(res, result);
+    await audit(req, 'org.signup', {
+      actor: result.user,
+      orgId: org.id,
+      targetType: 'organization',
+      targetId: org.id,
+      meta: { termsVersion: config.legal.version }
+    });
+    res.status(201).json({ success: true, user: result.user });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Could not create the account. Please try again.' });
+  }
 });
 
 // GET /api/v1/auth/config — what sign-in options the server offers.
 router.get('/config', (req, res) => {
-  res.json({ success: true, googleClientId: googleAuthVerifier.enabled ? config.googleClientId : null });
+  res.json({
+    success: true,
+    googleClientId: googleAuthVerifier.enabled ? config.googleClientId : null,
+    selfSignup: config.selfSignup,
+    legalVersion: config.legal.version
+  });
 });
 
 // POST /api/v1/auth/google

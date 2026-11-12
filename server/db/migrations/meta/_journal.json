@@ -22,6 +22,20 @@
       "when": 1794374013121,
       "tag": "0002_remove_ai_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794461603757,
+      "tag": "0003_phase7_launch",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794461777297,
+      "tag": "0004_erasure_log",
+      "breakpoints": true
     }
   ]
 }

@@ -47,6 +47,8 @@ WORKDIR /app
 COPY --from=server-deps --chown=node:node /build/server/node_modules ./server/node_modules
 COPY --chown=node:node server/ ./server/
 COPY --chown=node:node sdk/ ./sdk/
+# Terms, Privacy Policy and DPA served at /legal
+COPY --chown=node:node legal/ ./legal/
 COPY --from=client-build --chown=node:node /build/client/dist ./client/dist
 
 # Only used for local storage / PGlite outside production; production uses Postgres and S3/R2.

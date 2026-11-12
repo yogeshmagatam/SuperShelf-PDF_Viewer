@@ -66,3 +66,17 @@ export const apiLimiter = limiter('api', {
   limit: 1000,
   message: 'Too many requests.'
 });
+
+/** Full organization data export: heavy, so 5 per hour per IP. */
+export const exportLimiter = limiter('export', {
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: 'Too many export requests. Please try again in an hour.'
+});
+
+/** Self-service sign-up: 10 per hour per IP. */
+export const signupLimiter = limiter('signup', {
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  message: 'Too many sign-up attempts. Please try again later.'
+});

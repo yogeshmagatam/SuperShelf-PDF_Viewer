@@ -189,6 +189,27 @@ async function jsonRequest(method, path, body, fallbackError) {
   return data;
 }
 
+// Sign-up, billing, data export and erasure
+export const fetchAuthConfig = () =>
+  jsonRequest('GET', '/auth/config', undefined, 'Failed to load sign-in options').catch(() => ({ selfSignup: false }));
+export const signupUser = body =>
+  jsonRequest('POST', '/auth/signup', body, 'Could not create the account').then(d => d.user);
+export const fetchBilling = () => jsonRequest('GET', '/billing', undefined, 'Failed to load billing');
+export const startCheckout = plan => jsonRequest('POST', '/billing/checkout', { plan }, 'Could not start checkout');
+export const openBillingPortal = () =>
+  jsonRequest('POST', '/billing/portal', undefined, 'Could not open the billing portal');
+export const cancelSubscription = () => jsonRequest('POST', '/billing/cancel', undefined, 'Could not cancel the plan');
+export const fetchOrganization = () =>
+  jsonRequest('GET', '/org', undefined, 'Failed to load the organization').then(d => d.organization);
+export const requestOrgDeletion = (confirm, immediate) =>
+  jsonRequest('POST', '/org/deletion', { confirm, immediate }, 'Could not schedule the deletion');
+export const cancelOrgDeletion = () =>
+  jsonRequest('DELETE', '/org/deletion', undefined, 'Could not cancel the deletion');
+export const eraseLeadsByEmail = email =>
+  jsonRequest('DELETE', `/leads?email=${encodeURIComponent(email)}`, undefined, 'Could not erase the leads');
+/** A plain link: the browser downloads the ZIP using the session cookie. */
+export const ORG_EXPORT_URL = `${API_BASE}/org/export`;
+
 // Team
 export const fetchMembers = () =>
   jsonRequest('GET', '/org/members', undefined, 'Failed to load members').then(d => d.members);

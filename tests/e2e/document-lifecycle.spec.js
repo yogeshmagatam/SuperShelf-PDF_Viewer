@@ -121,6 +121,8 @@ test('login → upload → embed → view → lead capture', async ({ page, cont
     await viewer.getByPlaceholder('alex@company.com').fill(VISITOR.email);
     await viewer.getByPlaceholder('Acme Corp').fill(VISITOR.company);
     await viewer.getByPlaceholder('CTO / Engineer').fill(VISITOR.role);
+    // Consent is required before details are sent (GDPR / DPDP Act).
+    await viewer.getByRole('checkbox').check();
 
     const captured = host.waitForResponse(r => r.url().endsWith('/api/v1/leads') && r.request().method() === 'POST');
     await viewer.getByRole('button', { name: /continue reading/i }).click();

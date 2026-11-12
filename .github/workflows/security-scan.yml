@@ -1,0 +1,83 @@
+# OWASP ZAP scans of STAGING, weekly and on demand. Never point this at production.
+#
+# - Baseline: passive scan of the dashboard and public pages (headers, cookies, information leaks).
+# - API scan: actively tests every endpoint in the OpenAPI spec (/api/v1/openapi.json) with the
+#   API key below. Active scanning sends attack payloads and creates junk data, so it is staging only.
+#
+# Per GitHub environment "staging":
+#   var    PUBLIC_URL        e.g. https://app.staging.supershelf.example
+#   secret ZAP_API_KEY       an API key of a throwaway staging organization (scopes: documents:read, tokens:create)
+#
+# Results are uploaded as artifacts (HTML, JSON, Markdown). Rules to ignore or downgrade are in .zap/rules.tsv,
+# each with a reason. Triage: docs/security/ZAP-AND-PENTEST.md.
+name: Security scan (ZAP)
+
+on:
+  schedule:
+    - cron: '30 2 * * 1' # Mondays 02:30 UTC
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Base URL to scan (leave empty for the staging PUBLIC_URL)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: Baseline (passive)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve target
+        id: target
+        env:
+          INPUT: ${{ inputs.target }}
+          STAGING: ${{ vars.PUBLIC_URL }}
+        run: |
+          url="${INPUT:-$STAGING}"
+          if [ -z "$url" ]; then echo "::error::Set the PUBLIC_URL variable of the staging environment, or pass a target"; exit 1; fi
+          case "$url" in https://*) ;; *) echo "::error::Target must be https"; exit 1;; esac
+          echo "url=${url%/}" >> "$GITHUB_OUTPUT"
+      - name: ZAP baseline scan
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ steps.target.outputs.url }}
+          rules_file_name: .zap/rules.tsv
+          cmd_options: '-a -I' # -I: warnings do not fail the run; rules marked FAIL in .zap/rules.tsv do
+          allow_issue_writing: false
+          fail_action: true
+          artifact_name: zap-baseline
+
+  api:
+    name: API scan (active)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve target
+        id: target
+        env:
+          INPUT: ${{ inputs.target }}
+          STAGING: ${{ vars.PUBLIC_URL }}
+        run: |
+          url="${INPUT:-$STAGING}"
+          if [ -z "$url" ]; then echo "::error::Set the PUBLIC_URL variable of the staging environment, or pass a target"; exit 1; fi
+          case "$url" in https://*) ;; *) echo "::error::Target must be https"; exit 1;; esac
+          echo "url=${url%/}" >> "$GITHUB_OUTPUT"
+      - name: ZAP API scan (OpenAPI)
+        uses: zaproxy/action-api-scan@v0.9.0
+        with:
+          target: ${{ steps.target.outputs.url }}/api/v1/openapi.json
+          format: openapi
+          rules_file_name: .zap/rules.tsv
+          # Sends the key as a header on every request so authenticated endpoints are exercised too.
+          cmd_options: '-I -z "-config replacer.full_list(0).description=apikey -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=X-API-Key -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=${{ secrets.ZAP_API_KEY }}"'
+          allow_issue_writing: false
+          fail_action: true
+          artifact_name: zap-api

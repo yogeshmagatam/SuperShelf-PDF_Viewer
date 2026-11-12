@@ -5,6 +5,7 @@ import AnalyticsView from './components/Dashboard/AnalyticsView';
 import LeadsView from './components/Dashboard/LeadsView';
 import DeveloperHub from './components/Dashboard/DeveloperHub';
 import TeamView from './components/Dashboard/TeamView';
+import AccountView from './components/Dashboard/AccountView';
 import DocumentUploadModal from './components/Dashboard/DocumentUploadModal';
 import DocumentSettingsModal from './components/Dashboard/DocumentSettingsModal';
 import SuperShelfViewer from './components/Viewer/SuperShelfViewer';
@@ -198,6 +199,8 @@ export default function App() {
             {activeTab === 'leads' && <LeadsView documents={documents} />}
 
             {activeTab === 'team' && user?.role === 'admin' && <TeamView user={user} />}
+
+            {activeTab === 'account' && user?.role === 'admin' && <AccountView user={user} />}
 
             {activeTab === 'developer' && (
               <DeveloperHub

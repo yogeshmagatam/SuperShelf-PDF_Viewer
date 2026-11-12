@@ -30,7 +30,7 @@ export async function bootstrap({ log = console } = {}) {
 
   if (config.adminEmail && config.adminPassword) {
     let org = await orgsRepo.getDefaultOrg();
-    if (!org) org = await orgsRepo.createOrg(config.defaultOrgName);
+    if (!org) org = await orgsRepo.createOrg(config.defaultOrgName, undefined, { plan: 'internal' });
 
     let admin = await usersRepo.getUserByEmail(config.adminEmail);
     if (!admin) {

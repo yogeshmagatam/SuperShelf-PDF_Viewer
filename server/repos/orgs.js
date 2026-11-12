@@ -5,9 +5,51 @@ import { newId } from '../db/ids.js';
 
 export const ORG_ROLES = Object.freeze(['admin', 'member']);
 
-export async function createOrg(name, id = newId('org')) {
-  const [org] = await db.insert(organizations).values({ id, name }).returning();
+/** `extra` can set columns such as plan ('internal' for the operator's own organization). */
+export async function createOrg(name, id = newId('org'), extra = {}) {
+  const [org] = await db
+    .insert(organizations)
+    .values({ ...extra, id, name })
+    .returning();
   return org;
+}
+
+/** Plan, billing and legal state of an organization. Only the listed fields can be changed. */
+const ORG_PATCHABLE = [
+  'plan',
+  'billingStatus',
+  'billingProvider',
+  'billingCustomerId',
+  'billingSubscriptionId',
+  'billingPeriodEnd',
+  'termsVersion',
+  'termsAcceptedAt',
+  'deletionRequestedAt',
+  'deletionScheduledFor'
+];
+
+export async function updateOrg(id, patch) {
+  const set = {};
+  for (const k of ORG_PATCHABLE) if (patch[k] !== undefined) set[k] = patch[k];
+  if (!Object.keys(set).length) return getOrg(id);
+  const [org] = await db.update(organizations).set(set).where(eq(organizations.id, id)).returning();
+  return org || null;
+}
+
+export async function findOrgBySubscription(provider, subscriptionId) {
+  const [org] = await db
+    .select()
+    .from(organizations)
+    .where(and(eq(organizations.billingProvider, provider), eq(organizations.billingSubscriptionId, subscriptionId)));
+  return org || null;
+}
+
+export async function findOrgByCustomer(provider, customerId) {
+  const [org] = await db
+    .select()
+    .from(organizations)
+    .where(and(eq(organizations.billingProvider, provider), eq(organizations.billingCustomerId, customerId)));
+  return org || null;
 }
 
 /** The oldest organization: where bootstrap admins and domain sign-ups land. */

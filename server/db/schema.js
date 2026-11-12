@@ -17,7 +17,30 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 export const organizations = pgTable('organizations', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** Subscription plan key from billing/plans.js: 'free', 'starter', 'pro', 'business'. */
+  plan: text('plan').notNull().default('free'),
+  /** 'none' (never subscribed), 'active', 'past_due', 'canceled'. */
+  billingStatus: text('billing_status').notNull().default('none'),
+  /** 'stripe' or 'razorpay'. */
+  billingProvider: text('billing_provider'),
+  billingCustomerId: text('billing_customer_id'),
+  billingSubscriptionId: text('billing_subscription_id'),
+  billingPeriodEnd: timestamp('billing_period_end', { withTimezone: true }),
+  /** Version of the Terms and DPA the organization accepted, and when. */
+  termsVersion: text('terms_version'),
+  termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+  /** Set when an admin asks for deletion; the data is purged at deletionScheduledFor. */
+  deletionRequestedAt: timestamp('deletion_requested_at', { withTimezone: true }),
+  deletionScheduledFor: timestamp('deletion_scheduled_for', { withTimezone: true }),
   createdAt: createdAt()
+});
+
+/** Payment-provider webhook events already processed, so a redelivery is ignored. */
+export const billingEvents = pgTable('billing_events', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull(),
+  type: text('type').notNull(),
+  receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow()
 });
 
 export const users = pgTable(
@@ -136,6 +159,9 @@ export const leads = pgTable(
     company: text('company').notNull().default(''),
     role: text('role').notNull().default(''),
     capturedAtPage: integer('captured_at_page').notNull().default(1),
+    /** The visitor ticked the consent box for this capture, and under which notice version. */
+    consentAt: timestamp('consent_at', { withTimezone: true }),
+    consentVersion: text('consent_version'),
     createdAt: createdAt()
   },
   t => [index('leads_org_idx').on(t.orgId, t.createdAt), index('leads_doc_idx').on(t.documentId)]
@@ -222,6 +248,18 @@ export const auditLog = pgTable(
   },
   t => [index('audit_org_idx').on(t.orgId, t.createdAt)]
 );
+
+/**
+ * Proof that an organization was erased, kept after the organization itself is gone. It holds
+ * no personal data: an id, timestamps and counts.
+ */
+export const erasureLog = pgTable('erasure_log', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  orgId: text('org_id').notNull(),
+  requestedAt: timestamp('requested_at', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
+  details: jsonb('details').notNull().default({})
+});
 
 /** Durable job queue, consumed with SELECT ... FOR UPDATE SKIP LOCKED. */
 export const jobs = pgTable(

@@ -129,6 +129,64 @@ export const config = Object.freeze({
   /** Give up on a dependency check (database, storage, Redis) in /api/health after this long. */
   healthCheckTimeoutMs: parseInt(process.env.HEALTH_CHECK_TIMEOUT_MS || '3000', 10),
 
+  /** Public URL of the dashboard, used for billing redirects and links in legal pages. */
+  appUrl: (process.env.APP_URL || `http://localhost:${process.env.PORT || '4000'}`).replace(/\/+$/, ''),
+
+  /**
+   * Let visitors create their own organization (POST /api/v1/auth/signup). Off by default in
+   * production until email verification and abuse controls are in place (docs/LAUNCH-CHECKLIST.md).
+   */
+  selfSignup: bool(process.env.SELF_SIGNUP_ENABLED, !isProduction),
+
+  /** Payment provider: "stripe", "razorpay", or empty (billing disabled, everyone on their current plan). */
+  billing: Object.freeze({
+    provider: (process.env.BILLING_PROVIDER || '').toLowerCase(),
+    stripe: Object.freeze({
+      secretKey: process.env.STRIPE_SECRET_KEY || '',
+      webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+      /** Stripe Price IDs per paid plan. */
+      prices: Object.freeze({
+        starter: process.env.STRIPE_PRICE_STARTER || '',
+        pro: process.env.STRIPE_PRICE_PRO || '',
+        business: process.env.STRIPE_PRICE_BUSINESS || ''
+      })
+    }),
+    razorpay: Object.freeze({
+      keyId: process.env.RAZORPAY_KEY_ID || '',
+      keySecret: process.env.RAZORPAY_KEY_SECRET || '',
+      webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+      /** Razorpay Plan IDs per paid plan. */
+      plans: Object.freeze({
+        starter: process.env.RAZORPAY_PLAN_STARTER || '',
+        pro: process.env.RAZORPAY_PLAN_PRO || '',
+        business: process.env.RAZORPAY_PLAN_BUSINESS || ''
+      })
+    })
+  }),
+
+  /** Who the legal pages in /legal name. Filled into the templates at request time. */
+  legal: Object.freeze({
+    version: process.env.LEGAL_VERSION || '2026-11-12',
+    /** Set LEGAL_REVIEWED=true once a lawyer has approved the texts in /legal; until then pages say DRAFT. */
+    reviewed: bool(process.env.LEGAL_REVIEWED, false),
+    companyName: process.env.LEGAL_COMPANY_NAME || '',
+    companyAddress: process.env.LEGAL_COMPANY_ADDRESS || '',
+    contactEmail: process.env.LEGAL_CONTACT_EMAIL || '',
+    grievanceOfficerName: process.env.LEGAL_GRIEVANCE_OFFICER_NAME || '',
+    grievanceOfficerEmail: process.env.LEGAL_GRIEVANCE_OFFICER_EMAIL || '',
+    governingLaw: process.env.LEGAL_GOVERNING_LAW || 'India',
+    jurisdictionCity: process.env.LEGAL_JURISDICTION_CITY || ''
+  }),
+
+  /** Data retention. 0 keeps the data until the organization deletes it. */
+  retention: Object.freeze({
+    analyticsDays: parseInt(process.env.ANALYTICS_RETENTION_DAYS || '730', 10),
+    auditDays: parseInt(process.env.AUDIT_RETENTION_DAYS || '730', 10),
+    leadDays: parseInt(process.env.LEAD_RETENTION_DAYS || '0', 10),
+    /** Days between an admin asking to delete the organization and the data being erased. */
+    orgDeletionGraceDays: parseInt(process.env.ORG_DELETION_GRACE_DAYS || '14', 10)
+  }),
+
   logLevel: process.env.LOG_LEVEL || (NODE_ENV === 'test' ? 'silent' : 'info')
 });
 
@@ -139,6 +197,21 @@ export function validateConfig() {
   }
   if (config.previousViewerTokenSecrets.some(k => k.length < 32)) {
     problems.push('SUPERSHELF_SECRET_KEY_PREVIOUS entries must each be at least 32 characters.');
+  }
+  const { provider, stripe, razorpay } = config.billing;
+  if (provider && !['stripe', 'razorpay'].includes(provider)) {
+    problems.push('BILLING_PROVIDER must be "stripe" or "razorpay".');
+  }
+  if (provider === 'stripe' && (!stripe.secretKey || !stripe.webhookSecret)) {
+    problems.push('BILLING_PROVIDER=stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.');
+  }
+  if (provider === 'razorpay' && (!razorpay.keyId || !razorpay.keySecret || !razorpay.webhookSecret)) {
+    problems.push('BILLING_PROVIDER=razorpay needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET.');
+  }
+  if (config.isProduction && config.selfSignup && !config.legal.companyName) {
+    problems.push(
+      'SELF_SIGNUP_ENABLED needs LEGAL_COMPANY_NAME and the other LEGAL_* values, so the Terms and Privacy Policy name who you are.'
+    );
   }
   if (config.adminPassword && config.adminPassword.length < 12) {
     problems.push('ADMIN_PASSWORD must be at least 12 characters.');

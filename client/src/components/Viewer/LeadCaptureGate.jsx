@@ -10,6 +10,7 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [consent, setConsent] = useState(false);
 
   const title = leadGateConfig.title || 'Unlock Full Document';
   const description = leadGateConfig.description || 'Please provide your work email to access the complete document.';
@@ -30,6 +31,11 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
       return;
     }
 
+    if (!consent) {
+      setError('Please tick the box to agree before continuing.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       const lead = await submitLead({
@@ -38,7 +44,8 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
         email: email.trim(),
         company: company.trim(),
         role: role.trim(),
-        page: currentPage
+        page: currentPage,
+        consent: true
       });
 
       setSubmitted(true);
@@ -136,6 +143,28 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
                   />
                 </div>
               </div>
+
+              <label className="flex items-start gap-2.5 text-[11px] text-slate-400 leading-relaxed cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={e => setConsent(e.target.checked)}
+                  className="mt-0.5 accent-indigo-500"
+                />
+                <span>
+                  I agree to share these details with the owner of this document, who may contact me about it. I can ask
+                  them to delete my data at any time. See the{' '}
+                  <a
+                    href="/legal/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-400 underline"
+                  >
+                    Privacy Policy
+                  </a>
+                  .
+                </span>
+              </label>
 
               <button
                 type="submit"

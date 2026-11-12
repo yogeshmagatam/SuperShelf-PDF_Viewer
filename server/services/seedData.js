@@ -15,7 +15,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
     return; // Already initialized
   }
   let targetOrg = orgId || (await orgsRepo.getDefaultOrg())?.id;
-  if (!targetOrg) targetOrg = (await orgsRepo.createOrg('Default organization')).id;
+  if (!targetOrg) targetOrg = (await orgsRepo.createOrg('Default organization', undefined, { plan: 'internal' })).id;
 
   async function saveDoc(doc) {
     const { filename, ...rest } = doc;

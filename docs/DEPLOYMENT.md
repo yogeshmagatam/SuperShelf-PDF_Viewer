@@ -102,6 +102,21 @@ Create two environments, `staging` and `production` (Settings, Environments), ea
 | `CLOUDFLARE_ZONE_ID` | variable | optional, enables the SDK purge |
 | `CLOUDFLARE_API_TOKEN` | secret | optional, a token with only Zone, Cache Purge |
 
+## Launch settings
+
+Sign-up, legal pages, billing and retention are configured with environment variables (all listed in `server/.env.example`; `render.yaml` has the placeholders):
+
+| Setting | Staging | Production |
+| --- | --- | --- |
+| `SELF_SIGNUP_ENABLED` | `true` | `false` until launch day, then `true` ([LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md)) |
+| `LEGAL_*`, `LEGAL_REVIEWED` | same group `supershelf-legal` | the production server refuses to start with sign-up on and no `LEGAL_COMPANY_NAME` |
+| `BILLING_PROVIDER` and its keys | Stripe or Razorpay **test** mode | **live** mode keys only here |
+| `APP_URL` | the staging app URL | the production app URL (used for payment redirects) |
+| Billing webhook URL (set in the provider) | `https://app.staging.…/api/v1/billing/webhooks/stripe` | `https://app.…/api/v1/billing/webhooks/stripe` (or `razorpay`) |
+
+The new migrations (plans, consent, erasure log) run in the release step like any other. Organizations that exist when billing is first deployed are placed on the `internal` plan
+(no limits), so the operator's own account is never throttled.
+
 ## Hosting on Render (current setup)
 
 `render.yaml` is a Blueprint for both hosted environments.

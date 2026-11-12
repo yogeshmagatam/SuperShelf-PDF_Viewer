@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Layers, Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, X } from 'lucide-react';
-import { loginUser, loginWithGoogle } from '../../lib/api';
+import { loginUser, loginWithGoogle, fetchAuthConfig } from '../../lib/api';
+import SignupView from './SignupView';
 
 const GOOGLE_CLIENT_ID = '691765905759-t4cvf8fn5p0o1ukasn4gbuu5n9e77qfr.apps.googleusercontent.com';
 
@@ -11,6 +12,13 @@ export default function LoginView({ onLoginSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
+  // Sign-in or create-account mode (the latter only when the server allows self-service sign-up)
+  const [mode, setMode] = useState('login');
+  const [selfSignup, setSelfSignup] = useState(false);
+  useEffect(() => {
+    fetchAuthConfig().then(c => setSelfSignup(Boolean(c.selfSignup)));
+  }, []);
+
   // Loading & Error States
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -20,6 +28,10 @@ export default function LoginView({ onLoginSuccess }) {
   const [showGoogleModal, setShowGoogleModal] = useState(false);
   const [customClientId, setCustomClientId] = useState(() => {
     try {
+      if (mode === 'signup') {
+        return <SignupView onSignedUp={onLoginSuccess} onBack={() => setMode('login')} />;
+      }
+
       return (
         localStorage.getItem('supershelf_google_client_id') ||
         import.meta.env?.VITE_GOOGLE_CLIENT_ID ||
@@ -270,6 +282,19 @@ export default function LoginView({ onLoginSuccess }) {
               )}
             </button>
           </form>
+
+          {selfSignup && (
+            <p className="mt-4 text-center text-xs text-slate-400">
+              New to SuperShelf?{' '}
+              <button
+                type="button"
+                onClick={() => setMode('signup')}
+                className="text-indigo-400 hover:text-indigo-300 underline"
+              >
+                Create an account
+              </button>
+            </p>
+          )}
         </div>
 
         {/* Bottom Trust Note */}

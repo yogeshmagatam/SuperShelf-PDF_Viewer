@@ -4,6 +4,8 @@ import { PdfService } from '../services/pdfService.js';
 import * as documents from '../repos/documents.js';
 import { purgeExpiredSessions } from '../repos/sessions.js';
 import { deliver, emit } from '../services/webhookService.js';
+import { purgeOrg, sweepScheduledDeletions } from '../services/orgDeletion.js';
+import { purgeExpiredData } from '../services/retention.js';
 
 /** Extracts text after upload, then marks the document ready. */
 registerJob('document.process', async ({ documentId }, { log }) => {
@@ -42,6 +44,21 @@ registerJob('sessions.purge', async () => {
 /** Removes a stored file after its document was deleted (retried if storage is briefly unavailable). */
 registerJob('storage.delete', async ({ key }) => {
   await storage.delete(key);
+});
+
+/** Erases one organization whose deletion grace period has ended. */
+registerJob('org.purge', async ({ orgId }) => {
+  await purgeOrg(orgId);
+});
+
+/** Finds organizations due for deletion and queues their purge. */
+registerJob('orgs.sweep', async () => {
+  await sweepScheduledDeletions();
+});
+
+/** Deletes analytics, audit and other data past its retention period. */
+registerJob('retention.purge', async () => {
+  await purgeExpiredData();
 });
 
 export { enqueue };

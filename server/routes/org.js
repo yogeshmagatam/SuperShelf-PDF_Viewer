@@ -8,6 +8,11 @@ import { sessions } from '../services/container.js';
 import { PasswordHasher } from '../services/passwordHasher.js';
 import { Email } from '../domain/email.js';
 import { audit } from '../services/audit.js';
+import { exportLimiter } from '../http/rateLimits.js';
+import { streamOrgExport } from '../services/orgExport.js';
+import { requestDeletion, cancelDeletion } from '../services/orgDeletion.js';
+import { assertWithinPlan } from '../billing/limits.js';
+import { logger } from '../http/logger.js';
 
 const router = express.Router();
 
@@ -15,7 +20,16 @@ const router = express.Router();
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const org = await orgs.getOrg(req.orgId);
-    res.json({ success: true, organization: { id: org.id, name: org.name }, role: req.user.role });
+    res.json({
+      success: true,
+      organization: {
+        id: org.id,
+        name: org.name,
+        plan: org.plan,
+        deletionScheduledFor: org.deletionScheduledFor
+      },
+      role: req.user.role
+    });
   } catch (err) {
     next(err);
   }
@@ -57,6 +71,8 @@ router.post('/members', requireAdmin, validateBody(memberSchema), async (req, re
         provider: req.body.password ? 'password' : 'google'
       });
     }
+    // Adding a new person counts against the plan; changing the role of an existing member does not.
+    if (!(await orgs.getMembership(req.orgId, user.id))) await assertWithinPlan(req.orgId, { members: 1 });
     await orgs.setMembership(req.orgId, user.id, req.body.role);
     await audit(req, 'member.add', {
       targetType: 'user',
@@ -112,6 +128,67 @@ router.delete('/members/:userId', requireAdmin, async (req, res, next) => {
     await sessions.revokeAllForUser(req.params.userId);
     await audit(req, 'member.remove', { targetType: 'user', targetId: req.params.userId });
     res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/v1/org/export — download everything the organization has stored, as a ZIP (admin only).
+// Data portability and access: GDPR Art. 15 and 20, DPDP Act s. 11.
+router.get('/export', requireAdmin, exportLimiter, async (req, res, next) => {
+  try {
+    const counts = await streamOrgExport(req.orgId, res, { log: req.log || logger });
+    await audit(req, 'org.export', { targetType: 'organization', targetId: req.orgId, meta: counts });
+  } catch (err) {
+    if (res.headersSent) {
+      (req.log || logger).error({ err }, 'export failed part-way');
+      return res.destroy(err);
+    }
+    next(err);
+  }
+});
+
+const deletionSchema = z.object({
+  /** Must equal the organization's name, so a stray click cannot erase everything. */
+  confirm: z.string().min(1).max(200),
+  /** Skip the grace period and erase right away. */
+  immediate: z.boolean().default(false)
+});
+
+// POST /api/v1/org/deletion — erase the whole organization after a grace period (admin only).
+// Erasure: GDPR Art. 17, DPDP Act s. 12.
+router.post('/deletion', requireAdmin, validateBody(deletionSchema), async (req, res, next) => {
+  try {
+    const org = await orgs.getOrg(req.orgId);
+    if (req.body.confirm !== org.name) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'Type the organization name exactly to confirm the deletion.' });
+    }
+    const updated = await requestDeletion(req.orgId, { immediate: req.body.immediate });
+    await audit(req, 'org.deletion_requested', {
+      targetType: 'organization',
+      targetId: req.orgId,
+      meta: { immediate: req.body.immediate, scheduledFor: updated.deletionScheduledFor }
+    });
+    res.status(202).json({
+      success: true,
+      deletionScheduledFor: updated.deletionScheduledFor,
+      message: req.body.immediate
+        ? 'Deletion has started. All data will be erased within minutes.'
+        : 'Deletion is scheduled. You can cancel until then.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/v1/org/deletion — cancel a scheduled deletion (admin only)
+router.delete('/deletion', requireAdmin, async (req, res, next) => {
+  try {
+    await cancelDeletion(req.orgId);
+    await audit(req, 'org.deletion_cancelled', { targetType: 'organization', targetId: req.orgId });
+    res.json({ success: true, message: 'Deletion cancelled.' });
   } catch (err) {
     next(err);
   }

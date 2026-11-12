@@ -26,6 +26,9 @@ import apikeysRouter from './routes/apikeys.js';
 import orgRouter from './routes/org.js';
 import webhooksRouter from './routes/webhooks.js';
 import auditRouter from './routes/audit.js';
+import billingRouter, { webhookRouter as billingWebhookRouter } from './routes/billing.js';
+import legalRouter from './routes/legal.js';
+import { PlanLimitError } from './billing/limits.js';
 import docsRouter, { docsPage } from './routes/docs.js';
 import authRouter, { SESSION_COOKIE, identify } from './routes/auth.js';
 import { initSeedData } from './services/seedData.js';
@@ -99,6 +102,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// Payment webhooks are signed over the exact bytes sent, so they need the raw body.
+app.use('/api/v1/billing/webhooks', express.raw({ type: '*/*', limit: '1mb' }), billingWebhookRouter);
+
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
@@ -167,12 +173,16 @@ app.use('/api/v1/apikeys', apikeysRouter);
 app.use('/api/v1/org', orgRouter);
 app.use('/api/v1/webhooks', webhooksRouter);
 app.use('/api/v1/audit', auditRouter);
+app.use('/api/v1/billing', billingRouter);
 app.use('/api/v1/auth', authRouter);
 
 // Unknown API endpoints always get JSON, never HTML
 app.all('/api/*', (req, res) => {
   res.status(404).json({ success: false, error: `API endpoint not found: ${req.method} ${req.path}` });
 });
+
+// Terms, Privacy Policy, DPA and sub-processor list
+app.use('/legal', legalRouter);
 
 // Built frontend, if present
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
@@ -207,6 +217,13 @@ app.use((err, req, res, _next) => {
   let status = err.status || err.statusCode || 500;
   let message = 'Internal server error';
 
+  if (err instanceof PlanLimitError) {
+    if (res.headersSent) return res.end();
+    return res
+      .status(402)
+      .json({ success: false, error: err.message, code: err.code, ...err.details, requestId: req.id });
+  }
+
   if (err.name === 'MulterError') {
     status = 400;
     message = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (maximum 50 MB)' : 'Invalid upload';
@@ -230,6 +247,9 @@ app.use((err, req, res, _next) => {
 await initDb();
 const bootLog = { info: m => logger.info(m), warn: m => logger.warn(m) };
 await bootstrap({ log: bootLog });
+if (config.isProduction && !config.legal.reviewed) {
+  bootLog.warn('LEGAL_REVIEWED is not true: /legal pages are marked DRAFT. Have counsel review them before launch.');
+}
 if (config.seedDemoData) {
   await initSeedData({ log: bootLog });
 }
@@ -240,7 +260,10 @@ let purgeTimer = null;
 if (config.nodeEnv !== 'test') {
   if (config.runWorker) {
     startWorker();
-    purgeTimer = setInterval(() => enqueue('sessions.purge').catch(() => {}), 3600_000);
+    const hourly = () => {
+      for (const type of ['sessions.purge', 'orgs.sweep', 'retention.purge']) enqueue(type).catch(() => {});
+    };
+    purgeTimer = setInterval(hourly, 3600_000);
     purgeTimer.unref();
   }
 

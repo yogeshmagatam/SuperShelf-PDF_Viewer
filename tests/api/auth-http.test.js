@@ -65,10 +65,18 @@ describe('access rules', () => {
 
   it('validates lead and analytics input', async () => {
     expect(
-      (await call(app, 'POST', '/api/v1/leads', { body: { documentId: SEC_DOC, email: 'not-an-email' } })).status
+      (
+        await call(app, 'POST', '/api/v1/leads', {
+          body: { documentId: SEC_DOC, email: 'not-an-email', consent: true }
+        })
+      ).status
     ).toBe(400);
     expect(
-      (await call(app, 'POST', '/api/v1/leads', { body: { documentId: 'doc_missing', email: 'a@b.co' } })).status
+      (
+        await call(app, 'POST', '/api/v1/leads', {
+          body: { documentId: 'doc_missing', email: 'a@b.co', consent: true }
+        })
+      ).status
     ).toBe(404);
     expect((await call(app, 'POST', '/api/v1/analytics/event', { body: { documentId: 'doc_missing' } })).status).toBe(
       404

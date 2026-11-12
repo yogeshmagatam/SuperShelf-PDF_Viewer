@@ -15,6 +15,24 @@ export async function createLead(values) {
   return lead;
 }
 
+/** Erasure of one lead (right to erasure). Returns how many rows were removed. */
+export async function deleteLead(orgId, id) {
+  const rows = await db
+    .delete(leads)
+    .where(and(eq(leads.orgId, orgId), eq(leads.id, id)))
+    .returning({ id: leads.id });
+  return rows.length;
+}
+
+/** Erasure of everything one person submitted to the organization, across documents. */
+export async function deleteLeadsByEmail(orgId, email) {
+  const rows = await db
+    .delete(leads)
+    .where(and(eq(leads.orgId, orgId), eq(leads.email, email.trim().toLowerCase())))
+    .returning({ id: leads.id });
+  return rows.length;
+}
+
 export async function listLeads(orgId, documentId = null) {
   const where = documentId ? and(eq(leads.orgId, orgId), eq(leads.documentId, documentId)) : eq(leads.orgId, orgId);
   return db.select().from(leads).where(where).orderBy(desc(leads.createdAt)).limit(10000);

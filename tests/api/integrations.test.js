@@ -80,7 +80,7 @@ describe('webhooks', () => {
 
   it('delivers a captured lead, signed', async () => {
     const lead = await call(app, 'POST', '/api/v1/leads', {
-      body: { documentId: SEC_DOC, email: 'hook.lead@example.com', name: 'Hook Lead', company: 'Acme' }
+      body: { documentId: SEC_DOC, email: 'hook.lead@example.com', name: 'Hook Lead', company: 'Acme', consent: true }
     });
     expect(lead.status).toBe(201);
     await drain();
@@ -100,7 +100,9 @@ describe('webhooks', () => {
   it('records failures and schedules a retry', async () => {
     receiverStatus = 500;
     received.length = 0;
-    await call(app, 'POST', '/api/v1/leads', { body: { documentId: SEC_DOC, email: 'hook.lead2@example.com' } });
+    await call(app, 'POST', '/api/v1/leads', {
+      body: { documentId: SEC_DOC, email: 'hook.lead2@example.com', consent: true }
+    });
     await drain();
     expect(received).toHaveLength(1);
     const latest = (await call(app, 'GET', `/api/v1/webhooks/${hook.id}/deliveries`, { token: adminToken })).body
@@ -118,7 +120,9 @@ describe('webhooks', () => {
 
     await call(app, 'PATCH', `/api/v1/webhooks/${hook.id}`, { token: adminToken, body: { active: false } });
     received.length = 0;
-    await call(app, 'POST', '/api/v1/leads', { body: { documentId: SEC_DOC, email: 'hook.lead3@example.com' } });
+    await call(app, 'POST', '/api/v1/leads', {
+      body: { documentId: SEC_DOC, email: 'hook.lead3@example.com', consent: true }
+    });
     await drain();
     expect(received).toHaveLength(0);
   });
@@ -153,7 +157,9 @@ describe('webhooks', () => {
 
   it('cancels pending deliveries when a webhook is deleted', async () => {
     await call(app, 'PATCH', `/api/v1/webhooks/${hook.id}`, { token: adminToken, body: { active: true } });
-    await call(app, 'POST', '/api/v1/leads', { body: { documentId: SEC_DOC, email: 'hook.lead4@example.com' } });
+    await call(app, 'POST', '/api/v1/leads', {
+      body: { documentId: SEC_DOC, email: 'hook.lead4@example.com', consent: true }
+    });
     expect((await call(app, 'DELETE', `/api/v1/webhooks/${hook.id}`, { token: adminToken })).status).toBe(200);
     received.length = 0;
     await drain();

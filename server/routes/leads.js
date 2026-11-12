@@ -6,7 +6,11 @@ import { validateBody } from '../http/validate.js';
 import { leadLimiter } from '../http/rateLimits.js';
 import { CsvSanitizer } from '../services/csvSanitizer.js';
 import { getDocumentById, incrementLeadCount } from '../repos/documents.js';
-import { createLead, listLeads } from '../repos/leads.js';
+import { createLead, listLeads, deleteLead, deleteLeadsByEmail } from '../repos/leads.js';
+import { recountLeads } from '../services/retention.js';
+import { audit } from '../services/audit.js';
+import { config } from '../config.js';
+import { sha256 } from '../db/ids.js';
 import { insertEvents } from '../repos/analytics.js';
 import { emit } from '../services/webhookService.js';
 
@@ -19,7 +23,9 @@ const leadSchema = z.object({
   company: z.string().trim().max(200).default(''),
   role: z.string().trim().max(120).default(''),
   page: z.coerce.number().int().min(1).max(100000).default(1),
-  sessionId: z.string().max(64).optional()
+  sessionId: z.string().max(64).optional(),
+  // The visitor must actively agree to share their details (GDPR Art. 7, DPDP Act s. 6).
+  consent: z.literal(true, { error: 'Please agree to share your details to continue.' })
 });
 
 // POST /api/v1/leads — lead capture gate submission (public, rate limited)
@@ -47,7 +53,9 @@ router.post('/', leadLimiter, validateBody(leadSchema), async (req, res, next) =
       email,
       company,
       role,
-      capturedAtPage: page
+      capturedAtPage: page,
+      consentAt: new Date(),
+      consentVersion: config.legal.version
     });
     await incrementLeadCount(doc.id);
     await insertEvents([
@@ -106,6 +114,7 @@ router.get('/export', requireAdmin, async (req, res, next) => {
       'Company',
       'Role',
       'Page Captured',
+      'Consent At',
       'Created At'
     ];
     const headerRow = headers.map(h => `"${h}"`).join(',');
@@ -119,6 +128,7 @@ router.get('/export', requireAdmin, async (req, res, next) => {
         l.company || '',
         l.role || '',
         l.capturedAtPage,
+        l.consentAt ? new Date(l.consentAt).toISOString() : '',
         new Date(l.createdAt).toISOString()
       ])
     );
@@ -129,6 +139,37 @@ router.get('/export', requireAdmin, async (req, res, next) => {
       `attachment; filename="supershelf-leads-${new Date().toISOString().slice(0, 10)}.csv"`
     );
     res.send([headerRow, ...rows].join('\n'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/v1/leads?email=person@example.com — erase everything one person submitted (admins).
+// For data-subject requests: GDPR Art. 17 and DPDP Act s. 12.
+router.delete('/', requireAdmin, async (req, res, next) => {
+  try {
+    const email = typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase() : '';
+    if (!email || email.length > 254) {
+      return res.status(400).json({ success: false, error: 'Provide ?email= of the person to erase' });
+    }
+    const removed = await deleteLeadsByEmail(req.orgId, email);
+    if (removed) await recountLeads(req.orgId);
+    // The audit log must not keep the very email that was erased: store a hash, enough to prove the request.
+    await audit(req, 'lead.erase', { targetType: 'email', targetId: sha256(email).slice(0, 16), meta: { removed } });
+    res.json({ success: true, removed });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/v1/leads/:id — erase one lead (admins)
+router.delete('/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const removed = await deleteLead(req.orgId, req.params.id);
+    if (!removed) return res.status(404).json({ success: false, error: 'Lead not found' });
+    await recountLeads(req.orgId);
+    await audit(req, 'lead.erase', { targetType: 'lead', targetId: req.params.id, meta: { removed } });
+    res.json({ success: true, removed });
   } catch (err) {
     next(err);
   }

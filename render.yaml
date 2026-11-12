@@ -48,6 +48,24 @@ envVarGroups:
       - key: S3_SECRET_ACCESS_KEY
         sync: false
 
+  # The names and contact points the Terms, Privacy Policy and DPA print. Shared by both environments.
+  - name: supershelf-legal
+    envVars:
+      - key: LEGAL_COMPANY_NAME
+        sync: false
+      - key: LEGAL_COMPANY_ADDRESS
+        sync: false
+      - key: LEGAL_CONTACT_EMAIL
+        sync: false
+      - key: LEGAL_GRIEVANCE_OFFICER_NAME
+        sync: false
+      - key: LEGAL_GRIEVANCE_OFFICER_EMAIL
+        sync: false
+      - key: LEGAL_JURISDICTION_CITY
+        sync: false
+      - key: LEGAL_REVIEWED
+        value: 'false' # set to true only after a lawyer has approved the texts in legal/
+
   # Shared by the backup jobs: a separate R2 bucket and an R2 token scoped to it only.
   - name: supershelf-backup-secrets
     envVars:
@@ -102,6 +120,23 @@ services:
         value: debug
       - key: SENTRY_ENVIRONMENT
         value: staging
+      - key: APP_URL
+        value: https://app.staging.supershelf.example
+      - key: SELF_SIGNUP_ENABLED
+        value: 'true'
+      - key: BILLING_PROVIDER
+        value: stripe # use Stripe TEST keys and prices on staging
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_STARTER
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS
+        sync: false
+      - fromGroup: supershelf-legal
       - key: SENTRY_DSN
         sync: false # Sentry project "supershelf-api"
       - key: CLIENT_SENTRY_DSN
@@ -162,6 +197,23 @@ services:
         value: info
       - key: SENTRY_ENVIRONMENT
         value: production
+      - key: APP_URL
+        value: https://app.supershelf.example
+      - key: SELF_SIGNUP_ENABLED
+        value: 'false' # turn on at launch, once docs/LAUNCH-CHECKLIST.md is complete
+      - key: BILLING_PROVIDER
+        value: stripe # or razorpay: set the matching keys instead
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_STARTER
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS
+        sync: false
+      - fromGroup: supershelf-legal
       - key: SENTRY_DSN
         sync: false
       - key: CLIENT_SENTRY_DSN
