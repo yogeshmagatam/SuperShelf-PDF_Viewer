@@ -6,10 +6,10 @@ import {
   Users,
   Code2,
   ExternalLink,
-  Shield,
   FileText,
   LogOut,
-  User
+  Settings,
+  CreditCard
 } from 'lucide-react';
 
 export default function Navbar({
@@ -24,7 +24,13 @@ export default function Navbar({
     { id: 'documents', label: 'Documents', icon: FileText },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'leads', label: 'Leads Capture', icon: Users },
-    { id: 'developer', label: 'Developer & SDK', icon: Code2 }
+    { id: 'developer', label: 'Developer & SDK', icon: Code2 },
+    ...(user?.role === 'admin'
+      ? [
+          { id: 'team', label: 'Team', icon: Settings },
+          { id: 'account', label: 'Billing & Data', icon: CreditCard }
+        ]
+      : [])
   ];
 
   return (
@@ -48,7 +54,7 @@ export default function Navbar({
 
         {/* Navigation Tabs */}
         <nav className="hidden md:flex items-center gap-1 bg-[#131722] p-1 rounded-lg border border-[#1e2433]">
-          {tabs.map((tab) => {
+          {tabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -93,7 +99,10 @@ export default function Navbar({
           {user && (
             <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
               <div className="hidden lg:flex flex-col text-right">
-                <span className="text-xs font-semibold text-white leading-tight truncate max-w-[140px]" title={user.email}>
+                <span
+                  className="text-xs font-semibold text-white leading-tight truncate max-w-[140px]"
+                  title={user.email}
+                >
                   {user.name || user.email}
                 </span>
                 <span className="text-[10px] font-mono text-slate-400">
@@ -116,7 +125,7 @@ export default function Navbar({
 
       {/* Mobile nav bar */}
       <div className="md:hidden flex items-center justify-around border-t border-slate-800 py-2 bg-slate-950/90 px-2">
-        {tabs.map((tab) => {
+        {tabs.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
@@ -136,4 +145,3 @@ export default function Navbar({
     </header>
   );
 }
-

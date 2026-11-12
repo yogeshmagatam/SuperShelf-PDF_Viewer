@@ -1,0 +1,86 @@
+# Every merge to main that passes CI is built into an image, pushed to GHCR, and deployed
+# to staging. The same image (by digest) is later promoted to production from a tag.
+name: Deploy staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and push image
+    # Only after a successful CI run for a push to main (not for PRs from a branch named main).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.out.outputs.image }}
+      sha: ${{ steps.out.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Image name
+        id: name
+        run: |
+          echo "repo=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/supershelf" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: |
+            GIT_SHA=${{ steps.name.outputs.sha }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_CLIENT_PROJECT=${{ vars.SENTRY_CLIENT_PROJECT }}
+          # Uploads the browser source maps to Sentry during the build (skipped when unset).
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+          tags: |
+            ${{ steps.name.outputs.repo }}:sha-${{ steps.name.outputs.sha }}
+            ${{ steps.name.outputs.repo }}:staging
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.name.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - id: out
+        run: |
+          echo "image=${{ steps.name.outputs.repo }}@${{ steps.push.outputs.digest }}" >> "$GITHUB_OUTPUT"
+          echo "sha=${{ steps.name.outputs.sha }}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: staging
+      image: ${{ needs.build.outputs.image }}
+      release: ${{ needs.build.outputs.sha }}
+    secrets: inherit

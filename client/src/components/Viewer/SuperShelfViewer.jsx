@@ -3,14 +3,8 @@ import { pdfjsLib } from '../../lib/pdfWorker';
 import ViewerToolbar from './ViewerToolbar';
 import WatermarkOverlay from './WatermarkOverlay';
 import LeadCaptureGate from './LeadCaptureGate';
-import AIChatDrawer from './AIChatDrawer';
-import {
-  fetchDocument,
-  getViewUrl,
-  getDownloadUrl,
-  reportAnalyticsEvent
-} from '../../lib/api';
-import { Lock, FileText, Shield, Smartphone } from 'lucide-react';
+import { fetchDocument, getViewUrl, getDownloadUrl, reportAnalyticsEvent } from '../../lib/api';
+import { Lock, FileText, Shield } from 'lucide-react';
 
 export default function SuperShelfViewer({
   documentId,
@@ -42,7 +36,6 @@ export default function SuperShelfViewer({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchMatches, setSearchMatches] = useState([]);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
-  const [isAiChatOpen, setIsAiChatOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Anti-Screen Capture DRM Shield State: cleanly blurs document canvas on Win+Shift+S / PrintScreen
@@ -80,7 +73,8 @@ export default function SuperShelfViewer({
 
   // Compute allocated watermark: token payload > explicit override > doc settings
   const isWatermarkConfigured = Boolean(docMeta?.settings?.watermark?.enabled);
-  const isExplicitlyDisabled = watermarkOverride === '' || watermarkOverride === 'false' || watermarkOverride === 'none';
+  const isExplicitlyDisabled =
+    watermarkOverride === '' || watermarkOverride === 'false' || watermarkOverride === 'none';
   const hasExplicitOverride = Boolean(watermarkOverride && watermarkOverride.trim() && !isExplicitlyDisabled);
   const hasToken = Boolean(tokenPayload);
   const hasTokenWatermark = Boolean(tokenPayload?.wm && tokenPayload.wm.trim());
@@ -89,13 +83,16 @@ export default function SuperShelfViewer({
   // In the LMS, tokens have wm: '' and userEmail: '', completely disabling watermarks in LMS only.
   const isWatermarkEnabled = isExplicitlyDisabled
     ? false
-    : (hasToken ? hasTokenWatermark : (isWatermarkConfigured || hasExplicitOverride));
+    : hasToken
+      ? hasTokenWatermark
+      : isWatermarkConfigured || hasExplicitOverride;
 
   const watermarkText = isWatermarkEnabled
-    ? (tokenPayload?.wm || (hasExplicitOverride ? watermarkOverride : (docMeta?.settings?.watermark?.text || 'CONFIDENTIAL')))
+    ? tokenPayload?.wm ||
+      (hasExplicitOverride ? watermarkOverride : docMeta?.settings?.watermark?.text || 'CONFIDENTIAL')
     : '';
 
-  const effectiveUserEmail = isWatermarkEnabled ? (tokenPayload?.email || unlockedEmail || '') : '';
+  const effectiveUserEmail = isWatermarkEnabled ? tokenPayload?.email || unlockedEmail || '' : '';
 
   // Compute allocated download permission:
   let allowDownload = false;
@@ -125,7 +122,7 @@ export default function SuperShelfViewer({
 
     async function load() {
       try {
-        const meta = await fetchDocument(documentId);
+        const meta = await fetchDocument(documentId, token);
         if (!isMounted) return;
         setDocMeta(meta);
 
@@ -178,51 +175,57 @@ export default function SuperShelfViewer({
   }, [documentId, token]);
 
   // 2. Render Page to Canvas
-  const renderPage = useCallback(async (pageNum) => {
-    if (!pdfDoc || !canvasRef.current) return;
+  const renderPage = useCallback(
+    async pageNum => {
+      if (!pdfDoc || !canvasRef.current) return;
 
-    try {
-      if (renderTaskRef.current) {
-        renderTaskRef.current.cancel();
+      try {
+        if (renderTaskRef.current) {
+          renderTaskRef.current.cancel();
+        }
+
+        const page = await pdfDoc.getPage(pageNum);
+        const canvas = canvasRef.current;
+        const context = canvas.getContext('2d');
+
+        const dpr = window.devicePixelRatio || 1;
+        const viewport = page.getViewport({ scale: zoom });
+
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const renderContext = {
+          canvasContext: context,
+          viewport: viewport
+        };
+
+        const renderTask = page.render(renderContext);
+        renderTaskRef.current = renderTask;
+        await renderTask.promise;
+
+        // Anti-Scraping: Protect canvas from programmatic extraction (browser extensions, DevTools, toDataURL)
+        const shouldRestrict = docMeta?.settings ? Boolean(docMeta.settings.restrictScreenCapture) : true;
+        if (shouldRestrict && canvas) {
+          try {
+            canvas.toDataURL = () =>
+              'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAA';
+            canvas.toBlob = cb => {
+              if (cb) cb(new Blob([], { type: 'image/png' }));
+            };
+          } catch (_) {}
+        }
+      } catch (err) {
+        if (err.name !== 'RenderingCancelledException') {
+          console.error('Page render error:', err);
+        }
       }
-
-      const page = await pdfDoc.getPage(pageNum);
-      const canvas = canvasRef.current;
-      const context = canvas.getContext('2d');
-
-      const dpr = window.devicePixelRatio || 1;
-      const viewport = page.getViewport({ scale: zoom });
-
-      canvas.width = Math.floor(viewport.width * dpr);
-      canvas.height = Math.floor(viewport.height * dpr);
-      canvas.style.width = `${Math.floor(viewport.width)}px`;
-      canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const renderContext = {
-        canvasContext: context,
-        viewport: viewport
-      };
-
-      const renderTask = page.render(renderContext);
-      renderTaskRef.current = renderTask;
-      await renderTask.promise;
-
-      // Anti-Scraping: Protect canvas from programmatic extraction (browser extensions, DevTools, toDataURL)
-      const shouldRestrict = docMeta?.settings ? Boolean(docMeta.settings.restrictScreenCapture) : true;
-      if (shouldRestrict && canvas) {
-        try {
-          canvas.toDataURL = () => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAA';
-          canvas.toBlob = (cb) => { if (cb) cb(new Blob([], { type: 'image/png' })); };
-        } catch (_) {}
-      }
-    } catch (err) {
-      if (err.name !== 'RenderingCancelledException') {
-        console.error('Page render error:', err);
-      }
-    }
-  }, [pdfDoc, zoom, docMeta]);
+    },
+    [pdfDoc, zoom, docMeta]
+  );
 
   // 3. Page change effect & Telemetry dwell time reporting
   useEffect(() => {
@@ -246,49 +249,58 @@ export default function SuperShelfViewer({
       onEvent({ type: 'page_change', payload: { page: currentPage, totalPages: numPages } });
     }
     if (window.parent && isEmbedded) {
-      window.parent.postMessage({
-        source: 'supershelf-viewer',
-        type: 'page_change',
-        payload: { page: currentPage, totalPages: numPages }
-      }, '*');
+      window.parent.postMessage(
+        {
+          source: 'supershelf-viewer',
+          type: 'page_change',
+          payload: { page: currentPage, totalPages: numPages }
+        },
+        '*'
+      );
     }
   }, [currentPage, renderPage, docMeta, documentId, numPages, onEvent, isEmbedded]);
 
   // 4. In-document search
-  const handleSearch = useCallback(async (query) => {
-    setSearchQuery(query);
-    if (!pdfDoc || !query.trim()) {
-      setSearchMatches([]);
-      return;
-    }
-
-    const matches = [];
-    const qLower = query.toLowerCase();
-
-    for (let p = 1; p <= pdfDoc.numPages; p++) {
-      const page = await pdfDoc.getPage(p);
-      const textContent = await page.getTextContent();
-      const pageText = textContent.items.map(i => i.str).join(' ').toLowerCase();
-
-      if (pageText.includes(qLower)) {
-        matches.push(p);
+  const handleSearch = useCallback(
+    async query => {
+      setSearchQuery(query);
+      if (!pdfDoc || !query.trim()) {
+        setSearchMatches([]);
+        return;
       }
-    }
 
-    setSearchMatches(matches);
-    setCurrentMatchIndex(0);
-    if (matches.length > 0) {
-      setCurrentPage(matches[0]);
-    }
+      const matches = [];
+      const qLower = query.toLowerCase();
 
-    // Report search telemetry
-    reportAnalyticsEvent({
-      documentId,
-      sessionId: sessionIdRef.current,
-      type: 'search',
-      query
-    });
-  }, [pdfDoc, documentId]);
+      for (let p = 1; p <= pdfDoc.numPages; p++) {
+        const page = await pdfDoc.getPage(p);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items
+          .map(i => i.str)
+          .join(' ')
+          .toLowerCase();
+
+        if (pageText.includes(qLower)) {
+          matches.push(p);
+        }
+      }
+
+      setSearchMatches(matches);
+      setCurrentMatchIndex(0);
+      if (matches.length > 0) {
+        setCurrentPage(matches[0]);
+      }
+
+      // Report search telemetry
+      reportAnalyticsEvent({
+        documentId,
+        sessionId: sessionIdRef.current,
+        type: 'search',
+        query
+      });
+    },
+    [pdfDoc, documentId]
+  );
 
   const searchNext = () => {
     if (searchMatches.length === 0) return;
@@ -307,40 +319,45 @@ export default function SuperShelfViewer({
   const sanitizeClipboard = useCallback(() => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText('SuperShelf DRM Security: Screen capture is prohibited for this document.').catch(() => {});
+        navigator.clipboard
+          .writeText('SuperShelf DRM Security: Screen capture is prohibited for this document.')
+          .catch(() => {});
       }
     } catch (_) {}
   }, []);
 
-  const blurDocument = useCallback((lock = false) => {
-    if (lock) {
-      isCaptureLockedRef.current = true;
-      lockTimestampRef.current = Date.now();
-    }
-    
-    // ZERO-LATENCY SYNCHRONOUS DOM UPDATES:
-    // Directly mutate style attributes on raw canvas element with 0ms transition.
-    // Blurs only the rendered document canvas, keeping UI and resume button sharp and interactive.
-    if (canvasRef.current) {
-      canvasRef.current.style.setProperty('transition', 'none', 'important');
-      canvasRef.current.style.setProperty('filter', 'blur(60px)', 'important');
-    }
-    if (shieldRef.current) {
-      shieldRef.current.style.setProperty('display', 'flex', 'important');
-      shieldRef.current.style.setProperty('opacity', '1', 'important');
-      shieldRef.current.style.setProperty('transition', 'none', 'important');
-    }
+  const blurDocument = useCallback(
+    (lock = false) => {
+      if (lock) {
+        isCaptureLockedRef.current = true;
+        lockTimestampRef.current = Date.now();
+      }
 
-    // Overwrite and sanitize clipboard across multiple micro-intervals
-    // This wipes OS asynchronous clipboard buffers created by Windows PrintScreen
-    sanitizeClipboard();
-    setTimeout(sanitizeClipboard, 30);
-    setTimeout(sanitizeClipboard, 80);
-    setTimeout(sanitizeClipboard, 150);
-    setTimeout(sanitizeClipboard, 300);
+      // ZERO-LATENCY SYNCHRONOUS DOM UPDATES:
+      // Directly mutate style attributes on raw canvas element with 0ms transition.
+      // Blurs only the rendered document canvas, keeping UI and resume button sharp and interactive.
+      if (canvasRef.current) {
+        canvasRef.current.style.setProperty('transition', 'none', 'important');
+        canvasRef.current.style.setProperty('filter', 'blur(60px)', 'important');
+      }
+      if (shieldRef.current) {
+        shieldRef.current.style.setProperty('display', 'flex', 'important');
+        shieldRef.current.style.setProperty('opacity', '1', 'important');
+        shieldRef.current.style.setProperty('transition', 'none', 'important');
+      }
 
-    setIsDocumentBlurred(true);
-  }, [sanitizeClipboard]);
+      // Overwrite and sanitize clipboard across multiple micro-intervals
+      // This wipes OS asynchronous clipboard buffers created by Windows PrintScreen
+      sanitizeClipboard();
+      setTimeout(sanitizeClipboard, 30);
+      setTimeout(sanitizeClipboard, 80);
+      setTimeout(sanitizeClipboard, 150);
+      setTimeout(sanitizeClipboard, 300);
+
+      setIsDocumentBlurred(true);
+    },
+    [sanitizeClipboard]
+  );
 
   const unblurDocument = useCallback((force = false) => {
     // Never unblur while the window is not focused or while capture keys are held down
@@ -354,7 +371,7 @@ export default function SuperShelfViewer({
     if (isCaptureLockedRef.current && !force) {
       return;
     }
-    
+
     isCaptureLockedRef.current = false;
 
     // Restore DOM elements to unblurred state
@@ -378,18 +395,18 @@ export default function SuperShelfViewer({
     const shouldRestrict = docMeta?.settings ? Boolean(docMeta.settings.restrictScreenCapture) : true;
     if (!shouldRestrict) return;
 
-    const isMobile = typeof navigator !== 'undefined' && (
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-      (navigator.maxTouchPoints && navigator.maxTouchPoints > 2)
-    );
-
     // A. Window Visibility protection (triggers on tab switch, minimize, or mobile app switcher)
     const handleVisibilityChange = () => {
       if (document.hidden || document.visibilityState === 'hidden') {
         // App backgrounded or multitasking overview opened: soft blur immediately
         blurDocument(false);
         sanitizeClipboard();
-      } else if (!isCaptureLockedRef.current && document.hasFocus() && !isMetaDownRef.current && !isShiftDownRef.current) {
+      } else if (
+        !isCaptureLockedRef.current &&
+        document.hasFocus() &&
+        !isMetaDownRef.current &&
+        !isShiftDownRef.current
+      ) {
         unblurDocument(false);
       }
     };
@@ -438,7 +455,7 @@ export default function SuperShelfViewer({
     };
 
     // C. Keyboard shortcut interception (Windows, PrintScreen, Win+PrintScreen, Win+Shift+S, macOS Cmd+Shift+3/4/5)
-    const handleKeyDown = (e) => {
+    const handleKeyDown = e => {
       // Escape key clears blur immediately
       if (e.key === 'Escape') {
         unblurDocument(true);
@@ -481,7 +498,7 @@ export default function SuperShelfViewer({
       // 4. Windows + Shift + S (Snipping Tool cropping overlay)
       if (
         (key === 's' || key === 'S' || code === 'KeyS' || keyCode === 83) &&
-        ((e.metaKey || isMetaDownRef.current) || (e.shiftKey && (e.metaKey || isMetaDownRef.current)))
+        (e.metaKey || isMetaDownRef.current || (e.shiftKey && (e.metaKey || isMetaDownRef.current)))
       ) {
         e.preventDefault();
         blurDocument(true);
@@ -523,20 +540,37 @@ export default function SuperShelfViewer({
         return false;
       }
       // 10. Prevent DevTools Shortcuts (F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C)
-      if (key === 'F12' || keyCode === 123 || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'I', 'j', 'J', 'c', 'C'].includes(key))) {
+      if (
+        key === 'F12' ||
+        keyCode === 123 ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'I', 'j', 'J', 'c', 'C'].includes(key))
+      ) {
         e.preventDefault();
         return false;
       }
 
       // 11. Normal reader keys resume reading only if NOT capture-locked
       if (isDocumentBlurred && !isCaptureLockedRef.current && !e.metaKey && !isMetaDownRef.current) {
-        if ([' ', 'Enter', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'PageDown', 'PageUp', 'Home', 'End'].includes(key)) {
+        if (
+          [
+            ' ',
+            'Enter',
+            'ArrowDown',
+            'ArrowUp',
+            'ArrowLeft',
+            'ArrowRight',
+            'PageDown',
+            'PageUp',
+            'Home',
+            'End'
+          ].includes(key)
+        ) {
           unblurDocument(false);
         }
       }
     };
 
-    const handleKeyUp = (e) => {
+    const handleKeyUp = e => {
       const key = e.key;
       const code = e.code || '';
       const keyCode = e.keyCode || e.which;
@@ -565,7 +599,7 @@ export default function SuperShelfViewer({
     };
 
     // D. Mobile Multi-Touch Screenshot Gesture Trap & Hold-To-Read Guard
-    const handleTouchStart = (e) => {
+    const handleTouchStart = e => {
       if (e.touches && e.touches.length >= 2) {
         // Multi-touch (2+ fingers) instantly blurs to defeat palm swipes and button grabs
         blurDocument(true);
@@ -601,13 +635,13 @@ export default function SuperShelfViewer({
     };
 
     // F. Prevent Mobile Long-Press Image Theft / Context Menu
-    const handleContextMenu = (e) => {
+    const handleContextMenu = e => {
       e.preventDefault();
       return false;
     };
 
     // G. Clipboard Copy event interceptor
-    const handleCopy = (e) => {
+    const handleCopy = e => {
       e.preventDefault();
       if (e.clipboardData) {
         e.clipboardData.setData('text/plain', 'SuperShelf DRM Security: Screen capture and copying are prohibited.');
@@ -620,7 +654,7 @@ export default function SuperShelfViewer({
     if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
       try {
         origGetDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
-        navigator.mediaDevices.getDisplayMedia = async function (...args) {
+        navigator.mediaDevices.getDisplayMedia = async function () {
           blurDocument(true);
           throw new Error('Screen capture is restricted by SuperShelf DRM policy');
         };
@@ -667,24 +701,30 @@ export default function SuperShelfViewer({
   }, [docMeta, blurDocument, unblurDocument, sanitizeClipboard]);
 
   // Origin validation helper for secure cross-frame messaging
-  const isAllowedOrigin = useCallback((origin) => {
-    if (!origin || origin === 'null') return false;
-    if (origin === window.location.origin) return true;
-    const allowed = docMeta?.settings?.allowedDomains || 'opencs.in';
-    const list = allowed.split(',').map(d => d.trim().replace(/^https?:\/\//, '')).filter(Boolean);
-    try {
-      const url = new URL(origin);
-      const host = url.hostname;
-      if (host === 'localhost' || host === '127.0.0.1') return true;
-      return list.some(d => host === d || host.endsWith('.' + d));
-    } catch {
-      return false;
-    }
-  }, [docMeta]);
+  const isAllowedOrigin = useCallback(
+    origin => {
+      if (!origin || origin === 'null') return false;
+      if (origin === window.location.origin) return true;
+      const allowed = docMeta?.settings?.allowedDomains || 'opencs.in';
+      const list = allowed
+        .split(',')
+        .map(d => d.trim().replace(/^https?:\/\//, ''))
+        .filter(Boolean);
+      try {
+        const url = new URL(origin);
+        const host = url.hostname;
+        if (host === 'localhost' || host === '127.0.0.1') return true;
+        return list.some(d => host === d || host.endsWith('.' + d));
+      } catch {
+        return false;
+      }
+    },
+    [docMeta]
+  );
 
   // 6. Handle postMessage incoming commands (from supershelf.js host SDK)
   useEffect(() => {
-    const handleHostMessage = (e) => {
+    const handleHostMessage = e => {
       if (!isAllowedOrigin(e.origin)) return;
       if (!e.data || e.data.source !== 'supershelf-host') return;
       const { action, data } = e.data;
@@ -702,8 +742,6 @@ export default function SuperShelfViewer({
       } else if (action === 'search' && data.query) {
         setShowSearch(true);
         handleSearch(data.query);
-      } else if (action === 'toggle_ai_chat') {
-        setIsAiChatOpen(open => !open);
       } else if (action === 'restrict_screen_capture') {
         blurDocument(true);
       } else if (action === 'unblur_screen_capture') {
@@ -728,7 +766,7 @@ export default function SuperShelfViewer({
     return false;
   };
 
-  const handleLeadUnlocked = (lead) => {
+  const handleLeadUnlocked = lead => {
     setIsLeadUnlocked(true);
     setUnlockedEmail(lead.email || '');
     if (onEvent) onEvent({ type: 'lead_captured', payload: lead });
@@ -736,11 +774,14 @@ export default function SuperShelfViewer({
       try {
         const refOrigin = new URL(document.referrer).origin;
         if (isAllowedOrigin(refOrigin)) {
-          window.parent.postMessage({
-            source: 'supershelf-viewer',
-            type: 'lead_captured',
-            payload: lead
-          }, refOrigin);
+          window.parent.postMessage(
+            {
+              source: 'supershelf-viewer',
+              type: 'lead_captured',
+              payload: lead
+            },
+            refOrigin
+          );
         }
       } catch (_) {}
     }
@@ -769,13 +810,15 @@ export default function SuperShelfViewer({
             ACCESS_DENIED // 403
           </span>
           <h2 className="text-xl font-bold text-white mb-2">Protected Document</h2>
-          <p className="text-sm text-slate-400 mb-6 leading-relaxed">
-            {authError.message}
-          </p>
+          <p className="text-sm text-slate-400 mb-6 leading-relaxed">{authError.message}</p>
           <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800 text-left text-xs font-mono text-slate-400 space-y-1">
-            <div className="text-slate-500">// SuperShelf Zero-Trust Enforcement</div>
-            <div>documentId: <span className="text-indigo-400">{documentId}</span></div>
-            <div>status: <span className="text-red-400">Token signature invalid or expired</span></div>
+            <div className="text-slate-500">{'// SuperShelf Zero-Trust Enforcement'}</div>
+            <div>
+              documentId: <span className="text-indigo-400">{documentId}</span>
+            </div>
+            <div>
+              status: <span className="text-red-400">Token signature invalid or expired</span>
+            </div>
           </div>
         </div>
       </div>
@@ -785,7 +828,7 @@ export default function SuperShelfViewer({
   return (
     <div
       ref={containerRef}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={e => e.preventDefault()}
       className={`relative w-full h-full min-h-[600px] flex flex-col overflow-hidden select-none font-sans ${
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'
       } ${docMeta?.settings?.preventTextSelection ? 'no-select' : ''}`}
@@ -804,7 +847,7 @@ export default function SuperShelfViewer({
         allowPrint={allowPrint}
         onPrevPage={() => setCurrentPage(p => Math.max(1, p - 1))}
         onNextPage={() => setCurrentPage(p => Math.min(numPages, p + 1))}
-        onSetPage={(page) => setCurrentPage(page)}
+        onSetPage={page => setCurrentPage(page)}
         onZoomIn={() => setZoom(z => Math.min(2.5, z + 0.15))}
         onZoomOut={() => setZoom(z => Math.max(0.6, z - 0.15))}
         onResetZoom={() => setZoom(1.1)}
@@ -815,8 +858,6 @@ export default function SuperShelfViewer({
         onSearchChange={handleSearch}
         onSearchNext={searchNext}
         onSearchPrev={searchPrev}
-        onToggleAiChat={() => setIsAiChatOpen(!isAiChatOpen)}
-        isAiChatOpen={isAiChatOpen}
         onToggleFullscreen={toggleFullscreen}
         isFullscreen={isFullscreen}
         onToggleDarkMode={() => setDarkMode(!darkMode)}
@@ -860,9 +901,7 @@ export default function SuperShelfViewer({
         )}
 
         {/* Scrollable Document Container */}
-        <div
-          className="flex-1 overflow-auto flex flex-col items-center justify-center p-4 sm:p-8 no-screen-capture"
-        >
+        <div className="flex-1 overflow-auto flex flex-col items-center justify-center p-4 sm:p-8 no-screen-capture">
           {/* Mobile Anti-Screenshot Guard Banner */}
           <div className="sm:hidden w-full max-w-sm mb-3 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between shadow-lg">
             <div className="flex items-center gap-2">
@@ -873,7 +912,7 @@ export default function SuperShelfViewer({
               </div>
             </div>
             <button
-              onClick={(e) => {
+              onClick={e => {
                 e.stopPropagation();
                 const next = !mobileHoldGuard;
                 setMobileHoldGuard(next);
@@ -901,16 +940,13 @@ export default function SuperShelfViewer({
           ) : (
             <div
               ref={pageContainerRef}
-              onContextMenu={(e) => e.preventDefault()}
-              onDragStart={(e) => e.preventDefault()}
+              onContextMenu={e => e.preventDefault()}
+              onDragStart={e => e.preventDefault()}
               className={`relative pdf-page-container bg-white rounded-lg overflow-hidden ${
                 isGated() ? 'filter blur-sm select-none' : ''
               }`}
             >
-              <canvas
-                ref={canvasRef}
-                className={`block select-none ${isDocumentBlurred ? 'drm-instant-blur' : ''}`}
-              />
+              <canvas ref={canvasRef} className={`block select-none ${isDocumentBlurred ? 'drm-instant-blur' : ''}`} />
 
               {/* Watermark Overlay */}
               {isWatermarkEnabled && (
@@ -925,7 +961,7 @@ export default function SuperShelfViewer({
               {/* Zero-Latency DRM Shield Overlay */}
               <div
                 ref={shieldRef}
-                onClick={(e) => {
+                onClick={e => {
                   e.stopPropagation();
                   // Shield click only clears if not capture-locked, or if focus has returned for > 500ms
                   if (!isCaptureLockedRef.current) {
@@ -938,7 +974,7 @@ export default function SuperShelfViewer({
                 className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-md select-none p-4 text-center transition-none"
               >
                 <div
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={e => e.stopPropagation()}
                   className="px-6 py-5 rounded-xl bg-[#11141c] border border-amber-500/40 shadow-2xl text-slate-200 text-xs sm:text-sm font-medium flex flex-col items-center gap-3 max-w-sm"
                 >
                   <div className="flex items-center gap-2.5">
@@ -958,7 +994,7 @@ export default function SuperShelfViewer({
                     <button
                       type="button"
                       id="drm-resume-reading-btn"
-                      onClick={(e) => {
+                      onClick={e => {
                         e.stopPropagation();
                         unblurDocument(true);
                       }}
@@ -989,17 +1025,7 @@ export default function SuperShelfViewer({
             />
           )}
         </div>
-
-        {/* AI "Chat with PDF" Drawer */}
-        <AIChatDrawer
-          documentId={documentId}
-          documentTitle={docMeta?.title}
-          isOpen={isAiChatOpen}
-          onClose={() => setIsAiChatOpen(false)}
-          onJumpToPage={(p) => setCurrentPage(p)}
-        />
       </div>
     </div>
   );
 }
-

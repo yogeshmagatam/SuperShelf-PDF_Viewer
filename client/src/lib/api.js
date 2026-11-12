@@ -1,23 +1,18 @@
 const API_BASE = '/api/v1';
 
+// The login session is an httpOnly cookie sent automatically on same-origin requests,
+// so no credentials are kept in JavaScript or browser storage.
 function getAuthHeaders(extra = {}) {
-  let token = null;
-  try {
-    if (typeof window !== 'undefined') {
-      token = localStorage.getItem('supershelf_auth_token') || sessionStorage.getItem('supershelf_auth_token');
-    }
-  } catch (_) {}
-
   return {
+    'X-Requested-With': 'SuperShelf',
     'ngrok-skip-browser-warning': 'true',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...extra
   };
 }
 
 async function safeApiFetch(url, options = {}) {
   const headers = getAuthHeaders(options.headers || {});
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { credentials: 'same-origin', ...options, headers });
   const text = await res.text();
 
   let data;
@@ -25,7 +20,9 @@ async function safeApiFetch(url, options = {}) {
     data = JSON.parse(text);
   } catch (parseErr) {
     if (text.includes('<!DOCTYPE') || text.includes('<html')) {
-      throw new Error(`SuperShelf backend is unreachable (${res.status || 'offline'}). Please ensure the backend server is running on port 4000.`);
+      throw new Error(
+        `SuperShelf backend is unreachable (${res.status || 'offline'}). Please ensure the backend server is running on port 4000.`
+      );
     }
     throw new Error(`Server returned unexpected response (${res.status}): ${text.slice(0, 100)}`);
   }
@@ -39,8 +36,10 @@ export async function fetchDocuments() {
   return data.documents;
 }
 
-export async function fetchDocument(id) {
-  const { res, data } = await safeApiFetch(`${API_BASE}/documents/${id}`);
+export async function fetchDocument(id, viewerToken = null) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/documents/${id}`, {
+    headers: viewerToken ? { 'X-Viewer-Token': viewerToken } : {}
+  });
   if (!res.ok) throw new Error(data.error || 'Failed to fetch document');
   return data.document;
 }
@@ -82,7 +81,14 @@ export async function deleteDocument(id) {
   return true;
 }
 
-export async function generateToken({ documentId, expiresInSeconds, allowDownload, allowPrint, userEmail, watermarkText }) {
+export async function generateToken({
+  documentId,
+  expiresInSeconds,
+  allowDownload,
+  allowPrint,
+  userEmail,
+  watermarkText
+}) {
   const { res, data } = await safeApiFetch(`${API_BASE}/tokens/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -128,27 +134,113 @@ export async function submitLead(payload) {
   return data.lead;
 }
 
-export async function reportAnalyticsEvent(event) {
-  try {
-    await fetch(`${API_BASE}/analytics/event`, {
+// Viewer telemetry is queued and sent in batches (every few seconds, or when the page is hidden).
+const ANALYTICS_URL = `${API_BASE}/analytics/event`;
+const ANALYTICS_BATCH_SIZE = 50;
+const ANALYTICS_FLUSH_MS = 5000;
+const analyticsQueue = [];
+let analyticsTimer = null;
+
+function flushAnalytics({ useBeacon = false } = {}) {
+  if (analyticsTimer) {
+    clearTimeout(analyticsTimer);
+    analyticsTimer = null;
+  }
+  while (analyticsQueue.length) {
+    const events = analyticsQueue.splice(0, ANALYTICS_BATCH_SIZE);
+    const body = JSON.stringify({ events });
+    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      // sendBeacon survives page unload; fall through to fetch if the browser refuses it.
+      if (navigator.sendBeacon(ANALYTICS_URL, new Blob([body], { type: 'application/json' }))) continue;
+    }
+    fetch(ANALYTICS_URL, {
       method: 'POST',
+      keepalive: true,
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(event)
-    });
-  } catch (e) {
-    console.debug('Telemetry event skipped:', e.message);
+      body
+    }).catch(e => console.debug('Telemetry batch skipped:', e.message));
   }
 }
 
-export async function askAiChat(documentId, question, conversationHistory = []) {
-  const { res, data } = await safeApiFetch(`${API_BASE}/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ documentId, question, conversationHistory })
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => flushAnalytics({ useBeacon: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushAnalytics({ useBeacon: true });
   });
-  if (!res.ok) throw new Error(data.error || 'AI Chat failed');
+}
+
+export function reportAnalyticsEvent(event) {
+  analyticsQueue.push(event);
+  if (analyticsQueue.length >= ANALYTICS_BATCH_SIZE) {
+    flushAnalytics();
+  } else if (!analyticsTimer) {
+    analyticsTimer = setTimeout(() => flushAnalytics(), ANALYTICS_FLUSH_MS);
+  }
+  return Promise.resolve();
+}
+
+async function jsonRequest(method, path, body, fallbackError) {
+  const { res, data } = await safeApiFetch(`${API_BASE}${path}`, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(data.error || fallbackError);
   return data;
 }
+
+// Sign-up, billing, data export and erasure
+export const fetchAuthConfig = () =>
+  jsonRequest('GET', '/auth/config', undefined, 'Failed to load sign-in options').catch(() => ({ selfSignup: false }));
+export const signupUser = body =>
+  jsonRequest('POST', '/auth/signup', body, 'Could not create the account').then(d => d.user);
+export const fetchBilling = () => jsonRequest('GET', '/billing', undefined, 'Failed to load billing');
+export const startCheckout = plan => jsonRequest('POST', '/billing/checkout', { plan }, 'Could not start checkout');
+export const openBillingPortal = () =>
+  jsonRequest('POST', '/billing/portal', undefined, 'Could not open the billing portal');
+export const cancelSubscription = () => jsonRequest('POST', '/billing/cancel', undefined, 'Could not cancel the plan');
+export const fetchOrganization = () =>
+  jsonRequest('GET', '/org', undefined, 'Failed to load the organization').then(d => d.organization);
+export const requestOrgDeletion = (confirm, immediate) =>
+  jsonRequest('POST', '/org/deletion', { confirm, immediate }, 'Could not schedule the deletion');
+export const cancelOrgDeletion = () =>
+  jsonRequest('DELETE', '/org/deletion', undefined, 'Could not cancel the deletion');
+export const eraseLeadsByEmail = email =>
+  jsonRequest('DELETE', `/leads?email=${encodeURIComponent(email)}`, undefined, 'Could not erase the leads');
+/** A plain link: the browser downloads the ZIP using the session cookie. */
+export const ORG_EXPORT_URL = `${API_BASE}/org/export`;
+
+// Team
+export const fetchMembers = () =>
+  jsonRequest('GET', '/org/members', undefined, 'Failed to load members').then(d => d.members);
+export const addMember = member =>
+  jsonRequest('POST', '/org/members', member, 'Failed to add member').then(d => d.member);
+export const changeMemberRole = (userId, role) =>
+  jsonRequest('PATCH', `/org/members/${encodeURIComponent(userId)}`, { role }, 'Failed to change role');
+export const removeMember = userId =>
+  jsonRequest('DELETE', `/org/members/${encodeURIComponent(userId)}`, undefined, 'Failed to remove member');
+
+// Webhooks
+export const fetchWebhooks = () =>
+  jsonRequest('GET', '/webhooks', undefined, 'Failed to load webhooks').then(d => d.webhooks);
+export const fetchWebhookEvents = () =>
+  jsonRequest('GET', '/webhooks/events', undefined, 'Failed to load events').then(d => d.events);
+export const createWebhook = hook =>
+  jsonRequest('POST', '/webhooks', hook, 'Failed to create webhook').then(d => d.webhook);
+export const updateWebhook = (id, patch) =>
+  jsonRequest('PATCH', `/webhooks/${encodeURIComponent(id)}`, patch, 'Failed to update webhook').then(d => d.webhook);
+export const deleteWebhook = id =>
+  jsonRequest('DELETE', `/webhooks/${encodeURIComponent(id)}`, undefined, 'Failed to delete webhook');
+export const testWebhook = id =>
+  jsonRequest('POST', `/webhooks/${encodeURIComponent(id)}/test`, undefined, 'Failed to send test event');
+export const fetchWebhookDeliveries = id =>
+  jsonRequest('GET', `/webhooks/${encodeURIComponent(id)}/deliveries`, undefined, 'Failed to load deliveries').then(
+    d => d.deliveries
+  );
+
+// Activity log
+export const fetchAudit = ({ limit = 50, before = null } = {}) =>
+  jsonRequest('GET', `/audit?limit=${limit}${before ? `&before=${before}` : ''}`, undefined, 'Failed to load activity');
 
 export async function fetchApiKeys() {
   const { res, data } = await safeApiFetch(`${API_BASE}/apikeys`);
@@ -187,7 +279,10 @@ export function getDownloadUrl(documentId, token = null) {
 }
 
 export async function loginWithGoogle(payload = {}) {
-  const body = typeof payload === 'string' ? { credential: payload } : payload;
+  const body =
+    typeof payload === 'string'
+      ? { credential: payload }
+      : { credential: payload.credential, rememberMe: payload.rememberMe !== false };
   const { res, data } = await safeApiFetch(`${API_BASE}/auth/google`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -200,12 +295,12 @@ export async function loginWithGoogle(payload = {}) {
   return data;
 }
 
-export async function loginUser(email, password) {
+export async function loginUser(email, password, rememberMe = true) {
   const trimmed = (email || '').trim().toLowerCase();
   const { res, data } = await safeApiFetch(`${API_BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: trimmed, password })
+    body: JSON.stringify({ email: trimmed, password, rememberMe: Boolean(rememberMe) })
   });
 
   if (!res.ok) {
@@ -214,11 +309,9 @@ export async function loginUser(email, password) {
   return data;
 }
 
-export async function fetchCurrentUser(token) {
+export async function fetchCurrentUser() {
   try {
-    const { res, data } = await safeApiFetch(`${API_BASE}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    const { res, data } = await safeApiFetch(`${API_BASE}/auth/me`);
     if (res.ok && data.user) {
       return data.user;
     }
@@ -232,6 +325,7 @@ export async function logoutUser() {
   try {
     await fetch(`${API_BASE}/auth/logout`, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: getAuthHeaders()
     });
   } catch (_) {}

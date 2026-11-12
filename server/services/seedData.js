@@ -1,22 +1,29 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { db } from './db.js';
 import { PdfService } from './pdfService.js';
+import { storage } from '../storage/index.js';
+import { enqueue } from '../jobs/queue.js';
+import * as orgsRepo from '../repos/orgs.js';
+import { createDocument, getDocumentById } from '../repos/documents.js';
+import { createLead } from '../repos/leads.js';
+import { insertEvents } from '../repos/analytics.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const UPLOADS_DIR = path.join(__dirname, '..', 'data', 'uploads');
-
-export function initSeedData(force = false) {
-  PdfService.ensureUploadsDir();
-  const existingDocs = db.getDocuments();
-
-  if (!force && existingDocs.length >= 3 && existingDocs.some(d => d.id === 'doc_sec_arch_2026')) {
+/**
+ * Seeds three demo documents with sample leads and analytics into an organization
+ * (the default organization unless one is given). Does nothing if already seeded.
+ */
+export async function initSeedData({ orgId = null, log = console } = {}) {
+  if (await getDocumentById('doc_sec_arch_2026')) {
     return; // Already initialized
   }
+  let targetOrg = orgId || (await orgsRepo.getDefaultOrg())?.id;
+  if (!targetOrg) targetOrg = (await orgsRepo.createOrg('Default organization', undefined, { plan: 'internal' })).id;
 
-  console.log('Seeding initial SuperShelf documents and mock analytics...');
+  async function saveDoc(doc) {
+    const { filename, ...rest } = doc;
+    await createDocument({ ...rest, orgId: targetOrg, storageKey: filename, status: 'processing' });
+    await enqueue('document.process', { documentId: doc.id });
+  }
+
+  log.info('Seeding demo SuperShelf documents, leads and analytics...');
 
   // 1. Enterprise Security Whitepaper
   const secBuffer = PdfService.createDocumentPdf({
@@ -95,7 +102,7 @@ export function initSeedData(force = false) {
   });
 
   const secFileId = 'doc_sec_arch_2026.pdf';
-  fs.writeFileSync(path.join(UPLOADS_DIR, secFileId), secBuffer);
+  await storage.put(secFileId, secBuffer, 'application/pdf');
 
   const doc1 = {
     id: 'doc_sec_arch_2026',
@@ -123,7 +130,8 @@ export function initSeedData(force = false) {
         gateType: 'after_pages', // preview first 2 pages, gate after page 2
         pagesBeforeGate: 2,
         title: 'Unlock Full Enterprise Security Report',
-        description: 'Please provide your work email to continue reading the remaining 3 pages and architectural blueprints.',
+        description:
+          'Please provide your work email to continue reading the remaining 3 pages and architectural blueprints.',
         buttonText: 'Unlock Full Document',
         requireCompany: true
       }
@@ -132,7 +140,7 @@ export function initSeedData(force = false) {
     leadCount: 48,
     createdAt: new Date(Date.now() - 14 * 86400000).toISOString()
   };
-  db.saveDocument(doc1);
+  await saveDoc(doc1);
 
   // 2. Investor Presentation Deck
   const pitchBuffer = PdfService.createDocumentPdf({
@@ -159,7 +167,7 @@ export function initSeedData(force = false) {
           '* Fast Global CDN delivery across edge nodes.',
           '* Canvas-based secure viewer running in any web application.',
           '* Page-by-page dwell time analytics and drop-off tracking.',
-          '* Built-in AI Document Assistant for instant Q&A.'
+          '* Lead capture gates that turn readers into pipeline.'
         ]
       },
       {
@@ -182,7 +190,7 @@ export function initSeedData(force = false) {
   });
 
   const pitchFileId = 'doc_pitch_deck.pdf';
-  fs.writeFileSync(path.join(UPLOADS_DIR, pitchFileId), pitchBuffer);
+  await storage.put(pitchFileId, pitchBuffer, 'application/pdf');
 
   const doc2 = {
     id: 'doc_pitch_deck',
@@ -217,7 +225,7 @@ export function initSeedData(force = false) {
     leadCount: 92,
     createdAt: new Date(Date.now() - 7 * 86400000).toISOString()
   };
-  db.saveDocument(doc2);
+  await saveDoc(doc2);
 
   // 3. Developer SDK Guide
   const sdkBuffer = PdfService.createDocumentPdf({
@@ -262,7 +270,7 @@ export function initSeedData(force = false) {
   });
 
   const sdkFileId = 'doc_sdk_quickstart.pdf';
-  fs.writeFileSync(path.join(UPLOADS_DIR, sdkFileId), sdkBuffer);
+  await storage.put(sdkFileId, sdkBuffer, 'application/pdf');
 
   const doc3 = {
     id: 'doc_sdk_quickstart',
@@ -297,7 +305,7 @@ export function initSeedData(force = false) {
     leadCount: 14,
     createdAt: new Date(Date.now() - 3 * 86400000).toISOString()
   };
-  db.saveDocument(doc3);
+  await saveDoc(doc3);
 
   // Seed sample leads
   const mockLeads = [
@@ -344,17 +352,19 @@ export function initSeedData(force = false) {
   ];
 
   for (const lead of mockLeads) {
-    db.saveLead(lead);
+    await createLead({ ...lead, orgId: targetOrg });
   }
 
   // Seed sample analytics events
+  const seedEvents = [];
   const pages1 = [1, 2, 3, 4, 5];
   const durations1 = [45, 62, 54, 38, 22]; // seconds per page
   for (let i = 0; i < 20; i++) {
     const sessionId = 'sess_' + Math.random().toString(36).substring(2, 9);
     for (let pIdx = 0; pIdx < pages1.length; pIdx++) {
       if (Math.random() > 0.8 && pIdx > 2) break; // drop off
-      db.logAnalyticsEvent({
+      seedEvents.push({
+        orgId: targetOrg,
         documentId: 'doc_sec_arch_2026',
         sessionId,
         type: 'page_view',
@@ -366,6 +376,6 @@ export function initSeedData(force = false) {
     }
   }
 
-  console.log('Seed data successfully initialized!');
+  await insertEvents(seedEvents);
+  log.info('Seed data successfully initialized.');
 }
-

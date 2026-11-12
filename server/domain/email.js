@@ -1,6 +1,10 @@
+/**
+ * Normalised, validated email address.
+ * Roles are NOT derived from the email: they are stored on the user record.
+ */
 export class Email {
-  static SUPER_ADMIN_EMAIL = 'admin@supershelf.io';
   static EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  static MAX_LENGTH = 254;
 
   constructor(rawEmail) {
     if (!rawEmail || typeof rawEmail !== 'string') {
@@ -8,8 +12,8 @@ export class Email {
     }
 
     const trimmed = rawEmail.trim().toLowerCase();
-    if (!Email.EMAIL_REGEX.test(trimmed)) {
-      throw new Error(`Invalid email format: ${rawEmail}`);
+    if (trimmed.length > Email.MAX_LENGTH || !Email.EMAIL_REGEX.test(trimmed)) {
+      throw new Error('Invalid email format');
     }
 
     this._value = trimmed;
@@ -20,12 +24,8 @@ export class Email {
     return this._value;
   }
 
-  isAdmin() {
-    return this._value === Email.SUPER_ADMIN_EMAIL;
-  }
-
-  resolveRole() {
-    return this.isAdmin() ? 'admin' : 'user';
+  get domain() {
+    return this._value.slice(this._value.lastIndexOf('@') + 1);
   }
 
   toString() {
@@ -39,4 +39,3 @@ export class Email {
     return this._value === other.value;
   }
 }
-

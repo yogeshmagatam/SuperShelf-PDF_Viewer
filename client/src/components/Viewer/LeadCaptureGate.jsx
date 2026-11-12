@@ -1,14 +1,8 @@
 import React, { useState } from 'react';
-import { Lock, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Lock, CheckCircle2, ArrowRight } from 'lucide-react';
 import { submitLead } from '../../lib/api';
 
-export default function LeadCaptureGate({
-  documentId,
-  documentTitle,
-  leadGateConfig = {},
-  currentPage = 1,
-  onUnlocked
-}) {
+export default function LeadCaptureGate({ documentId, leadGateConfig = {}, currentPage = 1, onUnlocked }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
@@ -16,13 +10,14 @@ export default function LeadCaptureGate({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [consent, setConsent] = useState(false);
 
   const title = leadGateConfig.title || 'Unlock Full Document';
   const description = leadGateConfig.description || 'Please provide your work email to access the complete document.';
   const buttonText = leadGateConfig.buttonText || 'Continue Reading';
   const requireCompany = leadGateConfig.requireCompany !== false;
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setError('');
 
@@ -36,6 +31,11 @@ export default function LeadCaptureGate({
       return;
     }
 
+    if (!consent) {
+      setError('Please tick the box to agree before continuing.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       const lead = await submitLead({
@@ -44,7 +44,8 @@ export default function LeadCaptureGate({
         email: email.trim(),
         company: company.trim(),
         role: role.trim(),
-        page: currentPage
+        page: currentPage,
+        consent: true
       });
 
       setSubmitted(true);
@@ -83,9 +84,7 @@ export default function LeadCaptureGate({
               </div>
             </div>
 
-            <p className="text-sm text-slate-300 mb-6 leading-relaxed">
-              {description}
-            </p>
+            <p className="text-sm text-slate-300 mb-6 leading-relaxed">{description}</p>
 
             {error && (
               <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
@@ -100,7 +99,7 @@ export default function LeadCaptureGate({
                   type="text"
                   placeholder="Alex Morgan"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={e => setName(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
@@ -114,7 +113,7 @@ export default function LeadCaptureGate({
                   required
                   placeholder="alex@company.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={e => setEmail(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
@@ -129,7 +128,7 @@ export default function LeadCaptureGate({
                     required={requireCompany}
                     placeholder="Acme Corp"
                     value={company}
-                    onChange={(e) => setCompany(e.target.value)}
+                    onChange={e => setCompany(e.target.value)}
                     className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
@@ -139,11 +138,33 @@ export default function LeadCaptureGate({
                     type="text"
                     placeholder="CTO / Engineer"
                     value={role}
-                    onChange={(e) => setRole(e.target.value)}
+                    onChange={e => setRole(e.target.value)}
                     className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
               </div>
+
+              <label className="flex items-start gap-2.5 text-[11px] text-slate-400 leading-relaxed cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={e => setConsent(e.target.checked)}
+                  className="mt-0.5 accent-indigo-500"
+                />
+                <span>
+                  I agree to share these details with the owner of this document, who may contact me about it. I can ask
+                  them to delete my data at any time. See the{' '}
+                  <a
+                    href="/legal/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-400 underline"
+                  >
+                    Privacy Policy
+                  </a>
+                  .
+                </span>
+              </label>
 
               <button
                 type="submit"
@@ -170,4 +191,3 @@ export default function LeadCaptureGate({
     </div>
   );
 }
-

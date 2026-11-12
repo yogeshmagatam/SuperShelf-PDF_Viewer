@@ -1,0 +1,60 @@
+# Backup uptime check, independent of Render and of the main uptime monitor (docs/MONITORING.md).
+# GitHub may delay scheduled runs by several minutes, so this complements a real uptime monitor
+# (Better Stack, UptimeRobot, Cloudflare Health Checks) rather than replacing it.
+#
+# Per GitHub environment (production, staging):
+#   var    PUBLIC_URL    e.g. https://app.supershelf.example
+#   var    CDN_URL       optional, e.g. https://cdn.supershelf.example
+#   secret ALERT_WEBHOOK_URL   optional Slack-compatible incoming webhook, notified on failure
+name: Synthetic check
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [staging, production]
+    environment: ${{ matrix.environment }}
+    steps:
+      - name: Check /api/health and the SDK
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          CDN_URL: ${{ vars.CDN_URL }}
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then echo "PUBLIC_URL not set for ${{ matrix.environment }}; nothing to check"; exit 0; fi
+          fail=0
+
+          out=$(curl -sS -m 15 -o /tmp/health.json -w '%{http_code} %{time_total}' "$PUBLIC_URL/api/health" || echo "000 0")
+          code=${out% *}; secs=${out#* }
+          echo "health: HTTP $code in ${secs}s"; cat /tmp/health.json 2>/dev/null; echo
+          [ "$code" = "200" ] || { echo "::error::/api/health returned HTTP $code"; fail=1; }
+          jq -e '.status == "ok" and .checks.database == "ok" and .checks.storage == "ok"' /tmp/health.json > /dev/null 2>&1 \
+            || { echo "::error::/api/health reports a failing check"; fail=1; }
+          awk "BEGIN { exit !($secs > 3) }" && { echo "::error::/api/health took ${secs}s (limit 3s)"; fail=1; }
+
+          if [ -n "$CDN_URL" ]; then
+            code=$(curl -sS -m 15 -o /tmp/sdk.js -w '%{http_code}' "$CDN_URL/sdk/supershelf.js" || echo 000)
+            echo "sdk: HTTP $code"
+            [ "$code" = "200" ] && [ -s /tmp/sdk.js ] || { echo "::error::SDK not served from $CDN_URL"; fail=1; }
+          fi
+          exit $fail
+
+      - name: Notify
+        if: failure()
+        env:
+          HOOK: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          [ -n "$HOOK" ] || exit 0
+          curl -sS -m 10 -X POST -H 'Content-Type: application/json' \
+            --data "{\"text\":\"SuperShelf ${{ matrix.environment }} synthetic check FAILED: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" "$HOOK" > /dev/null

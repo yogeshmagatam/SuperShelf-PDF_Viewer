@@ -1,0 +1,103 @@
+# Reusable: deploy an already-pushed image to one environment and verify it is live.
+#
+# Migrations are the release step: each Render service runs `node scripts/migrate.js` as its
+# pre-deploy command in the new image, and the deploy stops (old release keeps serving) if
+# it fails. Instances run with MIGRATE_ON_START=false and refuse to boot on a database that
+# is behind, so a skipped migration cannot go unnoticed.
+#
+# Per GitHub environment (Settings -> Environments -> staging / production):
+#   secret RENDER_DEPLOY_HOOKS   deploy hook URLs, space separated (web service + its cron jobs)
+#   var    PUBLIC_URL            e.g. https://app.supershelf.example (health is checked there)
+#   secret CLOUDFLARE_API_TOKEN  optional: Zone.Cache Purge, to purge the SDK after deploy
+#   var    CLOUDFLARE_ZONE_ID    optional
+#   var    CDN_URL               optional, e.g. https://cdn.supershelf.example
+name: deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      image:
+        description: Full image reference, pinned by digest or immutable tag
+        required: true
+        type: string
+      release:
+        description: Git SHA the image was built from (reported by /api/health)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.PUBLIC_URL }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - name: Trigger deploy hooks
+        env:
+          HOOKS: ${{ secrets.RENDER_DEPLOY_HOOKS }}
+          IMAGE: ${{ inputs.image }}
+        run: |
+          if [ -z "$HOOKS" ]; then echo "::error::RENDER_DEPLOY_HOOKS is not set for ${{ inputs.environment }}"; exit 1; fi
+          img=$(jq -rn --arg v "$IMAGE" '$v|@uri')
+          for hook in $HOOKS; do
+            curl -fsS -X POST "${hook}&imgURL=${img}" > /dev/null
+            echo "Triggered deploy hook ($(echo "$hook" | cut -d'?' -f1))"
+          done
+
+      - name: Wait for the new release to be healthy
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then echo "::warning::PUBLIC_URL not set; skipping health check"; exit 0; fi
+          deadline=$(( $(date +%s) + 1200 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            body=$(curl -fsS "$PUBLIC_URL/api/health" || true)
+            live=$(echo "$body" | jq -r '.release // empty' 2>/dev/null || true)
+            status=$(echo "$body" | jq -r '.status // empty' 2>/dev/null || true)
+            if [ "$live" = "$RELEASE" ] && [ "$status" = "ok" ]; then
+              echo "Release $RELEASE is live and healthy: $body"
+              exit 0
+            fi
+            echo "Waiting (live release: ${live:-?}, status: ${status:-?})"
+            sleep 15
+          done
+          echo "::error::Release $RELEASE did not become healthy at $PUBLIC_URL within 20 minutes"
+          exit 1
+
+      - name: Purge SDK from the CDN
+        if: ${{ vars.CLOUDFLARE_ZONE_ID != '' && vars.CDN_URL != '' }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZONE: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          CDN_URL: ${{ vars.CDN_URL }}
+        run: |
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE/purge_cache" \
+            -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            --data "{\"files\":[\"$CDN_URL/sdk/supershelf.js\",\"$CDN_URL/sdk/viewer.min.js\"]}" > /dev/null
+          echo "Purged SDK from $CDN_URL"
+
+      - name: Mark the deploy in Sentry
+        if: ${{ vars.SENTRY_ORG != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          RELEASE: ${{ inputs.release }}
+          TARGET: ${{ inputs.environment }}
+        run: |
+          [ -n "$SENTRY_AUTH_TOKEN" ] || exit 0
+          curl -fsS -X POST "https://sentry.io/api/0/organizations/$SENTRY_ORG/releases/$RELEASE/deploys/" \
+            -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" -H "Content-Type: application/json" \
+            --data "{\"environment\":\"$TARGET\"}" > /dev/null \
+            || echo "::warning::Could not record the deploy in Sentry"

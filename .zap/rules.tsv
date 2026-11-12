@@ -1,0 +1,16 @@
+10049	IGNORE	(Storable and Cacheable Content) The SDK and fingerprinted assets are cacheable on purpose; documents are served with Cache-Control private, no-store.
+10096	IGNORE	(Timestamp Disclosure) Unix timestamps in token expiry and the health endpoint are not sensitive.
+10027	IGNORE	(Suspicious comments) Bundled third-party JavaScript trips this; it is not our code.
+10038	WARN	(Content Security Policy header not set) Known: the dashboard has no CSP yet. Tracked in docs/security/ZAP-AND-PENTEST.md (open items). Change this to FAIL when the CSP ships, so a regression fails the run.
+10063	WARN	(Permissions Policy header not set) Known low-risk item, tracked with the CSP work.
+10020	WARN	(Missing anti-clickjacking header) The viewer is meant to be embedded; framing is controlled per document with CSP frame-ancestors, not X-Frame-Options.
+40018	FAIL	(SQL Injection) Must never appear: every query is parameterised.
+40012	FAIL	(Cross Site Scripting, reflected)
+40014	FAIL	(Cross Site Scripting, persistent)
+40026	FAIL	(Cross Site Scripting, DOM based)
+90020	FAIL	(Remote OS Command Injection)
+6	FAIL	(Path Traversal)
+7	FAIL	(Remote File Inclusion)
+40009	FAIL	(Server Side Include)
+90019	FAIL	(Server Side Code Injection)
+40003	FAIL	(CRLF Injection)

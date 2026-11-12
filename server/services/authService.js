@@ -1,100 +1,115 @@
-import crypto from 'crypto';
 import { Email } from '../domain/email.js';
 import { PasswordHasher } from './passwordHasher.js';
+import * as usersRepo from '../repos/users.js';
+import * as orgsRepo from '../repos/orgs.js';
+
+const INVALID_CREDENTIALS = 'Invalid email or password.';
+
+// A valid salt:hash pair of nothing, used only to equalise timing for unknown users.
+const DUMMY_HASH = `${'0'.repeat(32)}:${'0'.repeat(128)}`;
 
 export class AuthService {
-  constructor({ db, tokenManager, googleAuthVerifier }) {
-    if (!db) throw new Error('AuthService requires db');
-    if (!tokenManager) throw new Error('AuthService requires tokenManager');
+  /**
+   * @param {object} deps
+   * @param {import('./sessionService.js').SessionService} deps.sessions
+   * @param {object} deps.googleAuthVerifier
+   * @param {string[]} [deps.allowedSignupDomains] Google users from these domains may join the default organization.
+   * @param {object} [deps.users] User persistence (defaults to the Postgres repository).
+   * @param {object} [deps.orgs] Organization persistence (defaults to the Postgres repository).
+   */
+  constructor({ sessions, googleAuthVerifier, allowedSignupDomains = [], users = usersRepo, orgs = orgsRepo }) {
+    if (!sessions) throw new Error('AuthService requires sessions');
     if (!googleAuthVerifier) throw new Error('AuthService requires googleAuthVerifier');
-
-    this._db = db;
-    this._tokenManager = tokenManager;
-    this._googleAuthVerifier = googleAuthVerifier;
+    this._sessions = sessions;
+    this._google = googleAuthVerifier;
+    this._allowedSignupDomains = allowedSignupDomains.map(d => d.toLowerCase());
+    this._users = users;
+    this._orgs = orgs;
   }
 
-  async loginWithPassword(rawEmail, password) {
-    if (!rawEmail || !password) {
+  async loginWithPassword(rawEmail, password, { remember = true } = {}) {
+    if (!rawEmail || !password || typeof password !== 'string') {
       throw new Error('Please enter both email and password.');
     }
 
-    const email = new Email(rawEmail);
-    const user = this._db.getUserByEmail(email.value);
-
-    // Fail fast if user does not exist - do not leak user existence or auto-register
-    if (!user) {
-      throw new Error('Invalid email or password.');
+    let email;
+    try {
+      email = new Email(rawEmail);
+    } catch {
+      throw new Error(INVALID_CREDENTIALS);
     }
 
-    // If account was created via OAuth and has no password hash set
-    if (!user.passwordHash) {
-      throw new Error('This account was registered via Google Sign-In. Please sign in with Google.');
+    const user = await this._users.getUserByEmail(email.value);
+    if (!user || user.disabled || !user.passwordHash || !user.passwordHash.includes(':')) {
+      // Spend the same time as a real check so response time does not reveal which emails exist.
+      await PasswordHasher.verify(password, DUMMY_HASH);
+      throw new Error(INVALID_CREDENTIALS);
     }
 
-    // Transparently upgrade legacy plain text passwords if found
-    let isValid = false;
-    if (user.passwordHash.includes(':')) {
-      isValid = await PasswordHasher.verify(password, user.passwordHash);
-    } else if (user.passwordHash === password) {
-      isValid = true;
-      user.passwordHash = await PasswordHasher.hash(password);
+    if (!(await PasswordHasher.verify(password, user.passwordHash))) {
+      throw new Error(INVALID_CREDENTIALS);
     }
 
-    if (!isValid) {
-      throw new Error('Invalid email or password.');
-    }
-
-    // Ensure role matches authoritative email policy
-    user.role = email.resolveRole();
-    this._db.saveUser(user);
-
-    const token = this._tokenManager.createToken(user);
-    return {
-      success: true,
-      token,
-      user: this._sanitizeUser(user)
-    };
+    return this._startSession(user, remember);
   }
 
-  async loginWithGoogle({ credential }) {
+  async loginWithGoogle({ credential, remember = true }) {
     if (!credential) {
       throw new Error('Google ID token is required');
     }
 
-    const verified = await this._googleAuthVerifier.verifyIdToken(credential);
+    const verified = await this._google.verifyIdToken(credential);
     const email = new Email(verified.email);
-    const role = email.resolveRole();
 
-    let user = this._db.getUserByEmail(email.value);
+    let user = await this._users.getUserByEmail(email.value);
     if (!user) {
-      user = {
-        id: 'usr_g_' + (verified.googleId ? String(verified.googleId).slice(0, 10) : crypto.randomBytes(4).toString('hex')),
-        name: verified.name,
+      const org = this._allowedSignupDomains.includes(email.domain) ? await this._orgs.getDefaultOrg() : null;
+      if (!org) {
+        throw new Error('No SuperShelf account exists for this Google account. Ask an administrator for access.');
+      }
+      user = await this._users.createUser({
         email: email.value,
+        name: verified.name || '',
         avatar: verified.avatar,
-        role,
-        provider: 'google',
-        createdAt: new Date().toISOString()
-      };
+        provider: 'google'
+      });
+      await this._orgs.setMembership(org.id, user.id, 'member');
     } else {
-      user.role = role;
-      user.provider = user.provider || 'google';
-      if (verified.avatar && !user.avatar) user.avatar = verified.avatar;
-      if (verified.name && !user.name) user.name = verified.name;
+      if (user.disabled) throw new Error('This account has been disabled.');
+      user = await this._users.updateUser(user.id, {
+        avatar: user.avatar || verified.avatar || undefined,
+        name: user.name || verified.name || undefined
+      });
     }
 
-    this._db.saveUser(user);
-
-    const token = this._tokenManager.createToken(user);
-    return {
-      success: true,
-      token,
-      user: this._sanitizeUser(user)
-    };
+    return this._startSession(user, remember);
   }
 
-  _sanitizeUser(user) {
-    const { passwordHash, ...sanitized } = user;
-    return sanitized;
+  async logout(token) {
+    await this._sessions.revoke(token);
+  }
+
+  async _startSession(user, remember) {
+    const [membership] = await this._orgs.listMembershipsForUser(user.id);
+    if (!membership) {
+      throw new Error('Your account is not a member of any organization. Ask an administrator for access.');
+    }
+    // Without "remember me" the session is short-lived (12 hours) and the cookie is browser-session only.
+    const opts = remember ? undefined : { ttlSeconds: 12 * 3600 };
+    const { token, expiresInSeconds } = await this._sessions.create(user.id, membership.orgId, opts);
+    return {
+      token,
+      expiresInSeconds,
+      persistent: Boolean(remember),
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar || null,
+        role: membership.role === 'admin' ? 'admin' : 'member',
+        orgId: membership.orgId,
+        orgName: membership.orgName
+      }
+    };
   }
 }
