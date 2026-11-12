@@ -119,6 +119,15 @@ The token is the only thing that grants access to a private document. It names t
 carries the permissions (download, print, watermark text). The API checks the `Origin`/`frame-ancestors` rules per document, so the viewer
 only works on the sites the customer allows.
 
+**Who signs the token.** By default the platform key (`SUPERSHELF_SECRET_KEY`). An organization can generate its **own signing secret** in the dashboard
+(Developer & SDK, Token Signing Secret), the same flow as an API key: shown once, rotated, revoked. Its tokens are then signed and verified with that secret
+only, so one organization's secret can never open another organization's documents. Secrets are stored AES-256-GCM encrypted (key derived from the platform key),
+one is `active` (signs), up to two are `retired` (still verify during rotation), and revoking one ends its tokens at once. Tokens signed with the platform
+key before the switch keep working for at most 30 days (the longest token life), then only the organization's secrets are accepted.
+
+A customer who prefers to sign tokens locally, without calling the API, can: a token is `base64url(payload) + "." + base64url(HMAC-SHA256(secret, base64url(payload)))`
+where the payload is JSON with `typ: "ss.view"`, `docId`, `exp` and `iat` (Unix seconds; keep `exp - iat` short, the API itself never issues more than 30 days), `dl` and `pr` (booleans), `email`, `wm` and a random `nonce`.
+
 ### 4.2 Lead capture
 
 ```mermaid
@@ -222,7 +231,7 @@ erDiagram
   }
 ```
 
-Other tables: `jobs` (the queue), `billing_events` (processed webhook ids), `erasure_log` (proof of erasure, no personal data).
+Other tables: `org_signing_secrets` (encrypted per-organization token-signing secrets), `jobs` (the queue), `billing_events` (processed webhook ids), `erasure_log` (proof of erasure, no personal data).
 Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes organization deletion complete and safe.
 
 ## 6. Security, privacy and tenancy
@@ -231,7 +240,8 @@ Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes
   change, export or erase another's data.
 - **Authentication.** Dashboard: an `HttpOnly`, `SameSite=Strict` session cookie (only a SHA-256 of the token is stored), plus a same-origin check on state-changing requests. API:
   scoped keys (`documents:read`, `tokens:create`), stored as hashes. Viewer: signed, expiring tokens.
-- **Secrets.** Only in environment variables. No secrets in the image or the repository; viewer-token keys can be rotated without breaking tokens in circulation.
+- **Secrets.** Platform secrets only in environment variables, never in the image or the repository; viewer-token keys can be rotated without breaking tokens in circulation.
+  Organization signing secrets are generated from the dashboard and stored encrypted (section 4.1).
 - **Outgoing calls.** Webhooks only go to public `https` hosts in production (blocks access to internal networks), are signed, and retried.
 - **Uploads.** PDF signature check, 50 MB limit, files stored under generated keys (no user-controlled paths).
 - **CSV and exports.** Cells that start with `=`, `+`, `-` or `@` are neutralised.

@@ -97,12 +97,8 @@ export default function App() {
   }
 
   // Open viewer modal with auto-token for private docs
-  const handleOpenViewer = async (doc, explicitToken = null) => {
+  const handleOpenViewer = async doc => {
     setViewerDoc(doc);
-    if (explicitToken) {
-      setViewerToken(explicitToken);
-      return;
-    }
 
     if (!doc.isPublic) {
       try {
@@ -123,11 +119,6 @@ export default function App() {
     } else {
       setViewerToken(null);
     }
-  };
-
-  const handleOpenViewerWithToken = (docId, token) => {
-    const doc = documents.find(d => d.id === docId) || { id: docId, title: 'Document ' + docId, isPublic: false };
-    handleOpenViewer(doc, token);
   };
 
   const handleDocumentUploaded = newDoc => {
@@ -203,12 +194,7 @@ export default function App() {
             {activeTab === 'account' && user?.role === 'admin' && <AccountView user={user} />}
 
             {activeTab === 'developer' && (
-              <DeveloperHub
-                documents={documents}
-                user={user}
-                preselectedDocId={preselectedDocId}
-                onOpenViewerWithToken={handleOpenViewerWithToken}
-              />
+              <DeveloperHub documents={documents} user={user} preselectedDocId={preselectedDocId} />
             )}
           </>
         )}
