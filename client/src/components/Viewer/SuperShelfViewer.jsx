@@ -801,23 +801,23 @@ export default function SuperShelfViewer({
   // Access Denied / Auth Error UI
   if (authError) {
     return (
-      <div className="w-full h-full min-h-[500px] flex items-center justify-center bg-slate-950 p-6 text-slate-100 font-sans">
-        <div className="max-w-md w-full bg-slate-900 border border-red-500/30 rounded-2xl p-8 text-center shadow-2xl relative overflow-hidden">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center">
+      <div className="w-full h-full min-h-[500px] flex items-center justify-center bg-smoke p-6 text-white font-sans">
+        <div className="max-w-md w-full bg-panel border border-cerise/30 rounded-2xl p-8 text-center shadow-2xl relative overflow-hidden">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-cerise/10 border border-cerise/20 text-cerise flex items-center justify-center">
             <Lock className="w-8 h-8" />
           </div>
-          <span className="inline-block px-3 py-1 rounded-full bg-red-500/10 text-red-400 font-mono text-xs font-semibold mb-2">
+          <span className="inline-block px-3 py-1 rounded-full bg-cerise/10 text-cerise font-mono text-xs font-semibold mb-2">
             ACCESS_DENIED // 403
           </span>
           <h2 className="text-xl font-bold text-white mb-2">Protected Document</h2>
-          <p className="text-sm text-slate-400 mb-6 leading-relaxed">{authError.message}</p>
-          <div className="p-3 bg-slate-950/70 rounded-xl border border-slate-800 text-left text-xs font-mono text-slate-400 space-y-1">
-            <div className="text-slate-500">{'// SuperShelf Zero-Trust Enforcement'}</div>
+          <p className="text-sm text-chalice mb-6 leading-relaxed">{authError.message}</p>
+          <div className="p-3 bg-smoke/70 rounded-xl border border-line text-left text-xs font-mono text-chalice space-y-1">
+            <div className="text-muted">{'// SuperShelf Zero-Trust Enforcement'}</div>
             <div>
-              documentId: <span className="text-indigo-400">{documentId}</span>
+              documentId: <span className="text-cerulean">{documentId}</span>
             </div>
             <div>
-              status: <span className="text-red-400">Token signature invalid or expired</span>
+              status: <span className="text-cerise">Token signature invalid or expired</span>
             </div>
           </div>
         </div>
@@ -830,7 +830,7 @@ export default function SuperShelfViewer({
       ref={containerRef}
       onContextMenu={e => e.preventDefault()}
       className={`relative w-full h-full min-h-[600px] flex flex-col overflow-hidden select-none font-sans ${
-        darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'
+        darkMode ? 'bg-smoke text-white' : 'bg-white text-smoke'
       } ${docMeta?.settings?.preventTextSelection ? 'no-select' : ''}`}
     >
       {/* Top Toolbar */}
@@ -873,8 +873,8 @@ export default function SuperShelfViewer({
       <div className="relative flex-1 flex overflow-hidden">
         {/* Thumbnails Sidebar */}
         {showThumbnails && (
-          <div className="w-48 bg-slate-900/90 border-r border-slate-800 p-3 overflow-y-auto space-y-3 z-10 shrink-0">
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          <div className="w-48 bg-panel/90 border-r border-line p-3 overflow-y-auto space-y-3 z-10 shrink-0">
+            <div className="text-[11px] font-semibold text-chalice uppercase tracking-wider mb-2">
               Pages ({numPages})
             </div>
             {Array.from({ length: numPages }).map((_, idx) => {
@@ -886,11 +886,11 @@ export default function SuperShelfViewer({
                   onClick={() => setCurrentPage(p)}
                   className={`w-full p-2 rounded-xl text-left transition border flex flex-col items-center gap-1.5 ${
                     isSelected
-                      ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300 font-semibold shadow-lg'
-                      : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/60 text-slate-400'
+                      ? 'bg-cerulean/20 border-cerulean text-malibu font-semibold shadow-lg'
+                      : 'border-line hover:border-line-strong hover:bg-raised/60 text-chalice'
                   }`}
                 >
-                  <div className="w-full aspect-[1/1.3] bg-slate-800 rounded-md border border-slate-700/60 flex items-center justify-center text-xs">
+                  <div className="w-full aspect-[1/1.3] bg-raised rounded-md border border-line-strong flex items-center justify-center text-xs">
                     <FileText className="w-6 h-6 opacity-40" />
                   </div>
                   <span className="text-xs">Page {p}</span>
@@ -903,12 +903,12 @@ export default function SuperShelfViewer({
         {/* Scrollable Document Container */}
         <div className="flex-1 overflow-auto flex flex-col items-center justify-center p-4 sm:p-8 no-screen-capture">
           {/* Mobile Anti-Screenshot Guard Banner */}
-          <div className="sm:hidden w-full max-w-sm mb-3 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between shadow-lg">
+          <div className="sm:hidden w-full max-w-sm mb-3 px-3 py-2 rounded-xl bg-panel/90 border border-line flex items-center justify-between shadow-lg">
             <div className="flex items-center gap-2">
-              <Shield className={`w-4 h-4 ${mobileHoldGuard ? 'text-emerald-400' : 'text-amber-400'}`} />
+              <Shield className={`w-4 h-4 ${mobileHoldGuard ? 'text-cerulean' : 'text-malibu'}`} />
               <div className="text-left">
                 <div className="text-xs font-semibold text-white">Mobile Anti-Screenshot Guard</div>
-                <div className="text-[10px] text-slate-400">Defeats Power + Vol Down capture</div>
+                <div className="text-[10px] text-chalice">Defeats Power + Vol Down capture</div>
               </div>
             </div>
             <button
@@ -924,8 +924,8 @@ export default function SuperShelfViewer({
               }}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
                 mobileHoldGuard
-                  ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40 shadow-sm'
-                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                  ? 'bg-regal/20 text-malibu border-cerulean/40 shadow-sm'
+                  : 'bg-raised text-chalice border-line-strong hover:text-white'
               }`}
             >
               {mobileHoldGuard ? 'ACTIVE (Hold to Read)' : 'ENABLE'}
@@ -933,8 +933,8 @@ export default function SuperShelfViewer({
           </div>
 
           {loading ? (
-            <div className="flex flex-col items-center gap-3 text-slate-400">
-              <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+            <div className="flex flex-col items-center gap-3 text-chalice">
+              <div className="w-10 h-10 border-3 border-cerulean border-t-transparent rounded-full animate-spin" />
               <span className="text-xs font-mono uppercase tracking-widest">Streaming Encrypted Vectors...</span>
             </div>
           ) : (
@@ -971,21 +971,21 @@ export default function SuperShelfViewer({
                   }
                 }}
                 style={{ display: isDocumentBlurred ? 'flex' : 'none' }}
-                className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-md select-none p-4 text-center transition-none"
+                className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-smoke/80 backdrop-blur-md select-none p-4 text-center transition-none"
               >
                 <div
                   onClick={e => e.stopPropagation()}
-                  className="px-6 py-5 rounded-xl bg-[#11141c] border border-amber-500/40 shadow-2xl text-slate-200 text-xs sm:text-sm font-medium flex flex-col items-center gap-3 max-w-sm"
+                  className="px-6 py-5 rounded-xl bg-panel border border-malibu/40 shadow-2xl text-white text-xs sm:text-sm font-medium flex flex-col items-center gap-3 max-w-sm"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-malibu shrink-0" />
                     <span className="font-semibold text-white">
                       {mobileHoldGuard
                         ? '📱 Hold Screen to Read (Anti-Screenshot Active)'
                         : 'Screen Capture Restricted by SuperShelf DRM'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <p className="text-[11px] text-chalice leading-relaxed">
                     {mobileHoldGuard
                       ? 'Release finger or multi-touch instantly blurs to defeat Power+Vol capture'
                       : 'Screen capture shortcut detected. Protected canvas secured against capture.'}
@@ -998,14 +998,14 @@ export default function SuperShelfViewer({
                         e.stopPropagation();
                         unblurDocument(true);
                       }}
-                      className="mt-1 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded-lg text-xs font-medium transition flex items-center gap-2 cursor-pointer"
+                      className="mt-1 px-5 py-2 bg-cerulean hover:bg-malibu active:bg-cerulean/80 text-smoke rounded-lg text-xs font-medium transition flex items-center gap-2 cursor-pointer"
                     >
                       <span>Resume Reading</span>
                       <span className="text-[10px] opacity-75 font-mono">(or press Esc)</span>
                     </button>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-3 font-mono">
+                <p className="text-[11px] text-muted mt-3 font-mono">
                   {mobileHoldGuard
                     ? 'Release finger or multi-touch instantly blurs'
                     : 'Click Resume Reading or press Escape to continue'}

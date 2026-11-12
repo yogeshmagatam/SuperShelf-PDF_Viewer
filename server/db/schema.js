@@ -149,7 +149,7 @@ export const documents = pgTable(
     numPages: integer('num_pages').notNull().default(1),
     isPublic: boolean('is_public').notNull().default(false),
     theme: text('theme').notNull().default('dark'),
-    accentColor: text('accent_color').notNull().default('#6366f1'),
+    accentColor: text('accent_color').notNull().default('#01b3ef'),
     settings: jsonb('settings').notNull().default({}),
     /** 'processing' while background extraction runs, then 'ready' (or 'failed'). */
     status: text('status').notNull().default('ready'),

@@ -130,7 +130,7 @@ export default function DeveloperHub({ documents, user = null, preselectedDocId 
     documentId: "${docIdForCode}",
     token: "${tokenForCode}", // Signed token from your server
     darkMode: true,
-    primaryColor: "#6366f1",
+    primaryColor: "#01b3ef",
     allowDownload: ${allowDownload},
     onEvent: (event) => {
       console.log("SuperShelf event:", event.type, event.payload);
@@ -156,7 +156,7 @@ export default function DocumentViewerPage() {
         documentId: "${docIdForCode}",
         token: "${tokenForCode}",
         darkMode: true,
-        primaryColor: "#6366f1",
+        primaryColor: "#01b3ef",
         allowDownload: ${allowDownload}
       }, viewerRef.current);
     }
@@ -186,7 +186,7 @@ onMounted(() => {
       documentId: '${docIdForCode}',
       token: '${tokenForCode}',
       darkMode: true,
-      primaryColor: '#6366f1'
+      primaryColor: '#01b3ef'
     }, viewerContainer.value);
   }
 });
@@ -216,7 +216,7 @@ onMounted(() => {
   height="700px"
   frameborder="0"
   allowfullscreen
-  style="border-radius: 12px; border: 1px solid #1e293b;"
+  style="border-radius: 12px; border: 1px solid #32353a;"
 ></iframe>`,
 
     cms: `<!-- Squarespace / Wix / Webflow / Blogger Embed -->
@@ -247,7 +247,7 @@ onMounted(() => {
       documentId: "${docIdForCode}",
       token: "${tokenForCode}",
       darkMode: true,
-      primaryColor: "#6366f1",
+      primaryColor: "#01b3ef",
       allowDownload: ${allowDownload}, // Controlled by SuperShelf user
       watermark: "opencs.in // Protected"
     }, "#supershelf-opencs-viewer").then(viewer => {
@@ -266,7 +266,7 @@ onMounted(() => {
   height="800px"
   frameborder="0"
   allowfullscreen
-  style="border-radius: 12px; border: 1px solid #1e293b; width: 100%; height: 800px;"
+  style="border-radius: 12px; border: 1px solid #32353a; width: 100%; height: 800px;"
 ></iframe>
 -->`
   };
@@ -327,47 +327,42 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
   };
 
   return (
-    <div className="space-y-8 animate-fade-in text-slate-100">
+    <div className="space-y-8 animate-fade-in text-white">
       {/* Top Header */}
       <div>
         <h1 className="text-2xl font-extrabold text-white tracking-tight">Developer Hub & Client SDK</h1>
-        <p className="text-xs text-slate-400 mt-0.5">
+        <p className="text-xs text-chalice mt-0.5">
           Embed the secure canvas viewer, mint signed viewing tokens from your backend, and manage API keys.{' '}
-          <a
-            href="/api/docs"
-            target="_blank"
-            rel="noreferrer"
-            className="text-indigo-400 hover:text-indigo-300 underline"
-          >
+          <a href="/api/docs" target="_blank" rel="noreferrer" className="text-cerulean hover:text-malibu underline">
             API reference
           </a>
         </p>
       </div>
 
       {/* 2. Client Embed Code Generator */}
-      <div className="bg-[#11141c] p-6 rounded-xl border border-[#1e2433] space-y-4">
+      <div className="bg-panel p-6 rounded-xl border border-line space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#161a25] text-indigo-400 border border-[#232b3d]">
+            <div className="p-2 rounded-lg bg-raised text-cerulean border border-line-strong">
               <Code2 className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-semibold text-base text-white">Client Embed Code Snippets</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-chalice">
                 Drop the hardware-accelerated canvas viewer into any web application or CMS
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="embed-doc" className="text-xs text-slate-400">
+            <label htmlFor="embed-doc" className="text-xs text-chalice">
               Document:
             </label>
             <select
               id="embed-doc"
               value={selectedDocId}
               onChange={e => setSelectedDocId(e.target.value)}
-              className="px-3 py-1.5 bg-[#0e121a] border border-[#1e2433] rounded-lg text-xs font-medium text-slate-200"
+              className="px-3 py-1.5 bg-sunken border border-line rounded-lg text-xs font-medium text-white"
             >
               {documents.map(d => (
                 <option key={d.id} value={d.id}>
@@ -380,7 +375,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
 
         {/* Framework tabs */}
         <div className="flex">
-          <div className="flex flex-wrap bg-[#0e121a] p-1 rounded-lg border border-[#1e2433] text-xs font-medium">
+          <div className="flex flex-wrap bg-sunken p-1 rounded-lg border border-line text-xs font-medium">
             {[
               { id: 'opencs', label: 'opencs.in' },
               { id: 'html', label: 'HTML / JS' },
@@ -394,9 +389,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 key={tab.id}
                 onClick={() => setActiveFramework(tab.id)}
                 className={`px-3 py-1 rounded-md transition ${
-                  activeFramework === tab.id
-                    ? 'bg-indigo-600 text-white font-medium'
-                    : 'text-slate-400 hover:text-white'
+                  activeFramework === tab.id ? 'bg-cerulean text-smoke font-medium' : 'text-chalice hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -406,40 +399,40 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
         </div>
 
         {/* Code Box */}
-        <div className="relative rounded-lg overflow-hidden border border-[#1e2433] bg-[#090b10]">
-          <div className="px-4 py-2 border-b border-[#1e2433] bg-[#0e121a] flex items-center justify-between text-xs text-slate-400 font-mono">
+        <div className="relative rounded-lg overflow-hidden border border-line bg-smoke">
+          <div className="px-4 py-2 border-b border-line bg-sunken flex items-center justify-between text-xs text-chalice font-mono">
             <span>Client Embed • {activeFramework.toUpperCase()}</span>
             <button
               onClick={() => copyToClipboard(clientSnippets[activeFramework])}
-              className="flex items-center gap-1.5 text-slate-300 hover:text-white transition"
+              className="flex items-center gap-1.5 text-chalice hover:text-white transition"
             >
-              {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedCode ? <Check className="w-3.5 h-3.5 text-cerulean" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedCode ? 'Copied!' : 'Copy Code'}</span>
             </button>
           </div>
-          <pre className="p-4 text-xs font-mono text-slate-300 overflow-x-auto leading-relaxed">
+          <pre className="p-4 text-xs font-mono text-chalice overflow-x-auto leading-relaxed">
             {clientSnippets[activeFramework]}
           </pre>
         </div>
       </div>
 
       {/* 3. Server SDK Code Generator */}
-      <div className="bg-[#11141c] p-6 rounded-xl border border-[#1e2433] space-y-4">
+      <div className="bg-panel p-6 rounded-xl border border-line space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#161a25] text-indigo-400 border border-[#232b3d]">
+            <div className="p-2 rounded-lg bg-raised text-cerulean border border-line-strong">
               <Terminal className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-semibold text-base text-white">Server SDK & REST API Integration</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-chalice">
                 Generate signed tokens securely from your backend without exposing secrets
               </p>
             </div>
           </div>
 
           {/* Lang tabs */}
-          <div className="flex bg-[#0e121a] p-1 rounded-lg border border-[#1e2433] text-xs font-medium">
+          <div className="flex bg-sunken p-1 rounded-lg border border-line text-xs font-medium">
             {[
               { id: 'node', label: 'Node.js' },
               { id: 'python', label: 'Python' },
@@ -449,9 +442,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 key={tab.id}
                 onClick={() => setActiveServerLang(tab.id)}
                 className={`px-3 py-1 rounded-md transition ${
-                  activeServerLang === tab.id
-                    ? 'bg-indigo-600 text-white font-medium'
-                    : 'text-slate-400 hover:text-white'
+                  activeServerLang === tab.id ? 'bg-cerulean text-smoke font-medium' : 'text-chalice hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -461,65 +452,65 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
         </div>
 
         {/* Server Code Box */}
-        <div className="relative rounded-lg overflow-hidden border border-[#1e2433] bg-[#090b10]">
-          <div className="px-4 py-2 border-b border-[#1e2433] bg-[#0e121a] flex items-center justify-between text-xs text-slate-400 font-mono">
+        <div className="relative rounded-lg overflow-hidden border border-line bg-smoke">
+          <div className="px-4 py-2 border-b border-line bg-sunken flex items-center justify-between text-xs text-chalice font-mono">
             <span>Backend SDK • {activeServerLang.toUpperCase()}</span>
             <button
               onClick={() => copyToClipboard(serverSnippets[activeServerLang])}
-              className="flex items-center gap-1.5 text-slate-300 hover:text-white transition"
+              className="flex items-center gap-1.5 text-chalice hover:text-white transition"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>Copy Code</span>
             </button>
           </div>
-          <pre className="p-4 text-xs font-mono text-slate-300 overflow-x-auto leading-relaxed">
+          <pre className="p-4 text-xs font-mono text-chalice overflow-x-auto leading-relaxed">
             {serverSnippets[activeServerLang]}
           </pre>
         </div>
       </div>
 
       {/* 4. API Keys Management */}
-      <div className="bg-[#11141c] p-6 rounded-xl border border-[#1e2433] space-y-4">
+      <div className="bg-panel p-6 rounded-xl border border-line space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#161a25] text-indigo-400 border border-[#232b3d]">
+            <div className="p-2 rounded-lg bg-raised text-cerulean border border-line-strong">
               <Lock className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-semibold text-base text-white">Production API Keys</h2>
-              <p className="text-xs text-slate-400">Manage credentials for the SuperShelf REST API & Node SDK</p>
+              <p className="text-xs text-chalice">Manage credentials for the SuperShelf REST API & Node SDK</p>
             </div>
           </div>
 
           {user?.role === 'admin' ? (
             <button
               onClick={handleCreateApiKey}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-cerulean hover:bg-malibu text-smoke rounded-lg text-xs font-medium transition"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Generate New Key</span>
             </button>
           ) : (
-            <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-[#161a25] text-slate-400 border border-[#232b3d]">
+            <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-raised text-chalice border border-line-strong">
               Admin Privilege Required
             </span>
           )}
         </div>
 
         {newApiKey && (
-          <div className="p-4 rounded-lg border border-emerald-700/50 bg-emerald-950/30 space-y-2 text-xs">
-            <div className="font-semibold text-emerald-300">
+          <div className="p-4 rounded-lg border border-cerulean/20 bg-cerulean/20 space-y-2 text-xs">
+            <div className="font-semibold text-malibu">
               New key “{newApiKey.name}” created. Copy it now: it will not be shown again.
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <code className="font-mono text-emerald-200 break-all flex-1">{newApiKey.key}</code>
+              <code className="font-mono text-malibu break-all flex-1">{newApiKey.key}</code>
               <div className="flex gap-2">
                 <button
                   onClick={() => copyToClipboard(newApiKey.key, newApiKey.id)}
-                  className="px-2.5 py-1 bg-[#161a25] hover:bg-[#1e2433] text-slate-300 border border-[#232b3d] rounded-lg text-xs flex items-center gap-1 transition"
+                  className="px-2.5 py-1 bg-raised hover:bg-line text-chalice border border-line-strong rounded-lg text-xs flex items-center gap-1 transition"
                 >
                   {copiedKey === newApiKey.id ? (
-                    <Check className="w-3 h-3 text-emerald-400" />
+                    <Check className="w-3 h-3 text-cerulean" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -527,7 +518,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 </button>
                 <button
                   onClick={() => setNewApiKey(null)}
-                  className="px-2.5 py-1 text-slate-400 hover:text-white border border-[#232b3d] rounded-lg text-xs transition"
+                  className="px-2.5 py-1 text-chalice hover:text-white border border-line-strong rounded-lg text-xs transition"
                 >
                   Done
                 </button>
@@ -536,22 +527,20 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
           </div>
         )}
 
-        <div className="divide-y divide-[#1e2433] border border-[#1e2433] rounded-lg overflow-hidden bg-[#0e121a]">
+        <div className="divide-y divide-line border border-line rounded-lg overflow-hidden bg-sunken">
           {apiKeys.length === 0 && (
-            <div className="p-4 text-xs text-slate-500">
-              No API keys yet. Generate one to connect your backend or LMS.
-            </div>
+            <div className="p-4 text-xs text-muted">No API keys yet. Generate one to connect your backend or LMS.</div>
           )}
           {apiKeys.map(k => (
             <div key={k.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
                 <div className="font-semibold text-white text-xs">{k.name}</div>
-                <div className="font-mono text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="font-mono text-chalice mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>
-                    Key: <span className="text-indigo-400">{k.keyPreview}</span>
+                    Key: <span className="text-cerulean">{k.keyPreview}</span>
                   </span>
-                  <span className="text-slate-500">Can: {(k.scopes || []).join(', ')}</span>
-                  <span className="text-slate-500">
+                  <span className="text-muted">Can: {(k.scopes || []).join(', ')}</span>
+                  <span className="text-muted">
                     {k.lastUsedAt ? `Last used ${new Date(k.lastUsedAt).toLocaleString()}` : 'Never used'}
                   </span>
                 </div>
@@ -561,7 +550,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 {user?.role === 'admin' && (
                   <button
                     onClick={() => handleDeleteApiKey(k.id)}
-                    className="p-1 text-slate-500 hover:text-red-400 transition"
+                    className="p-1 text-muted hover:text-cerise transition"
                     title="Revoke Key"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -574,15 +563,15 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
       </div>
 
       {/* 5. Token signing secret */}
-      <div className="bg-[#11141c] p-6 rounded-xl border border-[#1e2433] space-y-4">
+      <div className="bg-panel p-6 rounded-xl border border-line space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#161a25] text-indigo-400 border border-[#232b3d]">
+            <div className="p-2 rounded-lg bg-raised text-cerulean border border-line-strong">
               <Shield className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-semibold text-base text-white">Token Signing Secret</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-chalice">
                 {signing?.mode === 'organization'
                   ? 'Viewing tokens for your documents are signed with your organization’s own secret.'
                   : 'Viewing tokens are signed with the platform default key. Generate your own to isolate your organization.'}
@@ -593,32 +582,32 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
           {user?.role === 'admin' ? (
             <button
               onClick={handleGenerateSecret}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-cerulean hover:bg-malibu text-smoke rounded-lg text-xs font-medium transition"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{signing?.mode === 'organization' ? 'Rotate Secret' : 'Generate Secret'}</span>
             </button>
           ) : (
-            <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-[#161a25] text-slate-400 border border-[#232b3d]">
+            <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-raised text-chalice border border-line-strong">
               Admin Privilege Required
             </span>
           )}
         </div>
 
         {newSecret && (
-          <div className="p-4 rounded-lg border border-emerald-700/50 bg-emerald-950/30 space-y-2 text-xs">
-            <div className="font-semibold text-emerald-300">
+          <div className="p-4 rounded-lg border border-cerulean/20 bg-cerulean/20 space-y-2 text-xs">
+            <div className="font-semibold text-malibu">
               New signing secret created. Copy it now: it will not be shown again.
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <code className="font-mono text-emerald-200 break-all flex-1">{newSecret.secret}</code>
+              <code className="font-mono text-malibu break-all flex-1">{newSecret.secret}</code>
               <div className="flex gap-2">
                 <button
                   onClick={() => copyToClipboard(newSecret.secret, newSecret.id)}
-                  className="px-2.5 py-1 bg-[#161a25] hover:bg-[#1e2433] text-slate-300 border border-[#232b3d] rounded-lg text-xs flex items-center gap-1 transition"
+                  className="px-2.5 py-1 bg-raised hover:bg-line text-chalice border border-line-strong rounded-lg text-xs flex items-center gap-1 transition"
                 >
                   {copiedKey === newSecret.id ? (
-                    <Check className="w-3 h-3 text-emerald-400" />
+                    <Check className="w-3 h-3 text-cerulean" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -626,44 +615,44 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
                 </button>
                 <button
                   onClick={() => setNewSecret(null)}
-                  className="px-2.5 py-1 text-slate-400 hover:text-white border border-[#232b3d] rounded-lg text-xs transition"
+                  className="px-2.5 py-1 text-chalice hover:text-white border border-line-strong rounded-lg text-xs transition"
                 >
                   Done
                 </button>
               </div>
             </div>
-            <p className="text-emerald-200/70">
+            <p className="text-malibu/70">
               You only need it if you sign tokens yourself. Tokens minted through the API with your API key use it
               automatically.
             </p>
           </div>
         )}
 
-        <div className="divide-y divide-[#1e2433] border border-[#1e2433] rounded-lg overflow-hidden bg-[#0e121a]">
+        <div className="divide-y divide-line border border-line rounded-lg overflow-hidden bg-sunken">
           {(!signing || signing.secrets.length === 0) && (
-            <div className="p-4 text-xs text-slate-500">
+            <div className="p-4 text-xs text-muted">
               No organization secret yet. The platform default key is in use.
             </div>
           )}
           {(signing?.secrets || []).map(s => (
             <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="font-mono text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="text-indigo-400">{s.keyPreview}</span>
+              <div className="font-mono text-chalice flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-cerulean">{s.keyPreview}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded border ${
                     s.status === 'active'
-                      ? 'text-emerald-300 border-emerald-700/50 bg-emerald-950/30'
-                      : 'text-slate-400 border-[#232b3d]'
+                      ? 'text-malibu border-cerulean/20 bg-cerulean/20'
+                      : 'text-chalice border-line-strong'
                   }`}
                 >
                   {s.status === 'active' ? 'Signs new tokens' : 'Retired: still verifies'}
                 </span>
-                <span className="text-slate-500">Created {new Date(s.createdAt).toLocaleString()}</span>
+                <span className="text-muted">Created {new Date(s.createdAt).toLocaleString()}</span>
               </div>
               {user?.role === 'admin' && (
                 <button
                   onClick={() => handleRevokeSecret(s.id)}
-                  className="p-1 text-slate-500 hover:text-red-400 transition self-start sm:self-auto"
+                  className="p-1 text-muted hover:text-cerise transition self-start sm:self-auto"
                   title="Revoke Secret"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -674,7 +663,7 @@ curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \
         </div>
 
         {signing?.mode === 'organization' && (
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-muted">
             Tokens signed with the platform default key before you generated your secret keep working until{' '}
             {new Date(signing.platformKeyAcceptedUntil).toLocaleDateString()}, then only your own secrets are accepted.
           </p>

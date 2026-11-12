@@ -63,50 +63,50 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80 animate-fade-in">
-      <div className="relative w-full max-w-md bg-[#11141c] border border-[#1e2433] rounded-xl p-6 sm:p-8 shadow-2xl text-slate-100 overflow-hidden">
+      <div className="relative w-full max-w-md bg-panel border border-line rounded-xl p-6 sm:p-8 shadow-2xl text-white overflow-hidden">
         {submitted ? (
           <div className="py-8 text-center space-y-4 animate-scale-up">
-            <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+            <div className="w-14 h-14 mx-auto rounded-full bg-regal/20 text-cerulean flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <h3 className="text-xl font-bold text-white">Access Granted</h3>
-            <p className="text-sm text-slate-400">Thank you! Loading full document...</p>
+            <p className="text-sm text-chalice">Thank you! Loading full document...</p>
           </div>
         ) : (
           <>
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 rounded-lg bg-[#161a25] text-indigo-400 border border-[#232b3d]">
+              <div className="p-2 rounded-lg bg-raised text-cerulean border border-line-strong">
                 <Lock className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-xs uppercase tracking-wider font-medium text-slate-400">Gated Access</span>
+                <span className="text-xs uppercase tracking-wider font-medium text-chalice">Gated Access</span>
                 <h3 className="text-lg font-semibold text-white leading-tight">{title}</h3>
               </div>
             </div>
 
-            <p className="text-sm text-slate-300 mb-6 leading-relaxed">{description}</p>
+            <p className="text-sm text-chalice mb-6 leading-relaxed">{description}</p>
 
             {error && (
-              <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
+              <div className="mb-4 p-3 rounded-lg bg-cerise/10 border border-cerise/30 text-cerise text-xs">
                 {error}
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">Full Name</label>
+                <label className="block text-xs font-medium text-chalice mb-1">Full Name</label>
                 <input
                   type="text"
                   placeholder="Alex Morgan"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full px-3.5 py-2.5 bg-raised border border-line-strong rounded-lg text-sm text-white placeholder-muted focus:outline-none focus:border-cerulean transition"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">
-                  Work Email <span className="text-indigo-400">*</span>
+                <label className="block text-xs font-medium text-chalice mb-1">
+                  Work Email <span className="text-cerulean">*</span>
                 </label>
                 <input
                   type="email"
@@ -114,14 +114,14 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
                   placeholder="alex@company.com"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full px-3.5 py-2.5 bg-raised border border-line-strong rounded-lg text-sm text-white placeholder-muted focus:outline-none focus:border-cerulean transition"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">
-                    Company {requireCompany && <span className="text-indigo-400">*</span>}
+                  <label className="block text-xs font-medium text-chalice mb-1">
+                    Company {requireCompany && <span className="text-cerulean">*</span>}
                   </label>
                   <input
                     type="text"
@@ -129,27 +129,27 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
                     placeholder="Acme Corp"
                     value={company}
                     onChange={e => setCompany(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full px-3 py-2 bg-raised border border-line-strong rounded-lg text-sm text-white placeholder-muted focus:outline-none focus:border-cerulean transition"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">Role / Title</label>
+                  <label className="block text-xs font-medium text-chalice mb-1">Role / Title</label>
                   <input
                     type="text"
                     placeholder="CTO / Engineer"
                     value={role}
                     onChange={e => setRole(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full px-3 py-2 bg-raised border border-line-strong rounded-lg text-sm text-white placeholder-muted focus:outline-none focus:border-cerulean transition"
                   />
                 </div>
               </div>
 
-              <label className="flex items-start gap-2.5 text-[11px] text-slate-400 leading-relaxed cursor-pointer">
+              <label className="flex items-start gap-2.5 text-[11px] text-chalice leading-relaxed cursor-pointer">
                 <input
                   type="checkbox"
                   checked={consent}
                   onChange={e => setConsent(e.target.checked)}
-                  className="mt-0.5 accent-indigo-500"
+                  className="mt-0.5 accent-cerulean"
                 />
                 <span>
                   I agree to share these details with the owner of this document, who may contact me about it. I can ask
@@ -158,7 +158,7 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
                     href="/legal/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-indigo-400 underline"
+                    className="text-cerulean underline"
                   >
                     Privacy Policy
                   </a>
@@ -169,7 +169,7 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full mt-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-sm rounded-lg flex items-center justify-center gap-2 transition"
+                className="w-full mt-2 py-2.5 px-4 bg-cerulean hover:bg-malibu disabled:opacity-50 text-smoke font-medium text-sm rounded-lg flex items-center justify-center gap-2 transition"
               >
                 {submitting ? (
                   <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -182,7 +182,7 @@ export default function LeadCaptureGate({ documentId, leadGateConfig = {}, curre
               </button>
             </form>
 
-            <p className="mt-4 text-[11px] text-center text-slate-500">
+            <p className="mt-4 text-[11px] text-center text-muted">
               Instant verification powered by SuperShelf Lead Engine.
             </p>
           </>

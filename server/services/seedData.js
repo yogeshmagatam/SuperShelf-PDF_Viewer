@@ -112,7 +112,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
     numPages: 5,
     isPublic: false,
     theme: 'dark',
-    accentColor: '#6366f1',
+    accentColor: '#01b3ef',
     settings: {
       allowDownload: false,
       allowPrint: false,

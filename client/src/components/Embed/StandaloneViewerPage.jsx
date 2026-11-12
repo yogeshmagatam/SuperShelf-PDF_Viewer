@@ -12,7 +12,7 @@ export default function StandaloneViewerPage({ documentId }) {
   const isEmbedded = urlParams.get('embedded') === 'true' || window.self !== window.top;
 
   return (
-    <div className="w-screen h-screen overflow-hidden bg-slate-950">
+    <div className="w-screen h-screen overflow-hidden bg-smoke">
       <SuperShelfViewer
         documentId={documentId}
         token={token}

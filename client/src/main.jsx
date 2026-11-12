@@ -10,12 +10,12 @@ function Crashed() {
   return (
     <div style={{ padding: '4rem 1rem', textAlign: 'center', fontFamily: 'Inter, sans-serif' }}>
       <h1 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Something went wrong</h1>
-      <p style={{ color: '#64748b', marginTop: '0.5rem' }}>
+      <p style={{ color: '#919191', marginTop: '0.5rem' }}>
         The problem has been reported. Reloading the page usually fixes it.
       </p>
       <button
         onClick={() => window.location.reload()}
-        style={{ marginTop: '1rem', padding: '0.5rem 1rem', borderRadius: 8, background: '#6366f1', color: '#fff' }}
+        style={{ marginTop: '1rem', padding: '0.5rem 1rem', borderRadius: 8, background: '#01b3ef', color: '#0c0c0d' }}
       >
         Reload
       </button>

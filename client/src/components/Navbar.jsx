@@ -34,26 +34,26 @@ export default function Navbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0e121b] border-b border-[#1e2433]">
+    <header className="sticky top-0 z-40 w-full bg-sunken border-b border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between gap-4">
         {/* Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+          <div className="w-8 h-8 rounded-lg bg-cerulean flex items-center justify-center text-smoke shadow-sm">
             <Layers className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-base text-white tracking-tight">SuperShelf</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700 font-medium">
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-raised text-chalice border border-line-strong font-medium">
                 Cloud
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">Hosted PDF Engine & Viewer</p>
+            <p className="text-[11px] text-chalice hidden sm:block">Hosted PDF Engine & Viewer</p>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="hidden md:flex items-center gap-1 bg-[#131722] p-1 rounded-lg border border-[#1e2433]">
+        <nav className="hidden md:flex items-center gap-1 bg-panel p-1 rounded-lg border border-line">
           {tabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -62,9 +62,7 @@ export default function Navbar({
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                  isActive ? 'bg-cerulean text-smoke shadow-sm' : 'text-chalice hover:text-white hover:bg-raised/50'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -78,9 +76,9 @@ export default function Navbar({
         <div className="flex items-center gap-2.5">
           <button
             onClick={onOpenViewerDemo}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-chalice hover:text-white bg-raised/80 hover:bg-raised border border-line-strong transition"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+            <ExternalLink className="w-3.5 h-3.5 text-chalice" />
             <span>Viewer Demo</span>
           </button>
 
@@ -88,7 +86,7 @@ export default function Navbar({
           {user?.role === 'admin' && (
             <button
               onClick={onOpenUpload}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 shadow-sm transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-smoke bg-cerulean hover:bg-malibu shadow-sm transition"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Upload PDF</span>
@@ -97,7 +95,7 @@ export default function Navbar({
 
           {/* User Profile & Logout */}
           {user && (
-            <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+            <div className="flex items-center gap-2 pl-2 border-l border-line">
               <div className="hidden lg:flex flex-col text-right">
                 <span
                   className="text-xs font-semibold text-white leading-tight truncate max-w-[140px]"
@@ -105,15 +103,13 @@ export default function Navbar({
                 >
                   {user.name || user.email}
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">
-                  {user.role === 'admin' ? 'Admin' : 'Member'}
-                </span>
+                <span className="text-[10px] font-mono text-chalice">{user.role === 'admin' ? 'Admin' : 'Member'}</span>
               </div>
 
               <button
                 onClick={onLogout}
                 title="Sign out of SuperShelf"
-                className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 border border-slate-800 hover:border-red-500/30 transition flex items-center gap-1.5 text-xs font-medium"
+                className="p-2 rounded-xl text-chalice hover:text-cerise hover:bg-cerise/10 border border-line hover:border-cerise/30 transition flex items-center gap-1.5 text-xs font-medium"
               >
                 <LogOut className="w-4 h-4" />
                 <span className="hidden xl:inline">Sign Out</span>
@@ -124,7 +120,7 @@ export default function Navbar({
       </div>
 
       {/* Mobile nav bar */}
-      <div className="md:hidden flex items-center justify-around border-t border-slate-800 py-2 bg-slate-950/90 px-2">
+      <div className="md:hidden flex items-center justify-around border-t border-line py-2 bg-smoke/90 px-2">
         {tabs.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -133,7 +129,7 @@ export default function Navbar({
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[11px] font-medium transition ${
-                isActive ? 'text-indigo-400' : 'text-slate-400'
+                isActive ? 'text-cerulean' : 'text-chalice'
               }`}
             >
               <Icon className="w-4 h-4" />

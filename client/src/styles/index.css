@@ -14,8 +14,8 @@ body {
     system-ui,
     -apple-system,
     sans-serif;
-  background-color: #0b0e14;
-  color: #f1f5f9;
+  background-color: #0c0c0d;
+  color: #ffffff;
   overflow-x: hidden;
 }
 
@@ -25,14 +25,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b0e14;
+  background: #0c0c0d;
 }
 ::-webkit-scrollbar-thumb {
-  background: #232a3b;
+  background: #32353a;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #333f57;
+  background: #45484a;
 }
 
 /* DRM Anti-selection utility */
@@ -63,8 +63,8 @@ body {
 /* Standard clean card panel (solid, crisp borders, no AI glow) */
 .glass-panel,
 .surface-card {
-  background: #11141c;
-  border: 1px solid #1e2433;
+  background: #151b21;
+  border: 1px solid #32353a;
 }
 
 .glass-panel-hover,
@@ -75,8 +75,8 @@ body {
 }
 .glass-panel-hover:hover,
 .surface-card-hover:hover {
-  background: #141824;
-  border-color: #2b354a;
+  background: #1c2228;
+  border-color: #45484a;
 }
 
 /* PDF Canvas shadow and presentation */
@@ -108,7 +108,7 @@ body {
       system-ui,
       -apple-system,
       sans-serif;
-    color: #ef4444;
+    color: #e14177;
     text-align: center;
   }
 }

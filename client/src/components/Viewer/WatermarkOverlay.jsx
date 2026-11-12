@@ -28,7 +28,7 @@ export default function WatermarkOverlay({ text, opacity = 0.15, angle = -30, us
         {Array.from({ length: 16 }).map((_, i) => (
           <div
             key={i}
-            className="text-slate-900 dark:text-slate-100 font-mono font-bold tracking-widest text-lg opacity-70 whitespace-nowrap"
+            className="text-smoke dark:text-white font-mono font-bold tracking-widest text-lg opacity-70 whitespace-nowrap"
           >
             {displayText}
           </div>
