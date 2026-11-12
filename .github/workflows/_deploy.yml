@@ -87,3 +87,17 @@ jobs:
             -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
             --data "{\"files\":[\"$CDN_URL/sdk/supershelf.js\",\"$CDN_URL/sdk/viewer.min.js\"]}" > /dev/null
           echo "Purged SDK from $CDN_URL"
+
+      - name: Mark the deploy in Sentry
+        if: ${{ vars.SENTRY_ORG != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          RELEASE: ${{ inputs.release }}
+          TARGET: ${{ inputs.environment }}
+        run: |
+          [ -n "$SENTRY_AUTH_TOKEN" ] || exit 0
+          curl -fsS -X POST "https://sentry.io/api/0/organizations/$SENTRY_ORG/releases/$RELEASE/deploys/" \
+            -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" -H "Content-Type: application/json" \
+            --data "{\"environment\":\"$TARGET\"}" > /dev/null \
+            || echo "::warning::Could not record the deploy in Sentry"

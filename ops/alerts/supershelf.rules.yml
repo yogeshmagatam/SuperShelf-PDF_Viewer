@@ -1,0 +1,76 @@
+# Prometheus-format alert rules for the SuperShelf API (metrics from GET /metrics).
+# Works with Grafana Cloud (import with `mimirtool rules load`), Prometheus and VictoriaMetrics.
+# Every series needs an `env` label (staging / production) and job="supershelf-api": add them in
+# the scrape config (see docs/MONITORING.md).
+# Thresholds are starting points: tune them after a few weeks of real traffic.
+# severity "page" should wake someone up; "warn" goes to chat only.
+groups:
+  - name: supershelf-api
+    rules:
+      - alert: SuperShelfHighErrorRate
+        expr: |
+          (
+            sum by (env) (rate(http_request_duration_seconds_count{service="supershelf-api", status=~"5.."}[5m]))
+            /
+            sum by (env) (rate(http_request_duration_seconds_count{service="supershelf-api"}[5m]))
+          ) > 0.02
+          and sum by (env) (rate(http_request_duration_seconds_count{service="supershelf-api"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: '{{ $labels.env }}: more than 2% of API requests are failing with 5xx'
+          runbook: docs/runbooks/incident-response.md#high-error-rate
+
+      - alert: SuperShelfHighLatency
+        # Document view, download and upload stream whole PDFs and are legitimately slower.
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, env) (rate(http_request_duration_seconds_bucket{service="supershelf-api", route!~".*(view|download|upload).*"}[5m]))
+          ) > 1.5
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: '{{ $labels.env }}: API p95 latency has been above 1.5 s for 10 minutes'
+          runbook: docs/runbooks/incident-response.md#high-latency
+
+      - alert: SuperShelfInstanceDown
+        expr: up{job="supershelf-api"} == 0
+        for: 3m
+        labels: { severity: page }
+        annotations:
+          summary: '{{ $labels.instance }} is not answering /metrics scrapes'
+          runbook: docs/runbooks/incident-response.md#service-down
+
+      - alert: SuperShelfJobsBacklog
+        expr: max by (env) (jobs_oldest_pending_age_seconds{service="supershelf-api"}) > 600
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: '{{ $labels.env }}: background jobs have been waiting more than 10 minutes'
+          runbook: docs/runbooks/incident-response.md#jobs-backlog-or-failures
+
+      - alert: SuperShelfJobsFailing
+        expr: sum by (env, type) (increase(jobs_failed_total{service="supershelf-api"}[1h])) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: '{{ $labels.env }}: job type {{ $labels.type }} exhausted its retries'
+          runbook: docs/runbooks/incident-response.md#jobs-backlog-or-failures
+
+      - alert: SuperShelfEventLoopLag
+        expr: max by (instance) (nodejs_eventloop_lag_p99_seconds{service="supershelf-api"}) > 0.5
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: '{{ $labels.instance }}: Node event loop p99 lag above 500 ms (CPU-bound or overloaded)'
+          runbook: docs/runbooks/incident-response.md#high-latency
+
+      - alert: SuperShelfMemoryGrowing
+        # Memory that keeps climbing for hours usually means a leak; compare with the plan's limit.
+        expr: |
+          deriv(process_resident_memory_bytes{service="supershelf-api"}[3h]) > 0
+          and process_resident_memory_bytes{service="supershelf-api"} > 700e6
+        for: 1h
+        labels: { severity: warn }
+        annotations:
+          summary: '{{ $labels.instance }}: resident memory above 700 MB and still rising'
+          runbook: docs/runbooks/incident-response.md#high-latency

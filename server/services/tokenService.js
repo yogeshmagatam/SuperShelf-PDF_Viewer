@@ -107,21 +107,26 @@ export class TokenService {
     }
 
     const [encodedPayload, signature] = parts;
-    const secret = customSecret || this.getMasterSecret();
+    // Keys that may have signed this token: the current key, plus earlier keys while a rotation is
+    // in progress (SUPERSHELF_SECRET_KEY_PREVIOUS). New tokens are always signed with the current key.
+    const secrets = customSecret ? [customSecret] : [this.getMasterSecret(), ...config.previousViewerTokenSecrets];
 
     // Verify HMAC signature
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(encodedPayload)
-      .digest('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-
-    // Constant-time comparison
     const sigBuf = Buffer.from(signature);
-    const expectedBuf = Buffer.from(expectedSignature);
-    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    const signatureValid = secrets.some(secret => {
+      const expectedBuf = Buffer.from(
+        crypto
+          .createHmac('sha256', secret)
+          .update(encodedPayload)
+          .digest('base64')
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/, '')
+      );
+      // Constant-time comparison
+      return sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
+    });
+    if (!signatureValid) {
       return { valid: false, error: 'Invalid token signature' };
     }
 
