@@ -5,13 +5,16 @@ import helmet from 'helmet';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { sql } from 'drizzle-orm';
+import crypto from 'crypto';
 
-import { initDb, db, dbDriver, closeDb } from './db/client.js';
+import { initDb, dbDriver, closeDb } from './db/client.js';
 import { logger, httpLogger } from './http/logger.js';
 import { apiLimiter } from './http/rateLimits.js';
 import { storage } from './storage/index.js';
-import { redis, redisHealthy, closeRedis } from './cache/redis.js';
+import * as Sentry from '@sentry/node';
+import { closeRedis } from './cache/redis.js';
+import { runHealthChecks } from './observability/health.js';
+import { registry, metricsMiddleware } from './observability/metrics.js';
 import { startWorker, stopWorker, enqueue } from './jobs/queue.js';
 import './jobs/handlers.js';
 
@@ -37,6 +40,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', /^\d+$/.test(config.trustProxy) ? Number(config.trustProxy) : config.trustProxy);
 
 app.use(httpLogger);
+app.use(metricsMiddleware);
 
 // Security headers. A CSP for the app itself is still to do; frame-ancestors is set below.
 app.use(
@@ -118,40 +122,35 @@ if (!config.isProduction) {
   app.use('/demo', express.static(path.join(__dirname, '..', 'demo')));
 }
 
-// Liveness/readiness: checks the database and file storage.
+// Readiness for uptime monitors and the load balancer: checks the database and file storage
+// (503 when either fails) and reports Redis and job queue state. Never cached.
 app.get('/api/health', async (req, res) => {
-  const checks = {};
-  try {
-    await db.execute(sql`select 1`);
-    checks.database = 'ok';
-  } catch {
-    checks.database = 'error';
-  }
-  try {
-    await storage.healthy();
-    checks.storage = 'ok';
-  } catch {
-    checks.storage = 'error';
-  }
-  if (redis) {
-    try {
-      await redisHealthy();
-      checks.redis = 'ok';
-    } catch {
-      checks.redis = 'error';
+  const { ok, body } = await runHealthChecks();
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(ok ? 200 : 503).json(body);
+});
+
+// Prometheus metrics. Only served when METRICS_TOKEN is set, and only with that token.
+if (config.metricsToken) {
+  app.get('/metrics', async (req, res) => {
+    const given = Buffer.from((req.headers.authorization || '').replace(/^Bearer /i, ''));
+    const expected = Buffer.from(config.metricsToken);
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+      return res.status(401).set('WWW-Authenticate', 'Bearer').end();
     }
-  }
-  // Redis is reported but not required: rate limiting fails open without it, so a Redis
-  // outage must not make the load balancer pull otherwise healthy instances.
-  const ok = checks.database === 'ok' && checks.storage === 'ok';
-  res.status(ok ? 200 : 503).json({
-    status: ok ? 'ok' : 'degraded',
-    service: 'SuperShelf Cloud PDF Engine',
-    version: '1.2.0',
-    release: process.env.RELEASE || 'dev',
-    checks,
-    timestamp: new Date().toISOString()
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', registry.contentType);
+    res.end(await registry.metrics());
   });
+}
+
+// Public browser settings, read at runtime so one image serves every environment.
+// The Sentry DSN is public by design (it can only send events).
+app.get('/runtime-config.js', (req, res) => {
+  const cfg = { sentryDsn: config.clientSentryDsn, environment: config.sentry.environment, release: config.release };
+  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.send(`window.__SUPERSHELF__ = ${JSON.stringify(cfg).replace(/</g, '\\u003c')};`);
 });
 
 app.use('/api', apiLimiter);
@@ -197,6 +196,11 @@ if (fs.existsSync(clientDist)) {
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }
+
+// Report unexpected (5xx) errors to Sentry; client errors (4xx) are not bugs.
+Sentry.setupExpressErrorHandler(app, {
+  shouldHandleError: err => (err.status || err.statusCode || 500) >= 500 && err.name !== 'MulterError'
+});
 
 // Global error handler: log details, return only safe messages.
 app.use((err, req, res, _next) => {
@@ -254,6 +258,7 @@ if (config.nodeEnv !== 'test') {
     server.close(async () => {
       await closeDb();
       await closeRedis().catch(() => {});
+      await Sentry.close(2000).catch(() => {});
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 10_000).unref();

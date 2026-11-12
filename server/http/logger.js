@@ -46,5 +46,6 @@ export const httpLogger = pinoHttp({
     if (res.statusCode >= 400) return 'warn';
     return 'info';
   },
-  autoLogging: { ignore: req => req.url === '/api/health' }
+  // Probes and scrapes run every few seconds; they would drown out real traffic in the logs.
+  autoLogging: { ignore: req => req.url === '/api/health' || req.url === '/metrics' }
 });

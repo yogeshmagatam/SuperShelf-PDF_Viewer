@@ -151,6 +151,10 @@ docker compose --profile app up --build   # the production image on http://local
 
 Staging deploys on every merge to `main`; production deploys from `vX.Y.Z` tags, and migrations run as a release step before new instances start. Hosting (Render + Cloudflare R2, or AWS), Cloudflare domains, backups and restores are covered in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+### 7. Monitoring and operations
+
+Sentry (API and browser), `/api/health` readiness checks, Prometheus `/metrics`, a Grafana dashboard and alert rules are set up in [docs/MONITORING.md](docs/MONITORING.md). Runbooks: [incident response](docs/runbooks/incident-response.md), [rotating secrets](docs/runbooks/rotating-secrets.md) and [restoring backups](docs/runbooks/restoring-backups.md).
+
 ---
 
 ## 🔐 How Token Security Works

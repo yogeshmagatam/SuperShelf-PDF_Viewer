@@ -100,6 +100,14 @@ services:
         value: 'true'
       - key: LOG_LEVEL
         value: debug
+      - key: SENTRY_ENVIRONMENT
+        value: staging
+      - key: SENTRY_DSN
+        sync: false # Sentry project "supershelf-api"
+      - key: CLIENT_SENTRY_DSN
+        sync: false # Sentry project "supershelf-web"
+      - key: METRICS_TOKEN
+        generateValue: true # also configure it in the metrics scraper (docs/MONITORING.md)
       - key: DATABASE_URL
         fromDatabase:
           name: supershelf-staging-db
@@ -152,6 +160,14 @@ services:
         value: 'false'
       - key: LOG_LEVEL
         value: info
+      - key: SENTRY_ENVIRONMENT
+        value: production
+      - key: SENTRY_DSN
+        sync: false
+      - key: CLIENT_SENTRY_DSN
+        sync: false
+      - key: METRICS_TOKEN
+        generateValue: true
       - key: DATABASE_URL
         fromDatabase:
           name: supershelf-production-db

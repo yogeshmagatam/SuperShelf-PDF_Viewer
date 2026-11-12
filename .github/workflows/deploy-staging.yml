@@ -55,7 +55,13 @@ jobs:
         with:
           context: .
           push: true
-          build-args: GIT_SHA=${{ steps.name.outputs.sha }}
+          build-args: |
+            GIT_SHA=${{ steps.name.outputs.sha }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_CLIENT_PROJECT=${{ vars.SENTRY_CLIENT_PROJECT }}
+          # Uploads the browser source maps to Sentry during the build (skipped when unset).
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
           tags: |
             ${{ steps.name.outputs.repo }}:sha-${{ steps.name.outputs.sha }}
             ${{ steps.name.outputs.repo }}:staging

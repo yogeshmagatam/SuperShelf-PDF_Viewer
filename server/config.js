@@ -36,6 +36,13 @@ export const config = Object.freeze({
   /** Signs document viewing tokens. Required; there is deliberately no fallback. */
   viewerTokenSecret: process.env.SUPERSHELF_SECRET_KEY || '',
 
+  /**
+   * Comma-separated earlier signing keys that are still accepted for verification, so the key can
+   * be rotated without invalidating tokens already in circulation. Remove them once those
+   * tokens have expired (docs/runbooks/rotating-secrets.md).
+   */
+  previousViewerTokenSecrets: list(process.env.SUPERSHELF_SECRET_KEY_PREVIOUS),
+
   /** Google OAuth client ID. Google sign-in is disabled when unset. */
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
 
@@ -103,6 +110,25 @@ export const config = Object.freeze({
   /** Allow webhooks to target localhost / private networks (development only). */
   allowPrivateWebhookTargets: bool(process.env.ALLOW_PRIVATE_WEBHOOK_TARGETS, !isProduction),
 
+  /** Release identifier (git SHA, baked into the image). */
+  release: process.env.RELEASE || 'dev',
+
+  /** Sentry error and performance reporting. Disabled when SENTRY_DSN is unset. */
+  sentry: Object.freeze({
+    dsn: process.env.SENTRY_DSN || '',
+    environment: process.env.SENTRY_ENVIRONMENT || NODE_ENV,
+    tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE || (isProduction ? 0.1 : 1))
+  }),
+
+  /** DSN handed to the browser through /runtime-config.js (a public value by design). */
+  clientSentryDsn: process.env.CLIENT_SENTRY_DSN || '',
+
+  /** Bearer token required for GET /metrics. /metrics is not served when unset. */
+  metricsToken: process.env.METRICS_TOKEN || '',
+
+  /** Give up on a dependency check (database, storage, Redis) in /api/health after this long. */
+  healthCheckTimeoutMs: parseInt(process.env.HEALTH_CHECK_TIMEOUT_MS || '3000', 10),
+
   logLevel: process.env.LOG_LEVEL || (NODE_ENV === 'test' ? 'silent' : 'info')
 });
 
@@ -110,6 +136,9 @@ export function validateConfig() {
   const problems = [];
   if (config.viewerTokenSecret.length < 32) {
     problems.push('SUPERSHELF_SECRET_KEY must be set to a random string of at least 32 characters.');
+  }
+  if (config.previousViewerTokenSecrets.some(k => k.length < 32)) {
+    problems.push('SUPERSHELF_SECRET_KEY_PREVIOUS entries must each be at least 32 characters.');
   }
   if (config.adminPassword && config.adminPassword.length < 12) {
     problems.push('ADMIN_PASSWORD must be at least 12 characters.');

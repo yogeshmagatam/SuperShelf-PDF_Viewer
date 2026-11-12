@@ -231,3 +231,38 @@ describe('AuthService (no auto-registration, roles from memberships)', () => {
     await expect(new GoogleAuthVerifier('').verifyIdToken('anything-long-enough')).rejects.toThrow(/not configured/);
   });
 });
+
+describe('viewer token secret rotation', () => {
+  it('accepts tokens signed with a previous key only while it is configured', async () => {
+    const { config } = await import('../../server/config.js');
+    const previousKey = 'previous-' + 'k'.repeat(40);
+    const opts = { documentId: 'doc_rotation', expiresInSeconds: 600 };
+
+    // A token issued before the rotation, signed with what is now the previous key.
+    const oldToken = TokenService.generateToken(opts, previousKey);
+    // A token issued after the rotation, signed with the current key.
+    const newToken = TokenService.generateToken(opts);
+
+    try {
+      expect(TokenService.verifyToken(newToken, 'doc_rotation').valid).toBe(true);
+      // Before SUPERSHELF_SECRET_KEY_PREVIOUS is set, the old token is rejected.
+      expect(TokenService.verifyToken(oldToken, 'doc_rotation').valid).toBe(false);
+
+      // During the rotation window both work.
+      config.previousViewerTokenSecrets.push(previousKey);
+      expect(TokenService.verifyToken(oldToken, 'doc_rotation').valid).toBe(true);
+      expect(TokenService.verifyToken(newToken, 'doc_rotation').valid).toBe(true);
+
+      // A key that was never configured is still rejected.
+      const forged = TokenService.generateToken(opts, 'someone-else-' + 'x'.repeat(40));
+      expect(TokenService.verifyToken(forged, 'doc_rotation').valid).toBe(false);
+
+      // Window closed: the previous key is removed and the old token stops working.
+      config.previousViewerTokenSecrets.length = 0;
+      expect(TokenService.verifyToken(oldToken, 'doc_rotation').error).toMatch(/signature/i);
+      expect(TokenService.verifyToken(newToken, 'doc_rotation').valid).toBe(true);
+    } finally {
+      config.previousViewerTokenSecrets.length = 0;
+    }
+  });
+});

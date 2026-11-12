@@ -15,7 +15,14 @@ WORKDIR /build/client
 COPY client/package.json client/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY client/ ./
-RUN npm run build
+# Optional: upload source maps to Sentry. The token is a BuildKit secret, so it never ends up in
+# the image:  docker build --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN ...
+ARG GIT_SHA=unknown
+ARG SENTRY_ORG=
+ARG SENTRY_CLIENT_PROJECT=
+RUN --mount=type=secret,id=sentry_auth_token,required=false \
+    if [ -s /run/secrets/sentry_auth_token ]; then export SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)"; fi; \
+    RELEASE="$GIT_SHA" SENTRY_ORG="$SENTRY_ORG" SENTRY_CLIENT_PROJECT="$SENTRY_CLIENT_PROJECT" npm run build
 
 # ---- 2. Install server production dependencies -----------------------------------------
 FROM node:${NODE_VERSION}-alpine AS server-deps
@@ -57,4 +64,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT}/api/health" > /dev/null || exit 1
 
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "index.js"]
+CMD ["node", "--import", "./instrument.js", "index.js"]

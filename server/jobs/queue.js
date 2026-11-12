@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { jobs } from '../db/schema.js';
+import * as Sentry from '@sentry/node';
 import { logger } from '../http/logger.js';
+import { jobsFailed } from '../observability/metrics.js';
 
 /** Runs stuck in 'running' longer than this are assumed crashed and retried. */
 const STALE_LOCK_MINUTES = 10;
@@ -51,6 +53,8 @@ async function fail(job, err) {
     await db.execute(
       sql`UPDATE jobs SET status = 'failed', locked_at = NULL, last_error = ${message} WHERE id = ${job.id}`
     );
+    jobsFailed.inc({ type: job.type });
+    Sentry.captureException(err, { tags: { jobType: job.type }, extra: { jobId: job.id, attempts: job.attempts } });
     return 'failed';
   }
   const backoff = Math.min(2 ** job.attempts * 5, 3600);
