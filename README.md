@@ -1,10 +1,10 @@
 # 🚀 SuperShelf — Hosted PDF Cloud, Secure Viewer & Analytics Platform
 
-> **SuperShelf** is a production-grade replica and modern evolution of **CloudPDF**, providing secure PDF cloud storage, hardware-accelerated canvas viewing, cryptographic token access control, telemetry analytics, and built-in lead generation magnets.
+> **SuperShelf** is a production-grade platform providing secure PDF cloud storage, hardware-accelerated canvas viewing, cryptographic token access control, telemetry analytics, and built-in lead generation magnets.
 
 ---
 
-## 📑 System Architecture & CloudPDF Comparison
+## 📑 System Architecture & Features
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
@@ -27,7 +27,7 @@
                                       └─────────────────────┘
 ```
 
-| CloudPDF Feature | SuperShelf Implementation | Status |
+| Feature | Implementation | Status |
 | :--- | :--- | :--- |
 | **Storage & Delivery** | Encrypted local & CDN-ready file storage, unique `documentId`, streaming endpoint `/api/v1/documents/:id/view` | ✅ Fully Implemented |
 | **Client Embed Layer** | Universal `supershelf.js` SDK (`window.SuperShelf(config, el)`), `<iframe>` embed route, framework guides | ✅ Fully Implemented |
