@@ -244,3 +244,58 @@ describe('storage encryption', () => {
     expect(() => signing.decryptSecret('garbage')).toThrow();
   });
 });
+
+describe('a stored secret that can no longer be decrypted', () => {
+  // As if SUPERSHELF_SECRET_KEY had been replaced after the secret was generated.
+  const UNREADABLE = 'v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  async function breakSecret(id, { daysOld = 0 } = {}) {
+    await db
+      .update(schema.orgSigningSecrets)
+      .set({ secretEnc: UNREADABLE, createdAt: new Date(Date.now() - daysOld * 86_400_000) })
+      .where(eq(schema.orgSigningSecrets.id, id));
+  }
+
+  it('does not break token minting: the platform key is used and the document still opens', async () => {
+    const org = await newOrg();
+    const { id } = (await generate(org)).body.signingSecret;
+    await breakSecret(id);
+
+    const res = await call(app, 'POST', '/api/v1/tokens/generate', {
+      headers: { 'x-api-key': org.key },
+      body: { documentId: org.docId }
+    });
+    expect(res.status).toBe(200);
+    expect(TokenService.verifyToken(res.body.token, org.docId).valid).toBe(true); // signed with the platform key
+    expect((await view(org.docId, res.body.token)).status).toBe(200);
+  });
+
+  it('keeps working however old the unreadable secret is, because nothing readable is left to prefer', async () => {
+    const org = await newOrg();
+    const { id } = (await generate(org)).body.signingSecret;
+    await breakSecret(id, { daysOld: 90 }); // well past the 30-day platform-key window
+    const token = await mint(org);
+    expect((await view(org.docId, token)).status).toBe(200);
+  });
+
+  it('is shown to the administrator, who can revoke it and generate a new one', async () => {
+    const org = await newOrg();
+    const { id } = (await generate(org)).body.signingSecret;
+    await breakSecret(id);
+
+    const info = (await list(org)).body;
+    expect(info).toMatchObject({ mode: 'platform', unreadable: 1, platformKeyAcceptedUntil: null });
+    expect(info.secrets[0]).toMatchObject({ id, readable: false });
+
+    // A new secret works at once, and the broken one stays flagged until it is revoked.
+    const fresh = (await generate(org)).body.signingSecret;
+    const after = (await list(org)).body;
+    expect(after).toMatchObject({ mode: 'organization', unreadable: 1 });
+    const token = await mint(org);
+    expect(TokenService.verifyToken(token, org.docId, fresh.secret).valid).toBe(true);
+    expect((await view(org.docId, token)).status).toBe(200);
+
+    expect((await call(app, 'DELETE', `/api/v1/signing-secrets/${id}`, { cookie: org.cookie })).status).toBe(200);
+    expect((await list(org)).body.unreadable).toBe(0);
+    expect((await view(org.docId, await mint(org))).status).toBe(200);
+  });
+});

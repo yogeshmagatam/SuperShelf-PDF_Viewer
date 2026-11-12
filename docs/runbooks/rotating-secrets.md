@@ -67,6 +67,8 @@ flow as API keys: shown once, rotate, revoke). They are stored **encrypted** wit
 - After a database leak, the encrypted secrets are useless without `SUPERSHELF_SECRET_KEY`. After a leak of **that
   key** as well, every organization should rotate its secret (**Rotate Secret**, then revoke the old one).
 
+**If `SUPERSHELF_SECRET_KEY` is replaced without keeping the old value in `SUPERSHELF_SECRET_KEY_PREVIOUS`** (for example `server/.env` was recreated, or a new environment was started with a new key), the stored organization secrets can no longer be decrypted. Nothing breaks: they are ignored, tokens fall back to the platform key, one warning per secret is logged (`signing secret cannot be decrypted`), and **API & Keys, Token Signing Secret** shows them as *Unreadable* with an explanation. An administrator revokes the unreadable secret and, if wanted, generates a new one. If the old key is still known, setting it as `SUPERSHELF_SECRET_KEY_PREVIOUS` and running `npm run db:reencrypt-secrets` makes them readable again.
+
 A customer rotates their own secret without any downtime: **Rotate Secret** makes a new one active while the previous
 one keeps verifying existing tokens; revoke the old one once those tokens have expired. Revoking a secret ends every
 token signed with it at once, which is the right response to a leaked secret.

@@ -130,6 +130,20 @@ export default function DeveloperHub({ user = null }) {
           </div>
         )}
 
+        {signing?.unreadable > 0 && (
+          <div className="p-4 rounded-lg border border-cerise/30 bg-cerise/10 text-xs space-y-1" role="alert">
+            <div className="font-semibold text-danger">
+              {signing.unreadable === 1 ? 'A signing secret' : `${signing.unreadable} signing secrets`} cannot be read.
+            </div>
+            <p className="text-body leading-relaxed">
+              It was encrypted with a platform key (<span className="font-mono">SUPERSHELF_SECRET_KEY</span>) that is no
+              longer the one this server uses, usually because <span className="font-mono">server/.env</span> was
+              recreated. It is being ignored, and your viewing tokens use the platform default key, so nothing is
+              broken. Revoke it below, then generate a new one if you want your own secret.
+            </p>
+          </div>
+        )}
+
         <div className="divide-y divide-line border border-line rounded-lg overflow-hidden bg-sunken">
           {(!signing || signing.secrets.length === 0) && (
             <div className="p-4 text-xs text-muted">
@@ -142,12 +156,18 @@ export default function DeveloperHub({ user = null }) {
                 <span className="text-link">{s.keyPreview}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded border ${
-                    s.status === 'active'
-                      ? 'text-link border-cerulean/20 bg-cerulean/20'
-                      : 'text-body border-line-strong'
+                    s.readable === false
+                      ? 'text-danger border-cerise/30 bg-cerise/10'
+                      : s.status === 'active'
+                        ? 'text-link border-cerulean/20 bg-cerulean/20'
+                        : 'text-body border-line-strong'
                   }`}
                 >
-                  {s.status === 'active' ? 'Signs new tokens' : 'Retired: still verifies'}
+                  {s.readable === false
+                    ? 'Unreadable: not used'
+                    : s.status === 'active'
+                      ? 'Signs new tokens'
+                      : 'Retired: still verifies'}
                 </span>
                 <span className="text-muted">Created {new Date(s.createdAt).toLocaleString()}</span>
               </div>

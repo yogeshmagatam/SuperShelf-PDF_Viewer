@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { TokenService } from './tokenService.js';
 import { getDocumentById } from '../repos/documents.js';
 import * as repo from '../repos/signingSecrets.js';
+import { logger } from '../http/logger.js';
 
 /**
  * Per-organization signing secrets for viewing tokens.
@@ -14,6 +15,10 @@ import * as repo from '../repos/signingSecrets.js';
  *   organization's own secrets are accepted for its documents.
  * - A secret from one organization never verifies a token for another organization's document,
  *   because verification looks up the document's organization first.
+ * - A stored secret that cannot be decrypted (SUPERSHELF_SECRET_KEY was replaced without keeping the
+ *   old key in SUPERSHELF_SECRET_KEY_PREVIOUS) is ignored, not fatal: if no usable secret is left the
+ *   organization falls back to the platform key, so integrations keep working, and the dashboard
+ *   flags the unreadable secret so an administrator can replace it.
  */
 
 const SECRET_PREFIX = 'ss_sec_';
@@ -68,30 +73,53 @@ export async function revokeSecret(orgId, id) {
 
 export async function describe(orgId) {
   const rows = await repo.listRows(orgId);
-  const own = rows.length > 0;
+  const secrets = rows.map(r => ({ row: r, readable: tryDecrypt(r, { quiet: true }) !== null }));
+  const readable = secrets.filter(x => x.readable);
+  const own = readable.length > 0;
   return {
     mode: own ? 'organization' : 'platform',
-    secrets: rows.map(repo.publicShape).reverse(),
+    secrets: secrets.map(x => ({ ...repo.publicShape(x.row), readable: x.readable })).reverse(),
+    // How many stored secrets cannot be read with the current platform keys. They are ignored.
+    unreadable: secrets.length - readable.length,
     // While this is in the future, tokens signed with the platform key before the switch still verify.
     platformKeyAcceptedUntil: own
-      ? new Date(rows[0].createdAt.getTime() + TokenService.MAX_TTL_SECONDS * 1000).toISOString()
+      ? new Date(readable[0].row.createdAt.getTime() + TokenService.MAX_TTL_SECONDS * 1000).toISOString()
       : null
   };
+}
+
+/** Secrets already reported as unreadable, so the log says it once instead of on every request. */
+const reportedUnreadable = new Set();
+
+/** Decrypts one stored secret, or returns null (and says so once in the log) if it cannot be read. */
+function tryDecrypt(row, { quiet = false } = {}) {
+  try {
+    return decryptSecret(row.secretEnc);
+  } catch (err) {
+    if (!quiet && !reportedUnreadable.has(row.id)) {
+      reportedUnreadable.add(row.id);
+      logger.warn(
+        { secretId: row.id, orgId: row.orgId },
+        'signing secret cannot be decrypted with the platform keys (was SUPERSHELF_SECRET_KEY replaced?); ignoring it'
+      );
+    }
+    return null;
+  }
 }
 
 /** What to sign with, and what may verify, for an organization. */
 export async function keysForOrg(orgId) {
   const rows = orgId ? await repo.listRows(orgId) : [];
-  if (rows.length === 0) {
+  const own = rows.map(r => ({ row: r, status: r.status, secret: tryDecrypt(r) })).filter(x => x.secret !== null); // unreadable secrets are ignored
+  if (own.length === 0) {
     const platform = platformSecrets();
     return { signWith: platform[0], verifyWith: platform };
   }
-  const own = rows.map(r => ({ status: r.status, secret: decryptSecret(r.secretEnc) }));
-  const active = own.find(s => s.status === 'active');
-  const legacyOpen = Date.now() < rows[0].createdAt.getTime() + TokenService.MAX_TTL_SECONDS * 1000;
+  const active = own.find(x => x.status === 'active');
+  const legacyOpen = Date.now() < own[0].row.createdAt.getTime() + TokenService.MAX_TTL_SECONDS * 1000;
   return {
     signWith: active ? active.secret : platformSecrets()[0],
-    verifyWith: [...own.map(s => s.secret), ...(legacyOpen ? platformSecrets() : [])]
+    verifyWith: [...own.map(x => x.secret), ...(legacyOpen ? platformSecrets() : [])]
   };
 }
 
