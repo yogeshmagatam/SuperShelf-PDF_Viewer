@@ -24,6 +24,7 @@ Object.assign(process.env, {
   ALLOWED_SIGNUP_DOMAINS: '',
   SEED_DEMO_DATA: 'true',
   DATABASE_URL: '',
+  REDIS_URL: '',
   PGLITE_DIR: 'memory://',
   STORAGE_DRIVER: 'local',
   DISABLE_RATE_LIMITS: 'true',

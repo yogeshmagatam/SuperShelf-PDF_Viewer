@@ -142,6 +142,15 @@ Each test file gets its own in-memory Postgres (PGlite), throwaway data director
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, format check, tests on Node 22 and 24, the client build, the Playwright flow and `npm audit` (high/critical fails the build) on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for each package and for the workflow actions.
 
+### 6. Docker and deployment
+
+```bash
+docker compose up -d                      # Postgres, Redis and MinIO for local development
+docker compose --profile app up --build   # the production image on http://localhost:8080
+```
+
+Staging deploys on every merge to `main`; production deploys from `vX.Y.Z` tags, and migrations run as a release step before new instances start. Hosting (Render + Cloudflare R2, or AWS), Cloudflare domains, backups and restores are covered in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ---
 
 ## 🔐 How Token Security Works
