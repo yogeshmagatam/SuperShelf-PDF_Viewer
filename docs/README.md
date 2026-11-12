@@ -4,6 +4,7 @@ Start here. Each document has one job.
 
 | I want to… | Read |
 | --- | --- |
+| **Everything in one file: process from scratch, architecture, future work, AWS and domain costing** | [SUPERSHELF-GUIDE.md](SUPERSHELF-GUIDE.md) |
 | **Run it and understand the working process, from zero to a live product** | [GETTING-STARTED.md](GETTING-STARTED.md) |
 | **Understand how the system is built, and where it is going** | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | **Know what it costs (AWS, the domain, hosting) and how to price plans** | [COSTING.md](COSTING.md) |
