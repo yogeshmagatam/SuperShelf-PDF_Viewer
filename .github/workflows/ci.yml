@@ -129,3 +129,45 @@ jobs:
       # Tooling only runs in development and CI, but still must not carry high/critical issues.
       - name: Audit tooling
         run: npm audit --audit-level=high
+
+  docker:
+    name: Docker image builds and boots
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: supershelf:ci
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Release step and boot against Postgres + Redis
+        run: |
+          docker network create ci
+          docker run -d --name pg --network ci -e POSTGRES_USER=s -e POSTGRES_PASSWORD=s -e POSTGRES_DB=s postgres:17-alpine
+          docker run -d --name redis --network ci redis:7-alpine
+          for i in $(seq 1 30); do docker exec pg pg_isready -U s -d s && break; sleep 2; done
+          common=(--network ci
+            -e DATABASE_URL=postgres://s:s@pg:5432/s -e REDIS_URL=redis://redis:6379
+            -e SUPERSHELF_SECRET_KEY=$(openssl rand -base64 48)
+            -e STORAGE_DRIVER=local -e NODE_ENV=development -e MIGRATE_ON_START=false)
+          # Booting before migrations must fail: the guard against skipping the release step.
+          if docker run --rm "${common[@]}" supershelf:ci node --input-type=module -e "await import('./db/client.js').then(m => m.initDb())"; then
+            echo "::error::Server accepted an unmigrated database"; exit 1
+          fi
+          docker run --rm "${common[@]}" supershelf:ci node scripts/migrate.js
+          docker run -d --name app -p 4000:4000 "${common[@]}" supershelf:ci
+          for i in $(seq 1 30); do
+            body=$(curl -fsS http://localhost:4000/api/health || true)
+            if echo "$body" | jq -e '.status == "ok" and .checks.redis == "ok" and .release == "${{ github.sha }}"' > /dev/null 2>&1; then
+              echo "$body"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs app; exit 1
+      - name: pg_dump is available for backups
+        run: docker run --rm supershelf:ci pg_dump --version

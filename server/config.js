@@ -72,6 +72,16 @@ export const config = Object.freeze({
   databaseUrl: process.env.DATABASE_URL || '',
   pgliteDir: process.env.PGLITE_DIR || '',
 
+  /**
+   * Apply pending migrations when the server starts. Off by default in production, where
+   * migrations run once as a release step (`npm run db:migrate`) before new instances start,
+   * so several instances never race to migrate and a failed migration blocks the release.
+   */
+  migrateOnStart: bool(process.env.MIGRATE_ON_START, !isProduction),
+
+  /** Redis connection string. Shares rate-limit counters across instances. Optional. */
+  redisUrl: process.env.REDIS_URL || '',
+
   /** Name of the organization created for the bootstrap admin. */
   defaultOrgName: process.env.DEFAULT_ORG_NAME || 'Default organization',
 

@@ -11,6 +11,7 @@ import { initDb, db, dbDriver, closeDb } from './db/client.js';
 import { logger, httpLogger } from './http/logger.js';
 import { apiLimiter } from './http/rateLimits.js';
 import { storage } from './storage/index.js';
+import { redis, redisHealthy, closeRedis } from './cache/redis.js';
 import { startWorker, stopWorker, enqueue } from './jobs/queue.js';
 import './jobs/handlers.js';
 
@@ -97,10 +98,18 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-// Static SDK (supershelf.js, plus the viewer.min.js alias)
+// Static SDK (supershelf.js, plus the viewer.min.js alias), served to partner sites via the
+// cdn. hostname. The file name is not versioned, so caches hold it briefly and revalidate;
+// deploys purge the CDN (see docs/DEPLOYMENT.md).
 const sdkDir = path.join(__dirname, '..', 'sdk');
-app.use('/sdk', express.static(sdkDir));
+const SDK_CACHE = 'public, max-age=300, stale-while-revalidate=86400';
+const setSdkHeaders = res => {
+  res.setHeader('Cache-Control', SDK_CACHE);
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+};
+app.use('/sdk', express.static(sdkDir, { setHeaders: setSdkHeaders }));
 app.get('/sdk/viewer.min.js', (req, res) => {
+  setSdkHeaders(res);
   res.sendFile(path.join(sdkDir, 'supershelf.js'));
 });
 
@@ -124,11 +133,22 @@ app.get('/api/health', async (req, res) => {
   } catch {
     checks.storage = 'error';
   }
-  const ok = Object.values(checks).every(v => v === 'ok');
+  if (redis) {
+    try {
+      await redisHealthy();
+      checks.redis = 'ok';
+    } catch {
+      checks.redis = 'error';
+    }
+  }
+  // Redis is reported but not required: rate limiting fails open without it, so a Redis
+  // outage must not make the load balancer pull otherwise healthy instances.
+  const ok = checks.database === 'ok' && checks.storage === 'ok';
   res.status(ok ? 200 : 503).json({
     status: ok ? 'ok' : 'degraded',
     service: 'SuperShelf Cloud PDF Engine',
     version: '1.2.0',
+    release: process.env.RELEASE || 'dev',
     checks,
     timestamp: new Date().toISOString()
   });
@@ -158,9 +178,22 @@ app.all('/api/*', (req, res) => {
 // Built frontend, if present
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist));
+  app.use(
+    express.static(clientDist, {
+      setHeaders(res, filePath) {
+        // Vite fingerprints everything under assets/, so it can be cached forever.
+        // index.html must always be revalidated so a deploy is picked up at once.
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      }
+    })
+  );
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/sdk')) return next();
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }
@@ -220,6 +253,7 @@ if (config.nodeEnv !== 'test') {
     if (purgeTimer) clearInterval(purgeTimer);
     server.close(async () => {
       await closeDb();
+      await closeRedis().catch(() => {});
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 10_000).unref();
