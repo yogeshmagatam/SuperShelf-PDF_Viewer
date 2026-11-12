@@ -37,19 +37,19 @@ export default function LeadsView({ documents }) {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in text-white">
+    <div className="space-y-6 animate-fade-in text-ink">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white tracking-tight">Captured Leads</h1>
-          <p className="text-xs text-chalice mt-0.5">Prospect contact details collected via document lead gates</p>
+          <h1 className="text-xl font-bold text-ink tracking-tight">Captured Leads</h1>
+          <p className="text-xs text-body mt-0.5">Prospect contact details collected via document lead gates</p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <select
             value={selectedDocId}
             onChange={e => setSelectedDocId(e.target.value)}
-            className="px-3 py-1.5 bg-panel border border-line rounded-lg text-xs font-medium text-white focus:outline-none focus:border-cerulean"
+            className="px-3 py-1.5 bg-panel border border-line rounded-lg text-xs font-medium text-ink focus:outline-none focus:border-cerulean"
           >
             <option value="">All Documents ({documents.length})</option>
             {documents.map(d => (
@@ -61,7 +61,7 @@ export default function LeadsView({ documents }) {
 
           <button
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-cerulean hover:bg-malibu text-smoke rounded-lg text-xs font-medium transition shadow-sm"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-on-primary rounded-lg text-xs font-medium transition shadow-sm"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
@@ -73,7 +73,7 @@ export default function LeadsView({ documents }) {
       <div className="bg-panel rounded-xl border border-line overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-sunken border-b border-line text-chalice font-medium uppercase tracking-wider text-[10px]">
+            <thead className="bg-sunken border-b border-line text-body font-medium uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="px-5 py-3">Prospect</th>
                 <th className="px-5 py-3">Company & Role</th>
@@ -95,36 +95,36 @@ export default function LeadsView({ documents }) {
                 leads.map(lead => (
                   <tr key={lead.id} className="hover:bg-panel transition duration-150">
                     <td className="px-5 py-3.5">
-                      <div className="font-semibold text-white text-xs">{lead.name || 'Anonymous Reader'}</div>
-                      <div className="text-[11px] text-chalice font-mono flex items-center gap-1 mt-0.5">
-                        <Mail className="w-3 h-3 text-chalice" />
+                      <div className="font-semibold text-ink text-xs">{lead.name || 'Anonymous Reader'}</div>
+                      <div className="text-[11px] text-body font-mono flex items-center gap-1 mt-0.5">
+                        <Mail className="w-3 h-3 text-body" />
                         <span>{lead.email}</span>
                       </div>
                     </td>
 
                     <td className="px-5 py-3.5">
-                      <div className="text-white font-medium flex items-center gap-1">
+                      <div className="text-ink font-medium flex items-center gap-1">
                         <Building className="w-3 h-3 text-muted" />
                         <span>{lead.company || 'Not Specified'}</span>
                       </div>
-                      <div className="text-[11px] text-chalice mt-0.5">{lead.role || 'Visitor'}</div>
+                      <div className="text-[11px] text-body mt-0.5">{lead.role || 'Visitor'}</div>
                     </td>
 
                     <td className="px-5 py-3.5">
-                      <div className="text-chalice font-medium flex items-center gap-1 truncate max-w-xs">
-                        <FileText className="w-3 h-3 text-cerulean shrink-0" />
+                      <div className="text-body font-medium flex items-center gap-1 truncate max-w-xs">
+                        <FileText className="w-3 h-3 text-link shrink-0" />
                         <span className="truncate">{lead.documentTitle}</span>
                       </div>
                       <div className="text-[10px] font-mono text-muted mt-0.5">ID: {lead.documentId}</div>
                     </td>
 
                     <td className="px-5 py-3.5">
-                      <span className="px-2 py-0.5 rounded bg-malibu/10 text-malibu border border-malibu/20 font-mono text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-malibu/10 text-link border border-malibu/20 font-mono text-[10px]">
                         Page {lead.capturedAtPage}
                       </span>
                     </td>
 
-                    <td className="px-5 py-3.5 text-chalice font-mono text-[11px]">
+                    <td className="px-5 py-3.5 text-body font-mono text-[11px]">
                       {new Date(lead.createdAt).toLocaleDateString()}{' '}
                       {new Date(lead.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </td>
@@ -132,17 +132,17 @@ export default function LeadsView({ documents }) {
                     <td className="px-5 py-3.5 text-right">
                       <button
                         onClick={() => handleCopy(lead.email, lead.id)}
-                        className="px-2.5 py-1 rounded-lg border border-line-strong bg-raised hover:bg-panel-hover text-chalice text-[11px] inline-flex items-center gap-1 transition"
+                        className="px-2.5 py-1 rounded-lg border border-line-strong bg-raised hover:bg-panel-hover text-body text-[11px] inline-flex items-center gap-1 transition"
                         title="Copy Email"
                       >
                         {copiedId === lead.id ? (
                           <>
-                            <Check className="w-3 h-3 text-cerulean" />
-                            <span className="text-cerulean">Copied</span>
+                            <Check className="w-3 h-3 text-link" />
+                            <span className="text-link">Copied</span>
                           </>
                         ) : (
                           <>
-                            <Copy className="w-3 h-3 text-chalice" />
+                            <Copy className="w-3 h-3 text-body" />
                             <span>Copy</span>
                           </>
                         )}

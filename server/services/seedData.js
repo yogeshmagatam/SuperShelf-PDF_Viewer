@@ -3,11 +3,11 @@ import { storage } from '../storage/index.js';
 import { enqueue } from '../jobs/queue.js';
 import * as orgsRepo from '../repos/orgs.js';
 import { createDocument, getDocumentById } from '../repos/documents.js';
-import { createLead } from '../repos/leads.js';
 import { insertEvents } from '../repos/analytics.js';
 
 /**
- * Seeds three demo documents with sample leads and analytics into an organization
+ * Opt-in (SEED_DEMO_DATA=true). Seeds three demo documents with sample analytics into an organization (no leads: the Leads
+ * screen only ever shows people who filled in a lead form)
  * (the default organization unless one is given). Does nothing if already seeded.
  */
 export async function initSeedData({ orgId = null, log = console } = {}) {
@@ -23,7 +23,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
     await enqueue('document.process', { documentId: doc.id });
   }
 
-  log.info('Seeding demo SuperShelf documents, leads and analytics...');
+  log.info('Seeding demo SuperShelf documents and analytics...');
 
   // 1. Enterprise Security Whitepaper
   const secBuffer = PdfService.createDocumentPdf({
@@ -137,7 +137,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
       }
     },
     viewCount: 342,
-    leadCount: 48,
+    leadCount: 0,
     createdAt: new Date(Date.now() - 14 * 86400000).toISOString()
   };
   await saveDoc(doc1);
@@ -222,7 +222,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
       }
     },
     viewCount: 684,
-    leadCount: 92,
+    leadCount: 0,
     createdAt: new Date(Date.now() - 7 * 86400000).toISOString()
   };
   await saveDoc(doc2);
@@ -302,58 +302,10 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
       }
     },
     viewCount: 1250,
-    leadCount: 14,
+    leadCount: 0,
     createdAt: new Date(Date.now() - 3 * 86400000).toISOString()
   };
   await saveDoc(doc3);
-
-  // Seed sample leads
-  const mockLeads = [
-    {
-      documentId: 'doc_sec_arch_2026',
-      documentTitle: 'Enterprise Security & Zero-Trust Whitepaper',
-      name: 'Sarah Chen',
-      email: 'schen@cloudscale-security.io',
-      company: 'CloudScale Systems',
-      role: 'VP Information Security',
-      capturedAtPage: 2,
-      createdAt: new Date(Date.now() - 2 * 3600000).toISOString()
-    },
-    {
-      documentId: 'doc_sec_arch_2026',
-      documentTitle: 'Enterprise Security & Zero-Trust Whitepaper',
-      name: 'Marcus Vance',
-      email: 'm.vance@fintech-fortress.com',
-      company: 'Fintech Fortress',
-      role: 'Chief Compliance Officer',
-      capturedAtPage: 2,
-      createdAt: new Date(Date.now() - 6 * 3600000).toISOString()
-    },
-    {
-      documentId: 'doc_pitch_deck',
-      documentTitle: 'SuperShelf Series A Investor Presentation',
-      name: 'Elena Rostova',
-      email: 'elena@vanguard-ventures.vc',
-      company: 'Vanguard Ventures',
-      role: 'General Partner',
-      capturedAtPage: 0,
-      createdAt: new Date(Date.now() - 18 * 3600000).toISOString()
-    },
-    {
-      documentId: 'doc_pitch_deck',
-      documentTitle: 'SuperShelf Series A Investor Presentation',
-      name: 'David Sterling',
-      email: 'david@apex-capital.com',
-      company: 'Apex Capital Partners',
-      role: 'Principal',
-      capturedAtPage: 0,
-      createdAt: new Date(Date.now() - 32 * 3600000).toISOString()
-    }
-  ];
-
-  for (const lead of mockLeads) {
-    await createLead({ ...lead, orgId: targetOrg });
-  }
 
   // Seed sample analytics events
   const seedEvents = [];

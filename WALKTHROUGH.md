@@ -108,7 +108,7 @@ d:\supershelf\
 │       │   │   ├── DocumentList.jsx      # Document catalog & DRM settings modal
 │       │   │   ├── AnalyticsView.jsx     # Visual charts for dwell time & retention
 │       │   │   ├── LeadsView.jsx         # Captured leads table & CSV exporter
-│       │   │   ├── DeveloperHub.jsx      # Embed code generator, server snippets, API keys
+│       │   │   ├── DeveloperHub.jsx      # API keys and token-signing secrets
 │       │   │   └── UploadModal.jsx       # Drag-and-drop PDF upload modal
 │       │   ├── Viewer/
 │       │   │   ├── SuperShelfViewer.jsx  # HTML5 Canvas viewer with anti-capture DRM

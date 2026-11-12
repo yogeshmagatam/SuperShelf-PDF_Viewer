@@ -25,7 +25,7 @@ reader makes about 1 view request and sends a telemetry batch every 3 to 7 secon
 2. **Turn off rate limiting on staging for the test.** Limits are per client IP, and one load generator is one IP, so it would hit the 1,000 requests a minute API limit (and 300 a minute for analytics) in seconds. Set
    `DISABLE_RATE_LIMITS=true` in the staging environment, deploy, test, then **remove it and redeploy**. (The limiter itself is covered by unit tests.) Do not leave it on.
 3. **Staging should be the same size as production** (instance size, database plan), or you will measure the wrong thing. If it is smaller, scale the results accordingly and say so.
-4. Have **an API key with the `tokens:create` scope** (Dashboard, Developer & SDK) and a **document of realistic size** (the average PDF your customers upload; the default seeded document is small).
+4. Have **an API key with the `tokens:create` scope** (Dashboard, API & Keys) and a **document of realistic size** (the average PDF your customers upload; the default seeded document is small).
 5. Install k6 ([installation](https://grafana.com/docs/k6/latest/set-up/install-k6/)), or use Docker: `docker run --rm -i grafana/k6 run - < tests/load/smoke.js`.
 6. Tell whoever is on call, and watch the Grafana dashboard and Sentry during the run.
 

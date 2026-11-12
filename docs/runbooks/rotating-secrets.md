@@ -57,7 +57,7 @@ The server refuses to start if either key is shorter than 32 characters.
 
 ### Organization signing secrets
 
-Organizations can generate their own token-signing secret in **Developer & SDK, Token Signing Secret** (the same
+Organizations can generate their own token-signing secret in **API & Keys, Token Signing Secret** (the same
 flow as API keys: shown once, rotate, revoke). They are stored **encrypted** with a key derived from
 `SUPERSHELF_SECRET_KEY`, because signing needs the plain value. Two consequences:
 

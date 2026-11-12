@@ -1,6 +1,6 @@
 import { lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { analyticsEvents, auditLog, leads, webhookDeliveries, billingEvents } from '../db/schema.js';
+import { analyticsEvents, apiKeyRequests, auditLog, leads, webhookDeliveries, billingEvents } from '../db/schema.js';
 import { config } from '../config.js';
 import { logger } from '../http/logger.js';
 
@@ -11,7 +11,7 @@ const daysAgo = days => new Date(Date.now() - days * 86_400_000);
  * Limits come from config.retention; 0 means "keep". Returns how many rows each step removed.
  */
 export async function purgeExpiredData() {
-  const { analyticsDays, auditDays, leadDays } = config.retention;
+  const { analyticsDays, auditDays, leadDays, apiKeyLogDays } = config.retention;
   const removed = {};
 
   if (analyticsDays > 0) {
@@ -35,6 +35,13 @@ export async function purgeExpiredData() {
       .returning({ id: leads.id });
     removed.leads = r.length;
     if (r.length) await recountLeads();
+  }
+  if (apiKeyLogDays > 0) {
+    const r = await db
+      .delete(apiKeyRequests)
+      .where(lt(apiKeyRequests.at, daysAgo(apiKeyLogDays)))
+      .returning({ id: apiKeyRequests.id });
+    removed.apiKeyRequests = r.length;
   }
   // Operational records: delivery attempts carry lead payloads, so they do not stay forever.
   const deliveries = await db

@@ -17,21 +17,21 @@ import {
 
 const card = 'bg-panel p-6 rounded-xl border border-line space-y-4';
 const input =
-  'px-3 py-1.5 text-xs bg-sunken border border-line rounded-lg text-white placeholder-muted focus:outline-none focus:border-cerulean';
+  'px-3 py-1.5 text-xs bg-sunken border border-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-cerulean';
 const primaryBtn =
-  'flex items-center gap-1.5 px-3.5 py-1.5 bg-cerulean hover:bg-malibu disabled:opacity-40 text-smoke rounded-lg text-xs font-medium transition';
+  'flex items-center gap-1.5 px-3.5 py-1.5 bg-primary hover:bg-primary-hover disabled:opacity-40 text-on-primary rounded-lg text-xs font-medium transition';
 const ghostBtn =
-  'px-2.5 py-1 bg-raised hover:bg-line text-chalice border border-line-strong rounded-lg text-xs transition';
+  'px-2.5 py-1 bg-raised hover:bg-line text-body border border-line-strong rounded-lg text-xs transition';
 
 function SectionTitle({ icon: Icon, title, subtitle }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="p-2 rounded-lg bg-raised text-cerulean border border-line-strong">
+      <div className="p-2 rounded-lg bg-raised text-link border border-line-strong">
         <Icon className="w-5 h-5" />
       </div>
       <div>
-        <h2 className="font-semibold text-base text-white">{title}</h2>
-        <p className="text-xs text-chalice">{subtitle}</p>
+        <h2 className="font-semibold text-base text-ink">{title}</h2>
+        <p className="text-xs text-body">{subtitle}</p>
       </div>
     </div>
   );
@@ -39,7 +39,7 @@ function SectionTitle({ icon: Icon, title, subtitle }) {
 
 function ErrorLine({ message }) {
   return message ? (
-    <div className="text-xs text-cerise-soft bg-cerise/10 border border-cerise/30 rounded-lg px-3 py-2">{message}</div>
+    <div className="text-xs text-danger bg-cerise/10 border border-cerise/30 rounded-lg px-3 py-2">{message}</div>
   ) : null;
 }
 
@@ -95,8 +95,8 @@ function Members({ currentUser }) {
         {members.map(m => (
           <div key={m.id} className="p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div>
-              <div className="font-semibold text-white">{m.name || m.email}</div>
-              <div className="text-chalice">
+              <div className="font-semibold text-ink">{m.name || m.email}</div>
+              <div className="text-body">
                 {m.email}
                 {m.id === currentUser?.id ? ' (you)' : ''}
               </div>
@@ -116,7 +116,7 @@ function Members({ currentUser }) {
                 onClick={() =>
                   confirm(`Remove ${m.email}? They will be signed out immediately.`) && run(() => removeMember(m.id))
                 }
-                className="p-1 text-muted hover:text-cerise disabled:opacity-30 disabled:hover:text-muted transition"
+                className="p-1 text-muted hover:text-danger disabled:opacity-30 disabled:hover:text-muted transition"
                 title="Remove from organization"
               >
                 <Trash2 className="w-4 h-4" />
@@ -151,10 +151,10 @@ function Members({ currentUser }) {
 // ---------------------------------------------------------------- Webhooks
 
 const STATUS_STYLE = {
-  delivered: 'text-cerulean',
-  retrying: 'text-malibu',
-  failed: 'text-cerise',
-  pending: 'text-chalice',
+  delivered: 'text-link',
+  retrying: 'text-link',
+  failed: 'text-danger',
+  pending: 'text-body',
   cancelled: 'text-muted'
 };
 
@@ -172,21 +172,21 @@ function Deliveries({ hookId }) {
   }, [load]);
   if (!rows) return <div className="text-xs text-muted p-3">Loading…</div>;
   return (
-    <div className="p-3 space-y-1.5 bg-smoke">
+    <div className="p-3 space-y-1.5 bg-canvas">
       <div className="flex items-center justify-between text-[11px] text-muted">
         <span>Recent deliveries</span>
-        <button onClick={load} className="hover:text-chalice">
+        <button onClick={load} className="hover:text-body">
           Refresh
         </button>
       </div>
       {rows.length === 0 && <div className="text-xs text-muted">Nothing sent yet. Use “Send test”.</div>}
       {rows.map(d => (
         <div key={d.id} className="flex flex-wrap items-center gap-x-3 text-[11px] font-mono">
-          <span className={STATUS_STYLE[d.status] || 'text-chalice'}>{d.status}</span>
-          <span className="text-chalice">{d.event}</span>
+          <span className={STATUS_STYLE[d.status] || 'text-body'}>{d.status}</span>
+          <span className="text-body">{d.event}</span>
           <span className="text-muted">{new Date(d.createdAt).toLocaleString()}</span>
           {d.responseStatus && <span className="text-muted">HTTP {d.responseStatus}</span>}
-          {d.lastError && d.status !== 'delivered' && <span className="text-cerise-soft/80">{d.lastError}</span>}
+          {d.lastError && d.status !== 'delivered' && <span className="text-danger/80">{d.lastError}</span>}
         </div>
       ))}
     </div>
@@ -247,15 +247,15 @@ function Webhooks() {
         subtitle="Send new leads and document events to your CRM or automation tool. Each request is signed so you can verify it."
       />
       <ErrorLine message={error} />
-      {notice && <div className="text-xs text-malibu">{notice}</div>}
+      {notice && <div className="text-xs text-link">{notice}</div>}
 
       {secret && (
         <div className="p-4 rounded-lg border border-cerulean/20 bg-cerulean/20 space-y-2 text-xs">
-          <div className="font-semibold text-malibu">
+          <div className="font-semibold text-link">
             Signing secret for {secret.url}. Copy it now: it will not be shown again.
           </div>
           <div className="flex items-center gap-2">
-            <code className="font-mono text-malibu break-all flex-1">{secret.value}</code>
+            <code className="font-mono text-link break-all flex-1">{secret.value}</code>
             <button
               onClick={() => {
                 navigator.clipboard?.writeText(secret.value);
@@ -264,14 +264,14 @@ function Webhooks() {
               }}
               className={`${ghostBtn} flex items-center gap-1`}
             >
-              {copied ? <Check className="w-3 h-3 text-cerulean" /> : <Copy className="w-3 h-3" />}
+              {copied ? <Check className="w-3 h-3 text-link" /> : <Copy className="w-3 h-3" />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </button>
             <button onClick={() => setSecret(null)} className={ghostBtn}>
               Done
             </button>
           </div>
-          <div className="text-chalice">
+          <div className="text-body">
             Each request carries <code>X-SuperShelf-Signature: t=&lt;time&gt;,v1=&lt;hex&gt;</code>. Compute HMAC-SHA256
             of <code>"&lt;time&gt;.&lt;raw body&gt;"</code> with this secret and compare.
           </div>
@@ -293,8 +293,8 @@ function Webhooks() {
                   <ChevronRight className="w-3.5 h-3.5 text-muted" />
                 )}
                 <div>
-                  <div className="font-mono text-white break-all">{h.url}</div>
-                  <div className="text-chalice">
+                  <div className="font-mono text-ink break-all">{h.url}</div>
+                  <div className="text-body">
                     {h.events.join(', ')}
                     {h.active ? '' : ' · paused'}
                   </div>
@@ -318,7 +318,7 @@ function Webhooks() {
                   {h.active ? 'Pause' : 'Resume'}
                 </button>
                 <button
-                  className="p-1 text-muted hover:text-cerise transition"
+                  className="p-1 text-muted hover:text-danger transition"
                   title="Delete webhook"
                   onClick={() =>
                     confirm('Delete this webhook? Pending deliveries are cancelled.') && run(() => deleteWebhook(h.id))
@@ -348,7 +348,7 @@ function Webhooks() {
             <span>Add webhook</span>
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-chalice">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-body">
           <span className="text-muted">Send:</span>
           {events.map(name => (
             <label key={name} className="flex items-center gap-1.5">
@@ -424,8 +424,8 @@ function Activity() {
         {entries.map(e => (
           <div key={e.id} className="p-3 flex flex-wrap items-baseline justify-between gap-2 text-xs">
             <div>
-              <span className="text-white font-medium">{ACTION_LABELS[e.action] || e.action}</span>
-              {describe(e) && <span className="text-chalice"> · {describe(e)}</span>}
+              <span className="text-ink font-medium">{ACTION_LABELS[e.action] || e.action}</span>
+              {describe(e) && <span className="text-body"> · {describe(e)}</span>}
               <div className="text-muted">
                 {e.actorLabel}
                 {e.ip ? ` · ${e.ip}` : ''}
@@ -448,10 +448,10 @@ function Activity() {
 
 export default function TeamView({ user }) {
   return (
-    <div className="space-y-8 animate-fade-in text-white">
+    <div className="space-y-8 animate-fade-in text-ink">
       <div>
-        <h1 className="text-2xl font-extrabold text-white tracking-tight">Team & Activity</h1>
-        <p className="text-xs text-chalice mt-0.5">
+        <h1 className="text-2xl font-extrabold text-ink tracking-tight">Team & Activity</h1>
+        <p className="text-xs text-body mt-0.5">
           Manage who has access, connect other tools, and review what has changed
         </p>
       </div>

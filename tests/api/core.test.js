@@ -141,7 +141,8 @@ describe('leads and analytics', () => {
     expect(metrics.dropOffFunnel[0].retentionPct).toBeLessThanOrEqual(100);
     const summary = await analytics.orgSummary(defaultOrg.id);
     expect(summary.totalDocuments).toBeGreaterThanOrEqual(3);
-    expect(summary.totalLeads).toBeGreaterThanOrEqual(5);
+    // Only real leads count: the seed no longer creates sample ones, so this is the lead stored above.
+    expect(summary.totalLeads).toBeGreaterThanOrEqual(1);
   });
 });
 

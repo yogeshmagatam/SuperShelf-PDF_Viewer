@@ -2,7 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme variables as RGB triplets (hex in the comment). Light is the default; the PDF viewer and its
+   embeds opt in to the dark scope with the theme-dark class. */
+/* Light theme: White, Regal Blue and Dove Gray, with Regal Blue tints for surfaces */
 :root {
+  --c-canvas: 245 247 250; /* #f5f7fa */
+  --c-panel: 255 255 255; /* #ffffff */
+  --c-panel-hover: 240 244 247; /* #f0f4f7 */
+  --c-sunken: 246 248 250; /* #f6f8fa */
+  --c-raised: 235 240 244; /* #ebf0f4 */
+  --c-line: 214 225 234; /* #d6e1ea */
+  --c-line-strong: 179 198 215; /* #b3c6d7 */
+  --c-ink: 12 12 13; /* #0c0c0d */
+  --c-body: 84 84 84; /* #545454 */
+  --c-muted: 108 108 108; /* #6c6c6c */
+  --c-link: 1 66 122; /* #01427a */
+  --c-link-hover: 5 44 78; /* #052c4e */
+  --c-danger: 172 52 93; /* #ac345d */
+  --c-primary: 1 66 122; /* #01427a */
+  --c-on-primary: 255 255 255; /* #ffffff */
+  --c-primary-hover: 4 53 95; /* #04355f */
+}
+:root {
+  color-scheme: light;
+}
+
+/* Dark scope: Woodsmoke with Cerulean and Malibu */
+.theme-dark {
+  --c-canvas: 12 12 13; /* #0c0c0d */
+  --c-panel: 21 27 33; /* #151b21 */
+  --c-panel-hover: 28 34 40; /* #1c2228 */
+  --c-sunken: 11 15 18; /* #0b0f12 */
+  --c-raised: 33 38 45; /* #21262d */
+  --c-line: 50 53 58; /* #32353a */
+  --c-line-strong: 69 72 74; /* #45484a */
+  --c-ink: 255 255 255; /* #ffffff */
+  --c-body: 175 175 175; /* #afafaf */
+  --c-muted: 145 145 145; /* #919191 */
+  --c-link: 1 179 239; /* #01b3ef */
+  --c-link-hover: 109 207 251; /* #6dcffb */
+  --c-danger: 236 132 167; /* #ec84a7 */
+  --c-primary: 1 179 239; /* #01b3ef */
+  --c-on-primary: 12 12 13; /* #0c0c0d */
+  --c-primary-hover: 109 207 251; /* #6dcffb */
+}
+.theme-dark {
   color-scheme: dark;
 }
 
@@ -14,8 +58,8 @@ body {
     system-ui,
     -apple-system,
     sans-serif;
-  background-color: #0c0c0d;
-  color: #ffffff;
+  background-color: rgb(var(--c-canvas));
+  color: rgb(var(--c-ink));
   overflow-x: hidden;
 }
 
@@ -25,14 +69,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0c0c0d;
+  background: rgb(var(--c-canvas));
 }
 ::-webkit-scrollbar-thumb {
-  background: #32353a;
+  background: rgb(var(--c-line-strong));
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #45484a;
+  background: rgb(var(--c-muted));
 }
 
 /* DRM Anti-selection utility */
@@ -63,8 +107,8 @@ body {
 /* Standard clean card panel (solid, crisp borders, no AI glow) */
 .glass-panel,
 .surface-card {
-  background: #151b21;
-  border: 1px solid #32353a;
+  background: rgb(var(--c-panel));
+  border: 1px solid rgb(var(--c-line));
 }
 
 .glass-panel-hover,
@@ -75,8 +119,8 @@ body {
 }
 .glass-panel-hover:hover,
 .surface-card-hover:hover {
-  background: #1c2228;
-  border-color: #45484a;
+  background: rgb(var(--c-panel-hover));
+  border-color: rgb(var(--c-line-strong));
 }
 
 /* PDF Canvas shadow and presentation */

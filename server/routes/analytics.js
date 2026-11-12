@@ -6,6 +6,7 @@ import { validateBody } from '../http/validate.js';
 import { analyticsLimiter } from '../http/rateLimits.js';
 import { getDocument, getDocumentById } from '../repos/documents.js';
 import { insertEvents, orgSummary, documentMetrics } from '../repos/analytics.js';
+import { orgOverview, periodFor, PERIODS } from '../services/analyticsOverview.js';
 
 const router = express.Router();
 
@@ -86,12 +87,34 @@ router.get('/summary', requireAdmin, async (req, res, next) => {
   }
 });
 
-// GET /api/v1/analytics/documents/:id — per-document engagement (admins)
+/** ?days=7|30|90 (default 30). Anything else is a mistake worth reporting, not silently ignoring. */
+function parseDays(req, fallback) {
+  if (req.query.days === undefined) return fallback;
+  const days = Number(req.query.days);
+  return PERIODS.includes(days) ? days : null;
+}
+const badDays = res => res.status(400).json({ success: false, error: `days must be one of ${PERIODS.join(', ')}` });
+
+// GET /api/v1/analytics/overview?days=30 — every document together: totals, trend, ranking, audience (admins)
+router.get('/overview', requireAdmin, async (req, res, next) => {
+  try {
+    const days = parseDays(req, 30);
+    if (!days) return badDays(res);
+    res.json({ success: true, overview: await orgOverview(req.orgId, days) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/v1/analytics/documents/:id[?days=] — one document's engagement, for a period or all time (admins)
 router.get('/documents/:id', requireAdmin, async (req, res, next) => {
   try {
+    const days = parseDays(req, null);
+    if (days === null && req.query.days !== undefined) return badDays(res);
     const doc = await getDocument(req.orgId, req.params.id);
     if (!doc) return res.status(404).json({ success: false, error: 'Document not found' });
-    res.json({ success: true, analytics: await documentMetrics(doc) });
+    const since = days ? new Date(periodFor(days).start) : null;
+    res.json({ success: true, analytics: await documentMetrics(doc, { since }) });
   } catch (err) {
     next(err);
   }

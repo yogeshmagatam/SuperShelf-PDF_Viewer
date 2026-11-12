@@ -18,7 +18,7 @@ const json = { headers: { 'Content-Type': 'application/json' } };
  */
 export function mintTokens(count = 200, docId = DOC_ID) {
   if (!API_KEY) {
-    fail('Set API_KEY to an API key with the "tokens:create" scope (Dashboard, Developer & SDK, API keys).');
+    fail('Set API_KEY to an API key with the "tokens:create" scope (Dashboard, API & Keys).');
   }
   const tokens = [];
   for (let i = 0; i < count; i++) {

@@ -3,14 +3,15 @@ import { pdfjsLib } from '../../lib/pdfWorker';
 import ViewerToolbar from './ViewerToolbar';
 import WatermarkOverlay from './WatermarkOverlay';
 import LeadCaptureGate from './LeadCaptureGate';
-import { fetchDocument, getViewUrl, getDownloadUrl, reportAnalyticsEvent } from '../../lib/api';
+import { fetchDocument, getViewUrl, getDownloadUrl, reportAnalyticsEvent, flushAnalyticsNow } from '../../lib/api';
 import { Lock, FileText, Shield } from 'lucide-react';
 
-export default function SuperShelfViewer({
+function SuperShelfViewerInner({
   documentId,
   token = null,
   initialPage = 1,
-  darkModeDefault = true,
+  darkMode,
+  setDarkMode,
   allowDownloadOverride = null,
   allowPrintOverride = null,
   watermarkOverride = null,
@@ -22,7 +23,6 @@ export default function SuperShelfViewer({
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [numPages, setNumPages] = useState(0);
   const [zoom, setZoom] = useState(1.1);
-  const [darkMode, setDarkMode] = useState(darkModeDefault);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
 
@@ -50,7 +50,6 @@ export default function SuperShelfViewer({
   const shieldRef = useRef(null);
   const pageContainerRef = useRef(null);
   const renderTaskRef = useRef(null);
-  const pageStartTimeRef = useRef(Date.now());
   const sessionIdRef = useRef('sess_' + Math.random().toString(36).substring(2, 9));
   const isCaptureLockedRef = useRef(false);
   const lockTimestampRef = useRef(0);
@@ -227,21 +226,8 @@ export default function SuperShelfViewer({
     [pdfDoc, zoom, docMeta]
   );
 
-  // 3. Page change effect & Telemetry dwell time reporting
+  // 3. Page change effect: draw the page and tell the host page
   useEffect(() => {
-    // Report telemetry duration for previous page
-    const elapsed = Math.round((Date.now() - pageStartTimeRef.current) / 1000);
-    if (elapsed > 0 && docMeta) {
-      reportAnalyticsEvent({
-        documentId,
-        sessionId: sessionIdRef.current,
-        type: 'page_view',
-        page: currentPage,
-        duration: elapsed
-      });
-    }
-    pageStartTimeRef.current = Date.now();
-
     renderPage(currentPage);
 
     // Notify parent or SDK listeners
@@ -799,25 +785,86 @@ export default function SuperShelfViewer({
   };
 
   // Access Denied / Auth Error UI
+  // Telemetry: how long the reader stays on each page. The seconds are reported for the page the reader
+  // is LEAVING (turning the page, hiding the tab, closing the viewer), so every page, the last one
+  // included, gets its own time. Time while the tab is hidden is not counted.
+  const dwellRef = useRef({ page: null, since: null });
+  const reportDwell = useCallback(() => {
+    const { page, since } = dwellRef.current;
+    if (!page || !since) return;
+    const seconds = Math.round((Date.now() - since) / 1000);
+    if (seconds > 0) {
+      reportAnalyticsEvent({
+        documentId,
+        sessionId: sessionIdRef.current,
+        type: 'page_view',
+        page,
+        duration: seconds
+      });
+    }
+  }, [documentId]);
+
+  const docReady = Boolean(docMeta);
+  useEffect(() => {
+    if (!docReady) return;
+    reportDwell(); // the page being left (nothing yet on the first call)
+    dwellRef.current = { page: currentPage, since: Date.now() };
+  }, [currentPage, docReady, reportDwell]);
+
+  useEffect(() => {
+    const pause = () => {
+      reportDwell();
+      dwellRef.current.since = null;
+      flushAnalyticsNow();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') pause();
+      else if (dwellRef.current.page) dwellRef.current.since = Date.now();
+    };
+    window.addEventListener('pagehide', pause);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', pause);
+      document.removeEventListener('visibilitychange', onVisibility);
+      reportDwell(); // the viewer was closed inside the dashboard
+      dwellRef.current.since = null;
+    };
+  }, [reportDwell]);
+
+  // Telemetry: the lead form appeared for this reader (once per session), so the funnel can be measured.
+  const gateActive = isGated();
+  const gateReportedRef = useRef(false);
+  useEffect(() => {
+    if (gateActive && !gateReportedRef.current) {
+      gateReportedRef.current = true;
+      reportAnalyticsEvent({
+        documentId,
+        sessionId: sessionIdRef.current,
+        type: 'lead_gate_shown',
+        page: currentPage
+      });
+    }
+  }, [gateActive, documentId, currentPage]);
+
   if (authError) {
     return (
-      <div className="w-full h-full min-h-[500px] flex items-center justify-center bg-smoke p-6 text-white font-sans">
+      <div className="w-full h-full min-h-[500px] flex items-center justify-center bg-canvas p-6 text-ink font-sans">
         <div className="max-w-md w-full bg-panel border border-cerise/30 rounded-2xl p-8 text-center shadow-2xl relative overflow-hidden">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-cerise/10 border border-cerise/20 text-cerise flex items-center justify-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-cerise/10 border border-cerise/20 text-danger flex items-center justify-center">
             <Lock className="w-8 h-8" />
           </div>
-          <span className="inline-block px-3 py-1 rounded-full bg-cerise/10 text-cerise font-mono text-xs font-semibold mb-2">
+          <span className="inline-block px-3 py-1 rounded-full bg-cerise/10 text-danger font-mono text-xs font-semibold mb-2">
             ACCESS_DENIED // 403
           </span>
-          <h2 className="text-xl font-bold text-white mb-2">Protected Document</h2>
-          <p className="text-sm text-chalice mb-6 leading-relaxed">{authError.message}</p>
-          <div className="p-3 bg-smoke/70 rounded-xl border border-line text-left text-xs font-mono text-chalice space-y-1">
+          <h2 className="text-xl font-bold text-ink mb-2">Protected Document</h2>
+          <p className="text-sm text-body mb-6 leading-relaxed">{authError.message}</p>
+          <div className="p-3 bg-canvas/70 rounded-xl border border-line text-left text-xs font-mono text-body space-y-1">
             <div className="text-muted">{'// SuperShelf Zero-Trust Enforcement'}</div>
             <div>
-              documentId: <span className="text-cerulean">{documentId}</span>
+              documentId: <span className="text-link">{documentId}</span>
             </div>
             <div>
-              status: <span className="text-cerise">Token signature invalid or expired</span>
+              status: <span className="text-danger">Token signature invalid or expired</span>
             </div>
           </div>
         </div>
@@ -829,9 +876,7 @@ export default function SuperShelfViewer({
     <div
       ref={containerRef}
       onContextMenu={e => e.preventDefault()}
-      className={`relative w-full h-full min-h-[600px] flex flex-col overflow-hidden select-none font-sans ${
-        darkMode ? 'bg-smoke text-white' : 'bg-white text-smoke'
-      } ${docMeta?.settings?.preventTextSelection ? 'no-select' : ''}`}
+      className={`relative w-full h-full min-h-[600px] flex flex-col overflow-hidden select-none font-sans ${'bg-canvas text-ink'} ${docMeta?.settings?.preventTextSelection ? 'no-select' : ''}`}
     >
       {/* Top Toolbar */}
       <ViewerToolbar
@@ -874,9 +919,7 @@ export default function SuperShelfViewer({
         {/* Thumbnails Sidebar */}
         {showThumbnails && (
           <div className="w-48 bg-panel/90 border-r border-line p-3 overflow-y-auto space-y-3 z-10 shrink-0">
-            <div className="text-[11px] font-semibold text-chalice uppercase tracking-wider mb-2">
-              Pages ({numPages})
-            </div>
+            <div className="text-[11px] font-semibold text-body uppercase tracking-wider mb-2">Pages ({numPages})</div>
             {Array.from({ length: numPages }).map((_, idx) => {
               const p = idx + 1;
               const isSelected = p === currentPage;
@@ -886,8 +929,8 @@ export default function SuperShelfViewer({
                   onClick={() => setCurrentPage(p)}
                   className={`w-full p-2 rounded-xl text-left transition border flex flex-col items-center gap-1.5 ${
                     isSelected
-                      ? 'bg-cerulean/20 border-cerulean text-malibu font-semibold shadow-lg'
-                      : 'border-line hover:border-line-strong hover:bg-raised/60 text-chalice'
+                      ? 'bg-cerulean/20 border-cerulean text-link font-semibold shadow-lg'
+                      : 'border-line hover:border-line-strong hover:bg-raised/60 text-body'
                   }`}
                 >
                   <div className="w-full aspect-[1/1.3] bg-raised rounded-md border border-line-strong flex items-center justify-center text-xs">
@@ -905,10 +948,10 @@ export default function SuperShelfViewer({
           {/* Mobile Anti-Screenshot Guard Banner */}
           <div className="sm:hidden w-full max-w-sm mb-3 px-3 py-2 rounded-xl bg-panel/90 border border-line flex items-center justify-between shadow-lg">
             <div className="flex items-center gap-2">
-              <Shield className={`w-4 h-4 ${mobileHoldGuard ? 'text-cerulean' : 'text-malibu'}`} />
+              <Shield className={`w-4 h-4 ${mobileHoldGuard ? 'text-link' : 'text-link'}`} />
               <div className="text-left">
-                <div className="text-xs font-semibold text-white">Mobile Anti-Screenshot Guard</div>
-                <div className="text-[10px] text-chalice">Defeats Power + Vol Down capture</div>
+                <div className="text-xs font-semibold text-ink">Mobile Anti-Screenshot Guard</div>
+                <div className="text-[10px] text-body">Defeats Power + Vol Down capture</div>
               </div>
             </div>
             <button
@@ -924,8 +967,8 @@ export default function SuperShelfViewer({
               }}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
                 mobileHoldGuard
-                  ? 'bg-regal/20 text-malibu border-cerulean/40 shadow-sm'
-                  : 'bg-raised text-chalice border-line-strong hover:text-white'
+                  ? 'bg-regal/20 text-link border-cerulean/40 shadow-sm'
+                  : 'bg-raised text-body border-line-strong hover:text-ink'
               }`}
             >
               {mobileHoldGuard ? 'ACTIVE (Hold to Read)' : 'ENABLE'}
@@ -933,7 +976,7 @@ export default function SuperShelfViewer({
           </div>
 
           {loading ? (
-            <div className="flex flex-col items-center gap-3 text-chalice">
+            <div className="flex flex-col items-center gap-3 text-body">
               <div className="w-10 h-10 border-3 border-cerulean border-t-transparent rounded-full animate-spin" />
               <span className="text-xs font-mono uppercase tracking-widest">Streaming Encrypted Vectors...</span>
             </div>
@@ -971,21 +1014,21 @@ export default function SuperShelfViewer({
                   }
                 }}
                 style={{ display: isDocumentBlurred ? 'flex' : 'none' }}
-                className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-smoke/80 backdrop-blur-md select-none p-4 text-center transition-none"
+                className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-canvas/80 backdrop-blur-md select-none p-4 text-center transition-none"
               >
                 <div
                   onClick={e => e.stopPropagation()}
-                  className="px-6 py-5 rounded-xl bg-panel border border-malibu/40 shadow-2xl text-white text-xs sm:text-sm font-medium flex flex-col items-center gap-3 max-w-sm"
+                  className="px-6 py-5 rounded-xl bg-panel border border-malibu/40 shadow-2xl text-ink text-xs sm:text-sm font-medium flex flex-col items-center gap-3 max-w-sm"
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-malibu shrink-0" />
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-ink">
                       {mobileHoldGuard
                         ? '📱 Hold Screen to Read (Anti-Screenshot Active)'
                         : 'Screen Capture Restricted by SuperShelf DRM'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-chalice leading-relaxed">
+                  <p className="text-[11px] text-body leading-relaxed">
                     {mobileHoldGuard
                       ? 'Release finger or multi-touch instantly blurs to defeat Power+Vol capture'
                       : 'Screen capture shortcut detected. Protected canvas secured against capture.'}
@@ -998,7 +1041,7 @@ export default function SuperShelfViewer({
                         e.stopPropagation();
                         unblurDocument(true);
                       }}
-                      className="mt-1 px-5 py-2 bg-cerulean hover:bg-malibu active:bg-cerulean/80 text-smoke rounded-lg text-xs font-medium transition flex items-center gap-2 cursor-pointer"
+                      className="mt-1 px-5 py-2 bg-primary hover:bg-primary-hover active:bg-cerulean/80 text-on-primary rounded-lg text-xs font-medium transition flex items-center gap-2 cursor-pointer"
                     >
                       <span>Resume Reading</span>
                       <span className="text-[10px] opacity-75 font-mono">(or press Esc)</span>
@@ -1026,6 +1069,20 @@ export default function SuperShelfViewer({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The reader is light by default and follows the page. The toolbar's sun/moon button switches it to
+ * dark: `theme-dark` swaps the theme variables for everything inside, and `contents` keeps this
+ * wrapper out of the layout.
+ */
+export default function SuperShelfViewer({ darkModeDefault = false, ...props }) {
+  const [darkMode, setDarkMode] = useState(darkModeDefault);
+  return (
+    <div className={darkMode ? 'theme-dark contents' : 'contents'}>
+      <SuperShelfViewerInner {...props} darkMode={darkMode} setDarkMode={setDarkMode} />
     </div>
   );
 }

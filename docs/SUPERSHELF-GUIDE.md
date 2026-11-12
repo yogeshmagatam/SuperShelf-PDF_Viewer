@@ -85,7 +85,7 @@ npm run lint && npm run format:check
 npm run build:client && npm run test:e2e    # browser test: upload, embed, read, lead capture
 ```
 
-Try the product end to end: upload a document (turn on the lead gate and a watermark), copy the embed code from **Developer & SDK** into `demo/index.html`,
+Try the product end to end: upload a document (turn on the lead gate and a watermark), take its ID and the embed code from [ONBOARDING.md](ONBOARDING.md#3-put-it-on-your-website) into `demo/index.html`,
 open it, fill in the lead form (tick consent), read a few pages, then look at **Analytics** and **Leads Capture** in the dashboard.
 
 ### 2.2 Where things are

@@ -11,11 +11,17 @@ import DocumentSettingsModal from './components/Dashboard/DocumentSettingsModal'
 import SuperShelfViewer from './components/Viewer/SuperShelfViewer';
 import StandaloneViewerPage from './components/Embed/StandaloneViewerPage';
 import LoginView from './components/Auth/LoginView';
+import LandingPage from './components/Landing/LandingPage';
 import { fetchDocuments, generateToken, logoutUser, fetchCurrentUser } from './lib/api';
 import { X, ExternalLink, Layers } from 'lucide-react';
 
+// Signed-out visitors see the landing page at "/", and the sign-in or sign-up screen at these paths.
+const AUTH_PATHS = { '/login': 'login', '/signup': 'signup' };
+const authViewFromPath = () => AUTH_PATHS[window.location.pathname.replace(/\/+$/, '')] || null;
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('documents'); // documents, analytics, leads, developer
+  const [authView, setAuthView] = useState(authViewFromPath); // null (landing page), 'login' or 'signup'
   const [documents, setDocuments] = useState([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
 
@@ -54,7 +60,25 @@ export default function App() {
     });
   }, []);
 
+  // The back and forward buttons move between the landing page and the sign-in screen.
+  useEffect(() => {
+    const onPop = () => setAuthView(authViewFromPath());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const openAuth = view => {
+    window.history.pushState({}, '', view === 'signup' ? '/signup' : '/login');
+    setAuthView(view);
+  };
+
+  const goHome = () => {
+    window.history.pushState({}, '', '/');
+    setAuthView(null);
+  };
+
   const handleLoginSuccess = loggedInUser => {
+    if (AUTH_PATHS[window.location.pathname.replace(/\/+$/, '')]) window.history.replaceState({}, '', '/');
     setUser(loggedInUser);
   };
 
@@ -88,12 +112,15 @@ export default function App() {
   }
 
   if (!authChecked) {
-    return <div className="min-h-screen bg-smoke" />;
+    return <div className="min-h-screen bg-canvas" />;
   }
 
-  // First show login before rendering the dashboard
+  // Signed out: the landing page, or the sign-in / sign-up screen the visitor chose
   if (!user) {
-    return <LoginView onLoginSuccess={handleLoginSuccess} />;
+    if (!authView) {
+      return <LandingPage onSignIn={() => openAuth('login')} onGetStarted={() => openAuth('signup')} />;
+    }
+    return <LoginView initialMode={authView} onBack={goHome} onLoginSuccess={handleLoginSuccess} />;
   }
 
   // Open viewer modal with auto-token for private docs
@@ -142,13 +169,8 @@ export default function App() {
     setActiveTab('analytics');
   };
 
-  const navigateToDeveloper = docId => {
-    setPreselectedDocId(docId);
-    setActiveTab('developer');
-  };
-
   return (
-    <div className="min-h-screen bg-smoke text-white flex flex-col font-sans selection:bg-cerulean selection:text-smoke">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans selection:bg-primary selection:text-on-primary">
       {/* Top Navbar */}
       <Navbar
         activeTab={activeTab}
@@ -168,7 +190,7 @@ export default function App() {
         {loadingDocs ? (
           <div className="h-96 flex flex-col items-center justify-center gap-3">
             <div className="w-8 h-8 border-2 border-cerulean border-t-transparent rounded-full animate-spin" />
-            <div className="text-xs font-mono text-chalice">Loading documents...</div>
+            <div className="text-xs font-mono text-body">Loading documents...</div>
           </div>
         ) : (
           <>
@@ -179,7 +201,6 @@ export default function App() {
                 onOpenViewer={doc => handleOpenViewer(doc)}
                 onOpenSettings={doc => setEditingDoc(doc)}
                 onOpenAnalytics={navigateToAnalytics}
-                onOpenDeveloperHub={navigateToDeveloper}
                 onOpenUpload={() => setIsUploadOpen(true)}
                 onDocumentDeleted={handleDocumentDeleted}
               />
@@ -193,9 +214,7 @@ export default function App() {
 
             {activeTab === 'account' && user?.role === 'admin' && <AccountView user={user} />}
 
-            {activeTab === 'developer' && (
-              <DeveloperHub documents={documents} user={user} preselectedDocId={preselectedDocId} />
-            )}
+            {activeTab === 'developer' && <DeveloperHub user={user} />}
           </>
         )}
       </main>
@@ -222,17 +241,17 @@ export default function App() {
             {/* Modal Header */}
             <div className="px-4 py-2.5 bg-sunken border-b border-line flex items-center justify-between z-30">
               <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-lg bg-raised text-cerulean border border-line-strong flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-raised text-link border border-line-strong flex items-center justify-center">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs sm:text-sm font-semibold text-white truncate max-w-sm sm:max-w-md">
+                  <h3 className="text-xs sm:text-sm font-semibold text-ink truncate max-w-sm sm:max-w-md">
                     {viewerDoc.title}
                   </h3>
-                  <div className="flex items-center gap-2 text-[10px] text-chalice font-mono">
+                  <div className="flex items-center gap-2 text-[10px] text-body font-mono">
                     <span>ID: {viewerDoc.id}</span>
                     <span>•</span>
-                    <span className={viewerDoc.isPublic ? 'text-cerulean' : 'text-cerulean'}>
+                    <span className={viewerDoc.isPublic ? 'text-link' : 'text-link'}>
                       {viewerDoc.isPublic ? 'Public Stream' : 'Token Gated'}
                     </span>
                   </div>
@@ -244,9 +263,9 @@ export default function App() {
                   href={`/embed/${viewerDoc.id}?token=${viewerToken || ''}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-lg border border-line text-chalice hover:text-white hover:bg-raised transition"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-lg border border-line text-body hover:text-ink hover:bg-raised transition"
                 >
-                  <ExternalLink className="w-3 h-3 text-cerulean" />
+                  <ExternalLink className="w-3 h-3 text-link" />
                   <span>Open Standalone Tab</span>
                 </a>
 
@@ -255,7 +274,7 @@ export default function App() {
                     setViewerDoc(null);
                     setViewerToken(null);
                   }}
-                  className="p-1.5 rounded-lg text-chalice hover:text-white hover:bg-raised transition"
+                  className="p-1.5 rounded-lg text-body hover:text-ink hover:bg-raised transition"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -264,17 +283,17 @@ export default function App() {
 
             {/* Viewer Component */}
             <div className="flex-1 relative overflow-hidden">
-              <SuperShelfViewer documentId={viewerDoc.id} token={viewerToken} darkModeDefault={true} />
+              <SuperShelfViewer documentId={viewerDoc.id} token={viewerToken} darkModeDefault={false} />
             </div>
           </div>
         </div>
       )}
 
       {/* Footer */}
-      <footer className="border-t border-line py-6 px-4 bg-smoke/60 mt-auto">
+      <footer className="border-t border-line py-6 px-4 bg-canvas/60 mt-auto">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-chalice">SuperShelf</span>
+            <span className="font-semibold text-body">SuperShelf</span>
             <span>—</span>
             <span>Cloud PDF Architecture & Embeddable Secure Viewer</span>
           </div>

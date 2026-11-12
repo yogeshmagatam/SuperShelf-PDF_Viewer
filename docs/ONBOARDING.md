@@ -30,7 +30,7 @@ gave you for the SDK (often the same host).
 
 ## 3. Put it on your website
 
-Open **Developer & SDK**, pick your document, and copy the generated code. The simplest form:
+Each document card in the dashboard shows its ID (`doc_xxxxxxxx`). Put it in this code, which works on any page. The simplest form:
 
 ```html
 <div id="viewer" style="height: 80vh"></div>
@@ -45,7 +45,8 @@ people you choose can open it.
 
 ### Create tokens from your server
 
-1. **Developer & SDK, API keys, Create key.** Give it the **`tokens:create`** scope only. Copy the key now; it is shown once and stored only as a hash.
+1. **API & Keys, Add client key.** Make **one key per client** (each system or partner that connects), name it after the client, and tick only the permissions it needs, such as **Create viewing tokens**. Copy the key now; it is shown once and stored only as a hash.
+   The same screen is your access audit: for each key it shows whether the client is **Connected** (made a request in the last 24 hours), how many connections (IP address plus software) it came from, its request and refused-request counts, and its recent activity. Only you, signed in as an administrator, can change a key's permissions (**Permissions**) or revoke it. The client cannot, and the change applies to its very next request.
 2. Call the API from your backend:
 
 ```bash
@@ -67,7 +68,7 @@ You can also embed with a plain `<iframe src="https://app.example.com/embed/doc_
 
 ## 4. See what readers do
 
-- **Analytics:** views, time on each page, where readers drop off, search terms and devices, per document.
+- **Analytics:** all your documents together over the last 7, 30 or 90 days, compared with the period before: reading sessions, average time per session, how many readers reach the last page, leads and conversion, a daily trend, a ranking of your documents, the lead form's results, the most searched terms, devices, and a short "Worth a look" list (for example, a document most readers abandon at page 3). Click a document for its time on each page and where readers drop off. A "session" is one opening of the viewer: SuperShelf does not identify readers, so it never counts "people".
 - **Leads Capture:** everyone who filled in the gate, with the time and the page. **Export CSV** downloads them (cells that could be read as spreadsheet formulas are made safe).
 - **Webhooks (Team):** get a signed message the moment a lead arrives (`lead.captured`) or a document is ready (`document.ready`), and send it to your CRM. Verify the
   `X-SuperShelf-Signature` header as described in the API docs.

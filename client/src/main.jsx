@@ -10,7 +10,7 @@ function Crashed() {
   return (
     <div style={{ padding: '4rem 1rem', textAlign: 'center', fontFamily: 'Inter, sans-serif' }}>
       <h1 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Something went wrong</h1>
-      <p style={{ color: '#919191', marginTop: '0.5rem' }}>
+      <p style={{ color: '#6c6c6c', marginTop: '0.5rem' }}>
         The problem has been reported. Reloading the page usually fixes it.
       </p>
       <button

@@ -111,6 +111,30 @@ export const apiKeys = pgTable(
 );
 
 /**
+ * One row per request made with an API key: the audit trail of which client used which key, from
+ * where, and whether it was allowed. There is deliberately no foreign key to api_keys, so the
+ * history stays readable after a key is revoked. Rows are purged after API_KEY_LOG_RETENTION_DAYS.
+ */
+export const apiKeyRequests = pgTable(
+  'api_key_requests',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    keyId: text('key_id').notNull(),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    method: text('method').notNull(),
+    /** Path without the query string (query strings can carry tokens). */
+    path: text('path').notNull(),
+    status: integer('status').notNull(),
+    ip: text('ip').notNull().default(''),
+    userAgent: text('user_agent').notNull().default('')
+  },
+  t => [index('api_key_requests_key_at_idx').on(t.keyId, t.at), index('api_key_requests_org_at_idx').on(t.orgId, t.at)]
+);
+
+/**
  * Per-organization secrets that sign viewing tokens. The value is encrypted at rest (AES-256-GCM,
  * key derived from SUPERSHELF_SECRET_KEY) because HMAC needs the plaintext to sign and verify.
  * One secret is 'active' (signs new tokens); 'retired' ones still verify tokens already in circulation.

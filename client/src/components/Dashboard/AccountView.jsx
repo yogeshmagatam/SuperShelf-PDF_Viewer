@@ -14,13 +14,13 @@ import {
 
 const card = 'bg-panel p-6 rounded-xl border border-line space-y-4';
 const input =
-  'px-3 py-1.5 text-xs bg-sunken border border-line rounded-lg text-white placeholder-muted focus:outline-none focus:border-cerulean';
+  'px-3 py-1.5 text-xs bg-sunken border border-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-cerulean';
 const primaryBtn =
-  'px-3.5 py-1.5 bg-cerulean hover:bg-malibu disabled:opacity-40 text-smoke rounded-lg text-xs font-medium transition';
+  'px-3.5 py-1.5 bg-primary hover:bg-primary-hover disabled:opacity-40 text-on-primary rounded-lg text-xs font-medium transition';
 const ghostBtn =
-  'px-3 py-1.5 bg-raised hover:bg-line text-chalice border border-line-strong rounded-lg text-xs transition';
+  'px-3 py-1.5 bg-raised hover:bg-line text-body border border-line-strong rounded-lg text-xs transition';
 const dangerBtn =
-  'px-3.5 py-1.5 bg-cerise/80 hover:bg-cerise/80 disabled:opacity-40 text-white rounded-lg text-xs font-medium transition';
+  'px-3.5 py-1.5 bg-cerise/80 hover:bg-cerise/80 disabled:opacity-40 text-ink rounded-lg text-xs font-medium transition';
 
 const fmtBytes = b => {
   if (b === null) return 'Unlimited';
@@ -32,12 +32,12 @@ const fmtLimit = v => (v === null ? 'Unlimited' : v.toLocaleString());
 function Title({ icon: Icon, title, subtitle }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="p-2 rounded-lg bg-raised text-cerulean border border-line-strong">
+      <div className="p-2 rounded-lg bg-raised text-link border border-line-strong">
         <Icon className="w-5 h-5" />
       </div>
       <div>
-        <h2 className="font-semibold text-base text-white">{title}</h2>
-        <p className="text-xs text-chalice">{subtitle}</p>
+        <h2 className="font-semibold text-base text-ink">{title}</h2>
+        <p className="text-xs text-body">{subtitle}</p>
       </div>
     </div>
   );
@@ -45,9 +45,7 @@ function Title({ icon: Icon, title, subtitle }) {
 
 function Message({ error, ok }) {
   if (!error && !ok) return null;
-  const cls = error
-    ? 'text-cerise-soft bg-cerise/10 border-cerise/30'
-    : 'text-malibu bg-cerulean/20 border-cerulean/20';
+  const cls = error ? 'text-danger bg-cerise/10 border-cerise/30' : 'text-link bg-cerulean/20 border-cerulean/20';
   return <div className={`text-xs border rounded-lg px-3 py-2 ${cls}`}>{error || ok}</div>;
 }
 
@@ -56,7 +54,7 @@ function UsageBar({ label, used, limit, format = v => v.toLocaleString() }) {
   const tone = pct >= 100 ? 'bg-cerise' : pct >= 80 ? 'bg-malibu' : 'bg-cerulean';
   return (
     <div>
-      <div className="flex justify-between text-xs text-chalice mb-1">
+      <div className="flex justify-between text-xs text-body mb-1">
         <span>{label}</span>
         <span>
           {format(used)} of {limit === null ? 'Unlimited' : format(limit)}
@@ -138,13 +136,13 @@ function Plan() {
               key={p.key}
               className={`rounded-xl border p-4 space-y-2 ${isCurrent ? 'border-cerulean bg-cerulean/5' : 'border-line-strong'}`}
             >
-              <div className="font-semibold text-white text-sm">{p.name}</div>
-              <div className="text-white text-lg font-bold">
+              <div className="font-semibold text-ink text-sm">{p.name}</div>
+              <div className="text-ink text-lg font-bold">
                 {p.priceUsd === 0 ? 'Free' : `$${p.priceUsd}`}
-                {p.priceUsd > 0 && <span className="text-xs font-normal text-chalice"> /month</span>}
+                {p.priceUsd > 0 && <span className="text-xs font-normal text-body"> /month</span>}
               </div>
               {p.priceInr > 0 && <div className="text-[11px] text-muted">or ₹{p.priceInr.toLocaleString()} /month</div>}
-              <ul className="text-[11px] text-chalice space-y-0.5">
+              <ul className="text-[11px] text-body space-y-0.5">
                 <li>{fmtLimit(p.limits.documents)} documents</li>
                 <li>{fmtBytes(p.limits.storageBytes)} storage</li>
                 <li>
@@ -152,7 +150,7 @@ function Plan() {
                 </li>
               </ul>
               {isCurrent ? (
-                <div className="text-[11px] text-malibu">Current plan</div>
+                <div className="text-[11px] text-link">Current plan</div>
               ) : p.key !== 'free' && billing.billingEnabled ? (
                 <button
                   className={primaryBtn}
@@ -237,8 +235,8 @@ function DataAndPrivacy() {
       </div>
 
       <form onSubmit={erase} className="space-y-2 pt-2 border-t border-line">
-        <div className="flex items-center gap-2 text-sm text-white font-medium pt-3">
-          <UserX className="w-4 h-4 text-chalice" /> Erase a reader's data
+        <div className="flex items-center gap-2 text-sm text-ink font-medium pt-3">
+          <UserX className="w-4 h-4 text-body" /> Erase a reader's data
         </div>
         <p className="text-[11px] text-muted">
           When someone asks you to delete the details they gave on a lead form, enter their email here. This removes all
@@ -267,7 +265,7 @@ function DataAndPrivacy() {
           ['/legal/dpa', 'Data Processing Addendum'],
           ['/legal/subprocessors', 'Sub-processors']
         ].map(([href, label]) => (
-          <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="text-cerulean underline mt-3">
+          <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="text-link underline mt-3">
             {label}
           </a>
         ))}
@@ -332,7 +330,7 @@ function DangerZone() {
 
       {org.deletionScheduledFor ? (
         <div className="space-y-2">
-          <p className="text-sm text-cerise-soft">
+          <p className="text-sm text-danger">
             Deletion is scheduled for {new Date(org.deletionScheduledFor).toLocaleString()}. Export your data before
             then.
           </p>
@@ -353,7 +351,7 @@ function DangerZone() {
             value={confirm}
             onChange={e => setConfirm(e.target.value)}
           />
-          <label className="flex items-center gap-2 text-[11px] text-chalice">
+          <label className="flex items-center gap-2 text-[11px] text-body">
             <input type="checkbox" checked={immediate} onChange={e => setImmediate(e.target.checked)} />
             Skip the grace period and erase immediately
           </label>

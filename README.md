@@ -35,7 +35,7 @@
 | **Security & DRM** | Private by default, HMAC-SHA256 signed micro-tokens with expiry, right-click disabled, print/save shortcuts intercepted (`Ctrl+P`, `Ctrl+S`), forensic watermark overlay | ✅ Fully Implemented |
 | **Analytics Engine** | Telemetry ingestion: dwell time per page (seconds), reader drop-off retention funnel, top search terms, device breakdown, CSV export | ✅ Fully Implemented |
 | **Lead Generation Gate** | Upfront gate (before page 1) or preview teaser gate (after page N), configurable fields, real-time lead capture table, CSV export | ✅ Fully Implemented |
-| **Developer Tools** | Client Embed Generator (HTML, React, Vue, Svelte, Iframe, CMS), Server SDK (Node, Python, cURL), API Keys | ✅ Fully Implemented |
+| **Developer Tools** | API Keys, per-organization token-signing secrets, embed SDK and token API (see docs/ONBOARDING.md) | ✅ Fully Implemented |
 
 ---
 
