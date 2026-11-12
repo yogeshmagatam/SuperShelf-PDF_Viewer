@@ -7,7 +7,7 @@ import { storage } from '../storage/index.js';
 import { enqueue } from '../jobs/queue.js';
 import { newId } from '../db/ids.js';
 import { PdfService } from '../services/pdfService.js';
-import { TokenService } from '../services/tokenService.js';
+import { verifyForDocument } from '../services/signingSecrets.js';
 import { requireAdmin, requireAccess, resolveCaller } from './auth.js';
 import { audit } from '../services/audit.js';
 import { validateBody } from '../http/validate.js';
@@ -105,7 +105,7 @@ function frameAncestorsFor(doc) {
 }
 
 /** Checks a private document's viewing token. Returns null when access is allowed. */
-function denyViewer(doc, token) {
+async function denyViewer(doc, token) {
   if (doc.isPublic) return null;
   if (!token) {
     return {
@@ -117,7 +117,7 @@ function denyViewer(doc, token) {
       }
     };
   }
-  const verification = TokenService.verifyToken(token, doc.id);
+  const verification = await verifyForDocument(token, doc);
   if (!verification.valid) {
     return {
       status: 403,
@@ -159,7 +159,7 @@ router.get('/:id', async (req, res, next) => {
 
     const doc = await documents.getDocumentById(req.params.id);
     if (!doc) return notFound(res);
-    const denied = denyViewer(doc, viewerTokenFrom(req));
+    const denied = await denyViewer(doc, viewerTokenFrom(req));
     if (denied) return res.status(denied.status).json(denied.body);
     res.json({ success: true, document: publicView(doc) });
   } catch (err) {
@@ -331,7 +331,7 @@ router.get('/:id/view', async (req, res, next) => {
     const doc = await documents.getDocumentById(req.params.id);
     if (!doc) return notFound(res);
 
-    const denied = denyViewer(doc, viewerTokenFrom(req) || req.headers.authorization?.replace(/^Bearer\s+/i, ''));
+    const denied = await denyViewer(doc, viewerTokenFrom(req) || req.headers.authorization?.replace(/^Bearer\s+/i, ''));
     if (denied) return res.status(denied.status).json(denied.body);
 
     const file = await storage.stream(doc.storageKey);
@@ -359,12 +359,12 @@ router.get('/:id/download', async (req, res, next) => {
     if (!doc) return notFound(res);
 
     const token = viewerTokenFrom(req);
-    const denied = denyViewer(doc, token);
+    const denied = await denyViewer(doc, token);
     if (denied) return res.status(denied.status).json(denied.body);
 
     let downloadAllowed = Boolean(doc.settings?.allowDownload);
     if (token) {
-      const verification = TokenService.verifyToken(token, doc.id);
+      const verification = await verifyForDocument(token, doc);
       if (verification.valid) downloadAllowed = Boolean(verification.payload.allowDownload);
     }
     if (!downloadAllowed) {

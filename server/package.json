@@ -9,6 +9,7 @@
     "dev": "node --watch --import ./instrument.js index.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.js",
+    "db:reencrypt-secrets": "node scripts/reencrypt-signing-secrets.js",
     "db:import": "node scripts/import-json.js",
     "db:backup": "node scripts/backup.js",
     "db:restore-test": "node scripts/restore-test.js",

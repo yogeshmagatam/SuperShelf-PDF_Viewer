@@ -272,6 +272,7 @@ and complete deletion simple and testable.
 
 ### 3.6 Security and privacy summary
 
+- Viewing tokens are signed with the platform key, or with an **organization's own signing secret** that an admin generates in the dashboard like an API key (shown once, rotate, revoke; stored encrypted). One organization's secret never opens another's documents.
 - Every query takes `org_id` from the authenticated caller, never from the request; tests check that one organization cannot read, change, export or erase another's data.
 - Dashboard sessions: `HttpOnly`, `SameSite=Strict` cookie, only a SHA-256 of the token stored, plus a same-origin check. API keys are scoped and stored as hashes. Viewer tokens are signed and expire; their signing key can be rotated.
 - Webhooks only reach public `https` hosts in production, are signed and retried. Uploads are signature-checked, size-limited and stored under generated keys. CSV cells that could run formulas are neutralised.

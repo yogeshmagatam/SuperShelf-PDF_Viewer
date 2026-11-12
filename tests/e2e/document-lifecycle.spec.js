@@ -71,23 +71,29 @@ test('login → upload → embed → view → lead capture', async ({ page, cont
     await expect(page.getByText(`ID: ${documentId}`)).toBeHidden();
   });
 
-  await test.step('sign a viewing token and copy the iframe embed snippet', async () => {
+  await test.step('copy the iframe embed snippet and mint a viewing token like a customer backend does', async () => {
     const card = page
       .locator('div')
       .filter({ hasText: TITLE })
-      .filter({ has: page.getByTitle('Embed Snippets & Token Signer') })
+      .filter({ has: page.getByTitle('Embed Snippets & API') })
       .last();
-    await card.getByTitle('Embed Snippets & Token Signer').click();
+    await card.getByTitle('Embed Snippets & API').click();
 
-    await page.getByRole('button', { name: /sign hmac token/i }).click();
-    await expect(page.getByText('Signed Token Generated Successfully')).toBeVisible();
-
+    // The snippet carries a placeholder: the real token comes from the customer's server.
     await page.getByRole('button', { name: 'Iframe', exact: true }).click();
     const snippet = await page.locator('pre').filter({ hasText: '<iframe' }).first().innerText();
-    const match = snippet.match(/src="[^"]*(\/embed\/[^"]+)"/);
-    expect(match, snippet).toBeTruthy();
-    embedSrc = match[1];
-    expect(embedSrc).toContain(`/embed/${documentId}?token=`);
+    expect(snippet).toContain(`/embed/${documentId}?token=TOKEN_FROM_YOUR_SERVER`);
+
+    const minted = await page.evaluate(async id => {
+      const r = await fetch('/api/v1/tokens/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documentId: id, expiresInSeconds: 3600 })
+      });
+      return { status: r.status, body: await r.json() };
+    }, documentId);
+    expect(minted.status).toBe(200);
+    embedSrc = `/embed/${documentId}?token=${minted.body.token}`;
   });
 
   await test.step('a private document is not viewable without the token', async () => {

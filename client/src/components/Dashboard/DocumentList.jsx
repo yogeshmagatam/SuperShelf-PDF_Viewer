@@ -245,7 +245,7 @@ export default function DocumentList({
                   <button
                     onClick={() => onOpenDeveloperHub(doc.id)}
                     className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-md border border-[#1e2433] transition"
-                    title="Embed Snippets & Token Signer"
+                    title="Embed Snippets & API"
                   >
                     <Code2 className="w-3.5 h-3.5" />
                   </button>

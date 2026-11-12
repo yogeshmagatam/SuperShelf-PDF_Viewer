@@ -2,6 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { TokenService } from '../services/tokenService.js';
 import { getDocument } from '../repos/documents.js';
+import { mintToken, verifyViewerToken } from '../services/signingSecrets.js';
 import { requireAccess } from './auth.js';
 import { validateBody } from '../http/validate.js';
 
@@ -39,7 +40,7 @@ router.post('/generate', requireAccess('tokens:create'), validateBody(generateSc
       expiresInSeconds = Math.min(expiresInSeconds, MEMBER_MAX_TTL_SECONDS);
     }
 
-    const token = TokenService.generateToken({
+    const token = await mintToken(req.orgId, {
       documentId,
       expiresInSeconds,
       allowDownload,
@@ -66,9 +67,9 @@ const verifySchema = z.object({
 });
 
 // POST /api/v1/tokens/verify — check a viewing token
-router.post('/verify', validateBody(verifySchema), (req, res, next) => {
+router.post('/verify', validateBody(verifySchema), async (req, res, next) => {
   try {
-    const result = TokenService.verifyToken(req.body.token, req.body.documentId || null);
+    const result = await verifyViewerToken(req.body.token, req.body.documentId || null);
     if (!result.valid) {
       return res.status(403).json({ success: false, error: result.error });
     }

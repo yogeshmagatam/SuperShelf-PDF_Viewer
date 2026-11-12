@@ -266,6 +266,26 @@ export async function deleteApiKey(id) {
   return true;
 }
 
+/** The organization's token-signing secrets: { mode, secrets, platformKeyAcceptedUntil } (previews only). */
+export async function fetchSigningSecrets() {
+  const { res, data } = await safeApiFetch(`${API_BASE}/signing-secrets`);
+  if (!res.ok) throw new Error(data.error || 'Failed to load signing secrets');
+  return data;
+}
+
+/** Generates a new active secret. The full value is in the result once and cannot be fetched again. */
+export async function createSigningSecret() {
+  const { res, data } = await safeApiFetch(`${API_BASE}/signing-secrets`, { method: 'POST' });
+  if (!res.ok) throw new Error(data.error || 'Failed to generate signing secret');
+  return data.signingSecret;
+}
+
+export async function deleteSigningSecret(id) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/signing-secrets/${id}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(data.error || 'Failed to revoke signing secret');
+  return true;
+}
+
 export function getViewUrl(documentId, token = null) {
   let url = `${API_BASE}/documents/${documentId}/view`;
   if (token) url += `?token=${encodeURIComponent(token)}`;

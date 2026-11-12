@@ -327,6 +327,30 @@ export function buildOpenApi(serverUrl = '/') {
           responses: { 200: ok('Revoked') }
         }
       },
+      '/api/v1/signing-secrets': {
+        get: {
+          tags: ['Organization'],
+          summary: "Which secret signs the organization's viewing tokens (previews only; admins)",
+          security: [{ Session: [] }],
+          responses: { 200: ok('Mode (platform or organization) and the secrets') }
+        },
+        post: {
+          tags: ['Organization'],
+          summary:
+            'Generate a signing secret (admins). It becomes the active one and the previous one is retired. The full secret is returned once.',
+          security: [{ Session: [] }],
+          responses: { 201: ok('Created') }
+        }
+      },
+      '/api/v1/signing-secrets/{id}': {
+        parameters: [idParam()],
+        delete: {
+          tags: ['Organization'],
+          summary: 'Revoke a signing secret (admins). Tokens signed with it stop working at once.',
+          security: [{ Session: [] }],
+          responses: { 200: ok('Revoked'), ...errors([404, 'Not found']) }
+        }
+      },
       '/api/v1/org/members': {
         get: {
           tags: ['Organization'],

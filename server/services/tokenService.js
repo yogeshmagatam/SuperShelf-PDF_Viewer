@@ -93,7 +93,7 @@ export class TokenService {
    * Verifies a viewing token
    * @param {string} token
    * @param {string} expectedDocumentId
-   * @param {string} [customSecret]
+   * @param {string|string[]} [customSecret] Signing secret(s) to accept instead of the platform keys
    * @returns {{ valid: boolean, payload?: any, error?: string }}
    */
   static verifyToken(token, expectedDocumentId = null, customSecret = null) {
@@ -109,7 +109,9 @@ export class TokenService {
     const [encodedPayload, signature] = parts;
     // Keys that may have signed this token: the current key, plus earlier keys while a rotation is
     // in progress (SUPERSHELF_SECRET_KEY_PREVIOUS). New tokens are always signed with the current key.
-    const secrets = customSecret ? [customSecret] : [this.getMasterSecret(), ...config.previousViewerTokenSecrets];
+    const secrets = customSecret
+      ? [customSecret].flat()
+      : [this.getMasterSecret(), ...config.previousViewerTokenSecrets];
 
     // Verify HMAC signature
     const sigBuf = Buffer.from(signature);

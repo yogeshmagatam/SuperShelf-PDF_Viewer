@@ -110,6 +110,32 @@ export const apiKeys = pgTable(
   t => [uniqueIndex('api_keys_hash_idx').on(t.keyHash), index('api_keys_org_idx').on(t.orgId)]
 );
 
+/**
+ * Per-organization secrets that sign viewing tokens. The value is encrypted at rest (AES-256-GCM,
+ * key derived from SUPERSHELF_SECRET_KEY) because HMAC needs the plaintext to sign and verify.
+ * One secret is 'active' (signs new tokens); 'retired' ones still verify tokens already in circulation.
+ */
+export const orgSigningSecrets = pgTable(
+  'org_signing_secrets',
+  {
+    id: text('id').primaryKey(),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    keyPrefix: text('key_prefix').notNull(),
+    secretEnc: text('secret_enc').notNull(),
+    status: text('status').notNull().default('active'),
+    createdAt: createdAt(),
+    retiredAt: timestamp('retired_at', { withTimezone: true })
+  },
+  t => [
+    index('org_signing_secrets_org_idx').on(t.orgId),
+    uniqueIndex('org_signing_secrets_one_active_idx')
+      .on(t.orgId)
+      .where(sql`${t.status} = 'active'`)
+  ]
+);
+
 export const documents = pgTable(
   'documents',
   {
