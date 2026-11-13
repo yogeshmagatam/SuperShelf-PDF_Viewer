@@ -9,7 +9,7 @@
  *     documentId: 'doc_sec_arch_2026',
  *     token: 'eyJhbG...', // Optional for public docs, required for private
  *     darkMode: true,
- *     primaryColor: '#6366f1'
+ *     primaryColor: '#01b3ef'
  *   }, '#viewer-mount').then(viewer => {
  *     console.log('SuperShelf viewer initialized!', viewer);
  *   });

@@ -478,7 +478,7 @@
             hostUrl: hostUrl,
             watermark: '', // Explicitly ensure no watermark in LMS only
             darkMode: true,
-            primaryColor: '#6366f1',
+            primaryColor: '#01b3ef',
             height: '740px',
             onEvent: evt => handleViewerEvent(evt)
           },

@@ -111,8 +111,16 @@ export async function fetchAnalyticsSummary() {
   return data.summary;
 }
 
-export async function fetchDocumentAnalytics(id) {
-  const { res, data } = await safeApiFetch(`${API_BASE}/analytics/documents/${id}`);
+/** All documents together, for the last 7, 30 or 90 days, compared with the period before. */
+export async function fetchAnalyticsOverview(days = 30) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/analytics/overview?days=${days}`);
+  if (!res.ok) throw new Error(data.error || 'Failed to load analytics');
+  return data.overview;
+}
+
+/** One document's engagement, for a period (7, 30 or 90 days) or all time when `days` is omitted. */
+export async function fetchDocumentAnalytics(id, days = null) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/analytics/documents/${id}${days ? `?days=${days}` : ''}`);
   if (!res.ok) throw new Error(data.error || 'Failed to fetch document metrics');
   return data.analytics;
 }
@@ -167,6 +175,11 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushAnalytics({ useBeacon: true });
   });
+}
+
+/** Sends everything queued right now (used when a reader leaves, so the last page's time is not lost). */
+export function flushAnalyticsNow() {
+  flushAnalytics({ useBeacon: true });
 }
 
 export function reportAnalyticsEvent(event) {
@@ -248,13 +261,38 @@ export async function fetchApiKeys() {
   return data.apiKeys;
 }
 
-export async function createApiKey(name) {
+export async function createApiKey(name, scopes) {
   const { res, data } = await safeApiFetch(`${API_BASE}/apikeys`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name })
+    body: JSON.stringify(scopes ? { name, scopes } : { name })
   });
   if (!res.ok) throw new Error(data.error || 'Failed to create API key');
+  return data.apiKey;
+}
+
+/** Per-key access audit: permissions, whether each client is connected, request and source counts. */
+export async function fetchApiKeyAudit() {
+  const { res, data } = await safeApiFetch(`${API_BASE}/apikeys/audit`);
+  if (!res.ok) throw new Error(data.error || 'Failed to load the access audit');
+  return data;
+}
+
+/** Where one key was used from, and its recent requests. */
+export async function fetchApiKeyActivity(id) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/apikeys/${id}/activity?limit=25`);
+  if (!res.ok) throw new Error(data.error || 'Failed to load key activity');
+  return data;
+}
+
+/** Renames a key and/or changes its permissions. Administrators only. */
+export async function updateApiKey(id, patch) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/apikeys/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch)
+  });
+  if (!res.ok) throw new Error(data.error || 'Failed to update API key');
   return data.apiKey;
 }
 
@@ -263,6 +301,26 @@ export async function deleteApiKey(id) {
     method: 'DELETE'
   });
   if (!res.ok) throw new Error(data.error || 'Failed to revoke API key');
+  return true;
+}
+
+/** The organization's token-signing secrets: { mode, secrets, platformKeyAcceptedUntil } (previews only). */
+export async function fetchSigningSecrets() {
+  const { res, data } = await safeApiFetch(`${API_BASE}/signing-secrets`);
+  if (!res.ok) throw new Error(data.error || 'Failed to load signing secrets');
+  return data;
+}
+
+/** Generates a new active secret. The full value is in the result once and cannot be fetched again. */
+export async function createSigningSecret() {
+  const { res, data } = await safeApiFetch(`${API_BASE}/signing-secrets`, { method: 'POST' });
+  if (!res.ok) throw new Error(data.error || 'Failed to generate signing secret');
+  return data.signingSecret;
+}
+
+export async function deleteSigningSecret(id) {
+  const { res, data } = await safeApiFetch(`${API_BASE}/signing-secrets/${id}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(data.error || 'Failed to revoke signing secret');
   return true;
 }
 

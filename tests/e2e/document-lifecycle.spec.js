@@ -1,7 +1,7 @@
 /**
  * End-to-end: an admin signs in, uploads a private PDF with an upfront lead gate,
- * signs a viewing token and copies the iframe embed snippet, a third-party page embeds
- * it, a visitor fills in the lead gate and reads the document, and the lead shows up
+ * mints a viewing token through the API (as a customer backend would), a third-party page
+ * embeds it, a visitor fills in the lead gate and reads the document, and the lead shows up
  * in the admin's dashboard.
  */
 import http from 'http';
@@ -38,6 +38,10 @@ test('login → upload → embed → view → lead capture', async ({ page, cont
 
   await test.step('sign in as the administrator', async () => {
     await page.goto('/');
+    // Signed-out visitors land on the home page and reach the sign-in screen from there.
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Share documents with confidence');
+    await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/login$/);
     await page.locator('input[type="email"]').fill(E2E_ADMIN_EMAIL);
     await page.locator('input[type="password"]').fill(E2E_ADMIN_PASSWORD);
     await page.getByRole('button', { name: /sign in/i }).click();
@@ -71,23 +75,17 @@ test('login → upload → embed → view → lead capture', async ({ page, cont
     await expect(page.getByText(`ID: ${documentId}`)).toBeHidden();
   });
 
-  await test.step('sign a viewing token and copy the iframe embed snippet', async () => {
-    const card = page
-      .locator('div')
-      .filter({ hasText: TITLE })
-      .filter({ has: page.getByTitle('Embed Snippets & Token Signer') })
-      .last();
-    await card.getByTitle('Embed Snippets & Token Signer').click();
-
-    await page.getByRole('button', { name: /sign hmac token/i }).click();
-    await expect(page.getByText('Signed Token Generated Successfully')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Iframe', exact: true }).click();
-    const snippet = await page.locator('pre').filter({ hasText: '<iframe' }).first().innerText();
-    const match = snippet.match(/src="[^"]*(\/embed\/[^"]+)"/);
-    expect(match, snippet).toBeTruthy();
-    embedSrc = match[1];
-    expect(embedSrc).toContain(`/embed/${documentId}?token=`);
+  await test.step('mint a viewing token through the API, like a customer backend does', async () => {
+    const minted = await page.evaluate(async id => {
+      const r = await fetch('/api/v1/tokens/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documentId: id, expiresInSeconds: 3600 })
+      });
+      return { status: r.status, body: await r.json() };
+    }, documentId);
+    expect(minted.status).toBe(200);
+    embedSrc = `/embed/${documentId}?token=${minted.body.token}`;
   });
 
   await test.step('a private document is not viewable without the token', async () => {

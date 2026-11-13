@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { sessions, authService, googleAuthVerifier } from '../services/container.js';
 import { findApiKey } from '../repos/apiKeys.js';
+import { record as recordKeyRequest } from '../repos/apiKeyUsage.js';
+import { logger } from '../http/logger.js';
 import { audit } from '../services/audit.js';
 import { validateBody } from '../http/validate.js';
 import { authLimiter, signupLimiter } from '../http/rateLimits.js';
@@ -76,6 +78,21 @@ export async function identify(req, res, next) {
         req.apiKey = found;
         req.orgId = found.orgId;
         req.caller = 'apiKey';
+        // Access audit: remember who used the key, from where, and whether it was allowed. Written
+        // after the response so it never slows the caller, and a failed write never fails the request.
+        res.on('finish', () => {
+          recordKeyRequest({
+            keyId: found.id,
+            orgId: found.orgId,
+            method: req.method,
+            path: String(req.originalUrl || req.url)
+              .split('?')[0]
+              .slice(0, 300),
+            status: res.statusCode,
+            ip: req.ip,
+            userAgent: String(req.headers['user-agent'] || '').slice(0, 300)
+          }).catch(err => logger.warn({ err }, 'could not record API key request'));
+        });
       }
     }
     next();

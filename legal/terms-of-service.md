@@ -1,4 +1,4 @@
-# Terms of Service
+# Terms & Conditions
 
 **Version {{version}}** · between {{companyName}} ("SuperShelf", "we") and the organization that creates an account ("Customer", "you")
 
@@ -46,7 +46,7 @@ break export-control or sanctions laws. We may remove content or suspend account
 ## 6. Availability and support
 
 We aim for high availability and monitor it, but the service is provided without a guaranteed uptime unless your order form states one.
-Planned maintenance is announced where practical. Support is by email at {{contactEmail}}.
+Planned maintenance is announced where practical. Support is by email at {{contactEmail}} or phone at 18001237765.
 
 ## 7. Data deletion, export and ending the Agreement
 
@@ -84,4 +84,7 @@ mandatory consumer or data-protection rights you have where you live. We will fi
 
 ## 13. Contact
 
-{{companyName}}, {{companyAddress}} · {{contactEmail}}
+**{{companyName}}**
+- **Address:** {{companyAddress}}
+- **Email:** {{contactEmail}}
+- **Phone:** 18001237765

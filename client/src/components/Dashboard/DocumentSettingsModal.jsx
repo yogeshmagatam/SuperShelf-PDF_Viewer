@@ -73,50 +73,43 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-[#11141c] border border-[#1e2433] rounded-xl shadow-2xl overflow-hidden my-8 animate-fade-in text-slate-100">
-        <div className="px-6 py-4 border-b border-[#1e2433] flex items-center justify-between">
+      <div className="relative w-full max-w-lg bg-panel border border-line rounded-xl shadow-2xl overflow-hidden my-8 animate-fade-in text-ink">
+        <div className="px-6 py-4 border-b border-line flex items-center justify-between">
           <div>
-            <h3 className="font-semibold text-base text-white">Document Settings & Security</h3>
-            <span className="text-xs font-mono text-indigo-400">{document.id}</span>
+            <h3 className="font-semibold text-base text-ink">Document Settings & Security</h3>
+            <span className="text-xs font-mono text-link">{document.id}</span>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#161a25] transition"
-          >
+          <button onClick={onClose} className="p-1.5 rounded-lg text-body hover:text-ink hover:bg-raised transition">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {error && (
-          <div className="mx-6 mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
+          <div className="mx-6 mt-4 p-3 rounded-lg bg-cerise/10 border border-cerise/30 text-danger text-xs">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSave} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Title</label>
+            <label className="block text-xs font-medium text-body mb-1">Title</label>
             <input
               type="text"
               required
               value={title}
               onChange={e => setTitle(e.target.value)}
-              className="w-full px-3 py-2 bg-[#161a25] border border-[#232b3d] rounded-lg text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 bg-raised border border-line-strong rounded-lg text-sm text-ink focus:outline-none focus:border-cerulean"
             />
           </div>
 
           {/* Access Control */}
-          <div className="p-3.5 rounded-lg bg-[#0e121a] border border-[#1e2433] flex items-center justify-between">
+          <div className="p-3.5 rounded-lg bg-sunken border border-line flex items-center justify-between">
             <div>
-              <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                {isPublic ? (
-                  <Globe className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <Lock className="w-3.5 h-3.5 text-indigo-400" />
-                )}
+              <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                {isPublic ? <Globe className="w-3.5 h-3.5 text-link" /> : <Lock className="w-3.5 h-3.5 text-link" />}
                 Access Mode
               </span>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-body">
                 {isPublic ? 'Public: anyone with link can view' : 'Private: requires HMAC signed token'}
               </p>
             </div>
@@ -124,7 +117,7 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
               type="button"
               onClick={() => setIsPublic(!isPublic)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${
-                isPublic ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'
+                isPublic ? 'bg-regal text-white' : 'bg-primary text-on-primary'
               }`}
             >
               {isPublic ? 'Public' : 'Private (Token Gated)'}
@@ -132,20 +125,20 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
           </div>
 
           {/* Security & DRM */}
-          <div className="p-3.5 rounded-lg bg-[#0e121a] border border-[#1e2433] space-y-2.5">
-            <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="p-3.5 rounded-lg bg-sunken border border-line space-y-2.5">
+            <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-link" />
               DRM Policies & Access Restrictions
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-200">
+              <label className="flex items-center gap-2 cursor-pointer font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={allowDownload}
                   onChange={e => setAllowDownload(e.target.checked)}
-                  className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
+                  className="rounded border-line bg-sunken text-link focus:ring-0"
                 />
-                <span className={allowDownload ? 'text-emerald-400 font-semibold' : 'text-slate-300'}>
+                <span className={allowDownload ? 'text-link font-semibold' : 'text-body'}>
                   Allow Download {allowDownload ? '(Enabled)' : '(Disabled)'}
                 </span>
               </label>
@@ -154,7 +147,7 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
                   type="checkbox"
                   checked={allowPrint}
                   onChange={e => setAllowPrint(e.target.checked)}
-                  className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
+                  className="rounded border-line bg-sunken text-link focus:ring-0"
                 />
                 <span>Allow Print</span>
               </label>
@@ -163,7 +156,7 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
                   type="checkbox"
                   checked={preventTextSelection}
                   onChange={e => setPreventTextSelection(e.target.checked)}
-                  className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
+                  className="rounded border-line bg-sunken text-link focus:ring-0"
                 />
                 <span>Block Copy/Select</span>
               </label>
@@ -172,24 +165,24 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
                   type="checkbox"
                   checked={restrictScreenCapture}
                   onChange={e => setRestrictScreenCapture(e.target.checked)}
-                  className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
+                  className="rounded border-line bg-sunken text-link focus:ring-0"
                 />
-                <span className="text-amber-400 font-medium">Restrict Screen-Capture</span>
+                <span className="text-link font-medium">Restrict Screen-Capture</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={watermarkEnabled}
                   onChange={e => setWatermarkEnabled(e.target.checked)}
-                  className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
+                  className="rounded border-line bg-sunken text-link focus:ring-0"
                 />
                 <span>Watermark</span>
               </label>
             </div>
 
             {/* Allowed Embed Domains */}
-            <div className="pt-2 border-t border-[#1e2433]">
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
+            <div className="pt-2 border-t border-line">
+              <label className="block text-[11px] font-medium text-body mb-1">
                 Allowed Embed Domain(s) (e.g. opencs.in)
               </label>
               <input
@@ -197,9 +190,9 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
                 placeholder="opencs.in, https://opencs.in"
                 value={allowedDomains}
                 onChange={e => setAllowedDomains(e.target.value)}
-                className="w-full px-3 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-xs text-white"
+                className="w-full px-3 py-1.5 bg-raised border border-line-strong rounded-lg text-xs text-ink"
               />
-              <span className="text-[10px] text-slate-400 block mt-0.5">
+              <span className="text-[10px] text-body block mt-0.5">
                 Restricts embedding and canvas streaming strictly to this origin.
               </span>
             </div>
@@ -210,34 +203,34 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
                 placeholder="Watermark text"
                 value={watermarkText}
                 onChange={e => setWatermarkText(e.target.value)}
-                className="w-full mt-1 px-3 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-xs text-white"
+                className="w-full mt-1 px-3 py-1.5 bg-raised border border-line-strong rounded-lg text-xs text-ink"
               />
             )}
           </div>
 
           {/* Lead Gate */}
-          <div className="p-3.5 rounded-lg bg-[#0e121a] border border-[#1e2433] space-y-2">
+          <div className="p-3.5 rounded-lg bg-sunken border border-line space-y-2">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-white">Lead Magnet Gate</span>
-                <p className="text-[11px] text-slate-400">Collect visitor email before or during viewing</p>
+                <span className="text-xs font-semibold text-ink">Lead Magnet Gate</span>
+                <p className="text-[11px] text-body">Collect visitor email before or during viewing</p>
               </div>
               <input
                 type="checkbox"
                 checked={leadGateEnabled}
                 onChange={e => setLeadGateEnabled(e.target.checked)}
-                className="rounded border-[#1e2433] bg-[#0e121a] text-indigo-600 focus:ring-0"
+                className="rounded border-line bg-sunken text-link focus:ring-0"
               />
             </div>
 
             {leadGateEnabled && (
-              <div className="pt-2 grid grid-cols-2 gap-2 text-xs border-t border-[#1e2433]">
+              <div className="pt-2 grid grid-cols-2 gap-2 text-xs border-t border-line">
                 <div>
-                  <label className="block text-slate-400 mb-1">Gate Mode</label>
+                  <label className="block text-body mb-1">Gate Mode</label>
                   <select
                     value={leadGateType}
                     onChange={e => setLeadGateType(e.target.value)}
-                    className="w-full px-2 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-white"
+                    className="w-full px-2 py-1.5 bg-raised border border-line-strong rounded-lg text-ink"
                   >
                     <option value="after_pages">After N Pages</option>
                     <option value="upfront">Upfront Gate</option>
@@ -245,14 +238,14 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
                 </div>
                 {leadGateType === 'after_pages' && (
                   <div>
-                    <label className="block text-slate-400 mb-1">Preview Pages</label>
+                    <label className="block text-body mb-1">Preview Pages</label>
                     <input
                       type="number"
                       min={1}
                       max={20}
                       value={pagesBeforeGate}
                       onChange={e => setPagesBeforeGate(parseInt(e.target.value, 10) || 1)}
-                      className="w-full px-2 py-1.5 bg-[#161a25] border border-[#232b3d] rounded-lg text-white"
+                      className="w-full px-2 py-1.5 bg-raised border border-line-strong rounded-lg text-ink"
                     />
                   </div>
                 )}
@@ -261,13 +254,13 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-xs text-slate-400 hover:text-white">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-xs text-body hover:text-ink">
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-xs rounded-lg flex items-center gap-1.5 transition"
+              className="px-5 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-on-primary font-medium text-xs rounded-lg flex items-center gap-1.5 transition"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Saving...' : 'Save Changes'}</span>

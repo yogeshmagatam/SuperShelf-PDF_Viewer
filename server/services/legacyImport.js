@@ -113,7 +113,7 @@ export async function importLegacyJson(
         numPages: d.numPages || 1,
         isPublic: Boolean(d.isPublic),
         theme: d.theme || 'dark',
-        accentColor: d.accentColor || '#6366f1',
+        accentColor: d.accentColor || '#01b3ef',
         settings: d.settings || {},
         status: 'processing',
         viewCount: d.viewCount || 0,

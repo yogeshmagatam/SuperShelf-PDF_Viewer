@@ -1,4 +1,4 @@
-import { and, count, countDistinct, desc, eq, sql } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, gte, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { analyticsEvents, documents, leads } from '../db/schema.js';
 
@@ -52,9 +52,14 @@ function deviceBucket(device) {
   return 'Desktop';
 }
 
-/** Per-document engagement metrics, computed in SQL. Pages with no data report zeros. */
-export async function documentMetrics(doc) {
-  const docFilter = eq(analyticsEvents.documentId, doc.id);
+/**
+ * Per-document engagement metrics, computed in SQL. Pages with no data report zeros.
+ * Pass `since` (a Date) to look at one period instead of all time.
+ */
+export async function documentMetrics(doc, { since = null } = {}) {
+  const docFilter = since
+    ? and(eq(analyticsEvents.documentId, doc.id), gte(analyticsEvents.createdAt, since))
+    : eq(analyticsEvents.documentId, doc.id);
   const pageViews = and(docFilter, eq(analyticsEvents.type, 'page_view'));
 
   const perPage = await db
@@ -95,6 +100,27 @@ export async function documentMetrics(doc) {
     .limit(30);
 
   const [{ leadCount }] = await db.select({ leadCount: count() }).from(leads).where(eq(leads.documentId, doc.id));
+  const [{ leadsInPeriod }] = await db
+    .select({ leadsInPeriod: count() })
+    .from(leads)
+    .where(since ? and(eq(leads.documentId, doc.id), gte(leads.createdAt, since)) : eq(leads.documentId, doc.id));
+
+  // Sessions (one per viewer load), their reading time and how many reached the last page.
+  const sinceSql = since ? sql`AND created_at >= ${since.toISOString()}::timestamptz` : sql``;
+  const lastPage = doc.numPages || 1;
+  const sessionResult = await db.execute(sql`
+    WITH s AS (
+      SELECT session_id,
+             coalesce(sum(duration) FILTER (WHERE type = 'page_view'), 0) AS seconds,
+             coalesce(max(page) FILTER (WHERE type = 'page_view'), 0) AS max_page
+      FROM analytics_events
+      WHERE document_id = ${doc.id} ${sinceSql}
+      GROUP BY session_id)
+    SELECT count(*)::int AS sessions,
+           coalesce(sum(seconds), 0)::int AS seconds,
+           (count(*) FILTER (WHERE max_page >= ${lastPage}))::int AS completed
+    FROM s`);
+  const sess = sessionResult.rows[0];
 
   const byPage = new Map(perPage.filter(r => r.page).map(r => [r.page, r]));
   const pages = Array.from({ length: Math.max(doc.numPages || 1, ...byPage.keys()) }, (_, i) => i + 1);
@@ -108,6 +134,10 @@ export async function documentMetrics(doc) {
     numPages: doc.numPages,
     viewCount: doc.viewCount || 0,
     leadCount,
+    leadsInPeriod,
+    sessions: sess?.sessions || 0,
+    avgSecondsPerSession: sess?.sessions ? Math.round(sess.seconds / sess.sessions) : 0,
+    completionRate: sess?.sessions ? Math.round((sess.completed / sess.sessions) * 1000) / 10 : null,
     conversionRate: doc.viewCount > 0 ? ((leadCount / doc.viewCount) * 100).toFixed(1) + '%' : '0.0%',
     totalReaders,
     pageDurations: pages.map(p => {
@@ -115,8 +145,8 @@ export async function documentMetrics(doc) {
       return {
         page: `Page ${p}`,
         pageNumber: p,
-        avgSeconds: r && r.views ? Math.round(r.totalDuration / r.views) : 0,
-        views: r ? r.views : 0
+        avgSeconds: r && r.readers ? Math.round(r.totalDuration / r.readers) : 0,
+        views: r ? r.readers : 0
       };
     }),
     dropOffFunnel: pages.map(p => {
@@ -131,4 +161,98 @@ export async function documentMetrics(doc) {
     devices,
     recentEvents: recentEvents.map(e => ({ ...e, timestamp: e.createdAt }))
   };
+}
+
+const iso = ms => new Date(ms).toISOString();
+
+/**
+ * One row per (document, period, day) with the reading sessions that started that day: how many, their
+ * total reading seconds, how many reached the last page, and how many were shown the lead form.
+ * "current" is true for the requested period and false for the period just before it.
+ * A session is one viewer load: its events share a session id.
+ */
+export async function sessionAggregates(orgId, { prevStart, start, end }) {
+  const { rows } = await db.execute(sql`
+    WITH s AS (
+      SELECT e.document_id, e.session_id,
+             min(e.created_at) AS first_at,
+             coalesce(sum(e.duration) FILTER (WHERE e.type = 'page_view'), 0) AS seconds,
+             coalesce(max(e.page) FILTER (WHERE e.type = 'page_view'), 0) AS max_page,
+             bool_or(e.type = 'lead_gate_shown') AS gate_shown
+      FROM analytics_events e
+      WHERE e.org_id = ${orgId}
+        AND e.created_at >= ${iso(prevStart)}::timestamptz AND e.created_at < ${iso(end)}::timestamptz
+      GROUP BY e.document_id, e.session_id)
+    SELECT s.document_id AS "documentId",
+           (s.first_at >= ${iso(start)}::timestamptz) AS "current",
+           to_char(s.first_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+           count(*)::int AS sessions,
+           coalesce(sum(s.seconds), 0)::int AS seconds,
+           (count(*) FILTER (WHERE d.num_pages > 0 AND s.max_page >= d.num_pages))::int AS completed,
+           (count(*) FILTER (WHERE s.gate_shown))::int AS "gateShown"
+    FROM s JOIN documents d ON d.id = s.document_id
+    GROUP BY 1, 2, 3`);
+  return rows;
+}
+
+/** Leads per (document, period, day). Leads whose document was deleted have a null documentId. */
+export async function leadAggregates(orgId, { prevStart, start, end }) {
+  const { rows } = await db.execute(sql`
+    SELECT document_id AS "documentId",
+           (created_at >= ${iso(start)}::timestamptz) AS "current",
+           to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+           count(*)::int AS leads
+    FROM leads
+    WHERE org_id = ${orgId}
+      AND created_at >= ${iso(prevStart)}::timestamptz AND created_at < ${iso(end)}::timestamptz
+    GROUP BY 1, 2, 3`);
+  return rows;
+}
+
+/** Reading sessions by device, for the period. */
+export async function deviceCounts(orgId, { start, end }) {
+  const { rows } = await db.execute(sql`
+    SELECT CASE WHEN device ILIKE '%mobile%' THEN 'Mobile' WHEN device ILIKE '%tablet%' THEN 'Tablet' ELSE 'Desktop' END AS device,
+           count(DISTINCT session_id)::int AS sessions
+    FROM analytics_events
+    WHERE org_id = ${orgId} AND type = 'session_start'
+      AND created_at >= ${iso(start)}::timestamptz AND created_at < ${iso(end)}::timestamptz
+    GROUP BY 1`);
+  return rows;
+}
+
+/** The most searched terms across all documents, for the period. */
+export async function searchTerms(orgId, { start, end }, limit = 8) {
+  const { rows } = await db.execute(sql`
+    SELECT lower(trim(query)) AS query, count(*)::int AS searches, count(DISTINCT document_id)::int AS documents
+    FROM analytics_events
+    WHERE org_id = ${orgId} AND type = 'search' AND coalesce(trim(query), '') <> ''
+      AND created_at >= ${iso(start)}::timestamptz AND created_at < ${iso(end)}::timestamptz
+    GROUP BY 1 ORDER BY searches DESC, query LIMIT ${limit}`);
+  return rows;
+}
+
+/** For each document and page, how many different sessions viewed it in the period. */
+export async function pageReaders(orgId, { start, end }) {
+  const { rows } = await db.execute(sql`
+    SELECT document_id AS "documentId", page, count(DISTINCT session_id)::int AS readers
+    FROM analytics_events
+    WHERE org_id = ${orgId} AND type = 'page_view' AND page IS NOT NULL
+      AND created_at >= ${iso(start)}::timestamptz AND created_at < ${iso(end)}::timestamptz
+    GROUP BY 1, 2`);
+  return rows;
+}
+
+export async function orgDocuments(orgId) {
+  return db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      isPublic: documents.isPublic,
+      numPages: documents.numPages,
+      settings: documents.settings,
+      createdAt: documents.createdAt
+    })
+    .from(documents)
+    .where(eq(documents.orgId, orgId));
 }

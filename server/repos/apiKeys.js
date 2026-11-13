@@ -9,6 +9,20 @@ const PREFIX_LENGTH = 16;
 /** What an API key may do. Keys created before scopes existed get all of them. */
 export const API_KEY_SCOPES = Object.freeze(['documents:read', 'tokens:create']);
 
+/** What each scope allows, for the dashboard. */
+export const API_KEY_SCOPE_INFO = Object.freeze([
+  {
+    id: 'documents:read',
+    label: 'Read documents',
+    description: "List the organization's documents and read their details (GET /documents)."
+  },
+  {
+    id: 'tokens:create',
+    label: 'Create viewing tokens',
+    description: 'Sign short-lived tokens that let a reader open a document (POST /tokens/generate).'
+  }
+]);
+
 function publicShape(row) {
   return {
     id: row.id,
@@ -46,6 +60,30 @@ export async function insertApiKey({ id = newId('key'), orgId, name, key, scopes
     })
     .returning();
   return { ...publicShape(row), key };
+}
+
+/**
+ * Changes a key's name or permissions. Only dashboard administrators call this: an API key cannot
+ * reach it, so a client can never widen its own access. Returns the key, or null if not found.
+ */
+export async function updateApiKey(orgId, id, { name, scopes }) {
+  const patch = {};
+  if (name !== undefined) patch.name = name;
+  if (scopes !== undefined) patch.scopes = [...scopes];
+  const [row] = await db
+    .update(apiKeys)
+    .set(patch)
+    .where(and(eq(apiKeys.orgId, orgId), eq(apiKeys.id, id)))
+    .returning();
+  return row ? publicShape(row) : null;
+}
+
+export async function getApiKey(orgId, id) {
+  const [row] = await db
+    .select()
+    .from(apiKeys)
+    .where(and(eq(apiKeys.orgId, orgId), eq(apiKeys.id, id)));
+  return row ? publicShape(row) : null;
 }
 
 export async function revokeApiKey(orgId, id) {

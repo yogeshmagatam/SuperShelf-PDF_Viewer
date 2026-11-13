@@ -24,7 +24,7 @@ npm run server          # API on http://localhost:4000
 npm run client          # dashboard on http://localhost:5173 (proxies /api to the server)
 ```
 
-Sign in with the admin email and password. Demo documents are created automatically.
+Sign in with the admin email and password. The dashboard starts empty: upload a PDF to begin. (For sample documents, set `SEED_DEMO_DATA=true` in `server/.env` before the first start.)
 
 **No database or file store to install.** Without `DATABASE_URL`, the server uses an embedded PostgreSQL (PGlite, kept in `server/data`), and files go to
 `server/data/uploads`. To run against the real thing, as production does:
@@ -52,7 +52,7 @@ npm run build:client && npm run test:e2e    # browser test: upload, embed, read,
 ### Try the product end to end
 
 1. Sign in, then **Documents, Upload**. Switch on the lead gate and a watermark.
-2. Open **Developer & SDK**, copy the embed code, and paste it into `demo/index.html` or any web page.
+2. Copy the document's ID from its card, put it in the embed code from [ONBOARDING.md](ONBOARDING.md#3-put-it-on-your-website), and paste it into `demo/index.html` or any web page.
 3. Open the page, fill in the lead form (tick the consent box), and read a few pages.
 4. Back in the dashboard: **Analytics** shows the session, **Leads Capture** shows the lead.
 5. **Team** has members, webhooks and the activity log. **Billing & Data** has the plan, export and deletion.

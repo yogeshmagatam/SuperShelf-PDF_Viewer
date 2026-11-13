@@ -29,6 +29,10 @@ export default defineConfig({
         target: 'http://localhost:4000',
         changeOrigin: true
       },
+      '/legal': {
+        target: 'http://localhost:4000',
+        changeOrigin: true
+      },
       '/runtime-config.js': {
         target: 'http://localhost:4000',
         changeOrigin: true

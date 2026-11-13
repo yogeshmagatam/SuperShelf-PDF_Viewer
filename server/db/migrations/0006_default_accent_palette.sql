@@ -1,0 +1,1 @@
+ALTER TABLE "documents" ALTER COLUMN "accent_color" SET DEFAULT '#01b3ef';

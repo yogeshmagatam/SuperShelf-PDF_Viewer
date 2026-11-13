@@ -318,13 +318,66 @@ export function buildOpenApi(serverUrl = '/') {
           responses: { 201: ok('Created') }
         }
       },
+      '/api/v1/apikeys/audit': {
+        get: {
+          tags: ['Organization'],
+          summary:
+            'Access audit (admins): each key with its permissions, whether its client is connected, and request, refusal and connection counts',
+          security: [{ Session: [] }],
+          responses: { 200: ok('Summary and one row per key') }
+        }
+      },
+      '/api/v1/apikeys/{id}/activity': {
+        parameters: [idParam()],
+        get: {
+          tags: ['Organization'],
+          summary: 'Where one key was used from (IP and software) and its recent requests (admins)',
+          security: [{ Session: [] }],
+          responses: { 200: ok('Sources and requests'), ...errors([404, 'Not found']) }
+        }
+      },
       '/api/v1/apikeys/{id}': {
         parameters: [idParam()],
+        patch: {
+          tags: ['Organization'],
+          summary:
+            'Rename a key or change its permissions (admins only; a key cannot change itself). Applies to the next request.',
+          security: [{ Session: [] }],
+          requestBody: body({
+            type: 'object',
+            properties: { name: { type: 'string' }, scopes: { type: 'array', items: { enum: API_KEY_SCOPES } } }
+          }),
+          responses: { 200: ok('Updated'), ...errors([400, 'Invalid change'], [404, 'Not found']) }
+        },
         delete: {
           tags: ['Organization'],
           summary: 'Revoke an API key (admins)',
           security: [{ Session: [] }],
           responses: { 200: ok('Revoked') }
+        }
+      },
+      '/api/v1/signing-secrets': {
+        get: {
+          tags: ['Organization'],
+          summary: "Which secret signs the organization's viewing tokens (previews only; admins)",
+          security: [{ Session: [] }],
+          responses: { 200: ok('Mode (platform or organization) and the secrets') }
+        },
+        post: {
+          tags: ['Organization'],
+          summary:
+            'Generate a signing secret (admins). It becomes the active one and the previous one is retired. The full secret is returned once.',
+          security: [{ Session: [] }],
+          responses: { 201: ok('Created') }
+        }
+      },
+      '/api/v1/signing-secrets/{id}': {
+        parameters: [idParam()],
+        delete: {
+          tags: ['Organization'],
+          summary: 'Revoke a signing secret (admins). Tokens signed with it stop working at once.',
+          security: [{ Session: [] }],
+          responses: { 200: ok('Revoked'), ...errors([404, 'Not found']) }
         }
       },
       '/api/v1/org/members': {

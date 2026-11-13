@@ -10,7 +10,7 @@ Never paste a secret into chat, a ticket, or a commit.
 
 | Secret | Used by | Rotate | Downtime | Section |
 | --- | --- | --- | --- | --- |
-| `SUPERSHELF_SECRET_KEY` | signs viewer tokens | every 12 months | none, with the overlap | [below](#supershelf_secret_key-viewer-token-signing-key) |
+| `SUPERSHELF_SECRET_KEY` | signs viewer tokens, and encrypts organization signing secrets | every 12 months | none, with the overlap | [below](#supershelf_secret_key-viewer-token-signing-key) |
 | `ADMIN_PASSWORD` | bootstrap admin sign-in | every 90 days | none | [below](#admin_password) |
 | Database credentials | `DATABASE_URL` | every 12 months | none or seconds | [below](#database) |
 | R2 token, documents bucket | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | every 90 days | none | [below](#cloudflare-r2-tokens) |
@@ -46,11 +46,32 @@ new key *signs* them.
 
    Save. Render redeploys, and all instances must get both values from the same group.
 3. Verify (see above). New tokens are signed with the new key, and old embeds keep working.
-4. Wait for the longest token lifetime you issue (24 hours unless integrations ask for longer).
-5. Remove `SUPERSHELF_SECRET_KEY_PREVIOUS` and save. Tokens signed with the old key now stop working, which is the
+4. **Re-encrypt the organization signing secrets** (see below) while both keys are still set:
+   `cd server && npm run db:reencrypt-secrets`, run against the same database as the app (a Render shell or a one-off
+   job). It must print `Re-encrypted N of N`. **Do not go on if it reports a failure.**
+5. Wait for the longest token lifetime you issue (24 hours unless integrations ask for longer).
+6. Remove `SUPERSHELF_SECRET_KEY_PREVIOUS` and save. Tokens signed with the old key now stop working, which is the
    point.
 
 The server refuses to start if either key is shorter than 32 characters.
+
+### Organization signing secrets
+
+Organizations can generate their own token-signing secret in **API & Keys, Token Signing Secret** (the same
+flow as API keys: shown once, rotate, revoke). They are stored **encrypted** with a key derived from
+`SUPERSHELF_SECRET_KEY`, because signing needs the plain value. Two consequences:
+
+- Rotating the platform key means re-encrypting them (step 4 above). If `SUPERSHELF_SECRET_KEY_PREVIOUS` is removed
+  first, organizations with their own secret fail to open private documents until the old key is put back; set it
+  again, run the script, then remove it.
+- After a database leak, the encrypted secrets are useless without `SUPERSHELF_SECRET_KEY`. After a leak of **that
+  key** as well, every organization should rotate its secret (**Rotate Secret**, then revoke the old one).
+
+**If `SUPERSHELF_SECRET_KEY` is replaced without keeping the old value in `SUPERSHELF_SECRET_KEY_PREVIOUS`** (for example `server/.env` was recreated, or a new environment was started with a new key), the stored organization secrets can no longer be decrypted. Nothing breaks: they are ignored, tokens fall back to the platform key, one warning per secret is logged (`signing secret cannot be decrypted`), and **API & Keys, Token Signing Secret** shows them as *Unreadable* with an explanation. An administrator revokes the unreadable secret and, if wanted, generates a new one. If the old key is still known, setting it as `SUPERSHELF_SECRET_KEY_PREVIOUS` and running `npm run db:reencrypt-secrets` makes them readable again.
+
+A customer rotates their own secret without any downtime: **Rotate Secret** makes a new one active while the previous
+one keeps verifying existing tokens; revoke the old one once those tokens have expired. Revoking a secret ends every
+token signed with it at once, which is the right response to a leaked secret.
 
 ## `ADMIN_PASSWORD`
 

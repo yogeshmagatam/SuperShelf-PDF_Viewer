@@ -545,3 +545,83 @@ describe('legal pages', () => {
     );
   });
 });
+
+describe('demo data', () => {
+  it('a fresh database has no leads and no made-up lead counters', async () => {
+    const { listLeads } = await import('../../server/repos/leads.js');
+    const defaultOrg = await orgsRepo.getDefaultOrg();
+    const seeded = await db.select().from(schema.documents).where(eq(schema.documents.orgId, defaultOrg.id));
+    expect(seeded.length).toBeGreaterThanOrEqual(3);
+    for (const d of seeded.filter(
+      x => x.id.startsWith('doc_') && ['doc_sec_arch_2026', 'doc_pitch_deck', 'doc_sdk_quickstart'].includes(x.id)
+    )) {
+      expect(d.leadCount, d.id).toBe(0);
+    }
+    const names = (await listLeads(defaultOrg.id)).map(l => l.email);
+    for (const e of [
+      'schen@cloudscale-security.io',
+      'm.vance@fintech-fortress.com',
+      'elena@vanguard-ventures.vc',
+      'david@apex-capital.com'
+    ]) {
+      expect(names).not.toContain(e);
+    }
+  });
+
+  it('the cleanup migration removes the sample and test leads wherever they are, and leaves real leads alone', async () => {
+    const fs = await import('fs');
+    const sqlText = fs.readFileSync(
+      new URL('../../server/db/migrations/0010_remove_dummy_leads.sql', import.meta.url),
+      'utf8'
+    );
+    const defaultOrg = await orgsRepo.getDefaultOrg();
+    const { createLead, listLeads } = await import('../../server/repos/leads.js');
+    const { createDocument } = await import('../../server/repos/documents.js');
+
+    // What a developer's old database looked like: the user's own document holding two test leads and
+    // two real ones (counter 4), plus a sample lead whose document no longer exists (no document link).
+    await createDocument({
+      id: 'doc_cleanup_mine',
+      orgId: defaultOrg.id,
+      title: 'Mine',
+      storageKey: 'mine.pdf',
+      leadCount: 4
+    });
+    const base = { orgId: defaultOrg.id, documentTitle: 'Mine' };
+    const fixture = { name: 'Jordan Belfort', email: 'jordan@wallstreet.com', company: 'Stratton Oakmont' };
+    await createLead({ ...base, documentId: 'doc_cleanup_mine', ...fixture });
+    await createLead({ ...base, documentId: 'doc_cleanup_mine', ...fixture });
+    await createLead({
+      ...base,
+      documentId: null,
+      name: 'Sarah Chen',
+      email: 'schen@cloudscale-security.io',
+      company: 'CloudScale Systems'
+    });
+    // Real people who only resemble a fixture: same email but another name, same name but another email.
+    await createLead({
+      ...base,
+      documentId: 'doc_cleanup_mine',
+      name: 'David Lee',
+      email: 'david@apex-capital.com',
+      company: 'Apex Capital Partners'
+    });
+    await createLead({
+      ...base,
+      documentId: 'doc_cleanup_mine',
+      name: 'Sarah Chen',
+      email: 'sarah.chen@university.example',
+      company: 'University'
+    });
+
+    for (const statement of sqlText.split('--> statement-breakpoint')) await db.$client.exec(statement);
+
+    const emails = (await listLeads(defaultOrg.id)).map(l => l.email);
+    expect(emails).not.toContain('jordan@wallstreet.com');
+    expect(emails).not.toContain('schen@cloudscale-security.io');
+    expect(emails).toContain('david@apex-capital.com');
+    expect(emails).toContain('sarah.chen@university.example');
+    const [doc] = await db.select().from(schema.documents).where(eq(schema.documents.id, 'doc_cleanup_mine'));
+    expect(doc.leadCount).toBe(2); // 4 minus the two test leads that were attached to it
+  });
+});

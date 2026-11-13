@@ -119,6 +119,15 @@ The token is the only thing that grants access to a private document. It names t
 carries the permissions (download, print, watermark text). The API checks the `Origin`/`frame-ancestors` rules per document, so the viewer
 only works on the sites the customer allows.
 
+**Who signs the token.** By default the platform key (`SUPERSHELF_SECRET_KEY`). An organization can generate its **own signing secret** in the dashboard
+(API & Keys, Token Signing Secret), the same flow as an API key: shown once, rotated, revoked. Its tokens are then signed and verified with that secret
+only, so one organization's secret can never open another organization's documents. Secrets are stored AES-256-GCM encrypted (key derived from the platform key),
+one is `active` (signs), up to two are `retired` (still verify during rotation), and revoking one ends its tokens at once. Tokens signed with the platform
+key before the switch keep working for at most 30 days (the longest token life), then only the organization's secrets are accepted.
+
+A customer who prefers to sign tokens locally, without calling the API, can: a token is `base64url(payload) + "." + base64url(HMAC-SHA256(secret, base64url(payload)))`
+where the payload is JSON with `typ: "ss.view"`, `docId`, `exp` and `iat` (Unix seconds; keep `exp - iat` short, the API itself never issues more than 30 days), `dl` and `pr` (booleans), `email`, `wm` and a random `nonce`.
+
 ### 4.2 Lead capture
 
 ```mermaid
@@ -179,6 +188,8 @@ flowchart LR
 Billing stops when deletion is requested. `erasure_log` keeps only an id, timestamps and counts, as proof that erasure happened.
 Retention jobs also delete old analytics events and audit entries on a schedule.
 
+**Analytics.** The viewer batches events (`session_start`, `page_view` with the seconds spent on the page the reader just left, `search`, `lead_gate_shown`) to `POST /analytics/event`. A *session* is one viewer load, identified by a random id; no reader identity is stored. `GET /analytics/overview?days=7|30|90` aggregates all of an organization's documents in SQL (sessions, reading time, completion = reached the last page, leads, devices, searches, a zero-filled daily series) and compares the period with the one before it; `GET /analytics/documents/:id?days=` gives the per-page view of one document. The "Worth a look" insights are plain rules with minimum-reader thresholds, in `server/services/analyticsOverview.js`.
+
 ## 5. Data model
 
 ```mermaid
@@ -222,7 +233,7 @@ erDiagram
   }
 ```
 
-Other tables: `jobs` (the queue), `billing_events` (processed webhook ids), `erasure_log` (proof of erasure, no personal data).
+Other tables: `api_key_requests` (the per-key access log), `org_signing_secrets` (encrypted per-organization token-signing secrets), `jobs` (the queue), `billing_events` (processed webhook ids), `erasure_log` (proof of erasure, no personal data).
 Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes organization deletion complete and safe.
 
 ## 6. Security, privacy and tenancy
@@ -230,8 +241,9 @@ Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes
 - **Tenant isolation.** Every query takes an `org_id` from the authenticated caller, never from the request body. Automated tests check that one organization cannot read,
   change, export or erase another's data.
 - **Authentication.** Dashboard: an `HttpOnly`, `SameSite=Strict` session cookie (only a SHA-256 of the token is stored), plus a same-origin check on state-changing requests. API:
-  scoped keys (`documents:read`, `tokens:create`), stored as hashes. Viewer: signed, expiring tokens.
-- **Secrets.** Only in environment variables. No secrets in the image or the repository; viewer-token keys can be rotated without breaking tokens in circulation.
+  scoped keys (`documents:read`, `tokens:create`), one per client, stored as hashes. Only an administrator session can create a key, change its permissions or revoke it; a key itself is refused on those routes. Every request made with a key is logged (time, method, path without query string, status, IP, user agent) in `api_key_requests` and shown per client in the dashboard (connected clients, connections, refused requests); the log is purged after `API_KEY_LOG_RETENTION_DAYS` (90). Viewer: signed, expiring tokens.
+- **Secrets.** Platform secrets only in environment variables, never in the image or the repository; viewer-token keys can be rotated without breaking tokens in circulation.
+  Organization signing secrets are generated from the dashboard and stored encrypted (section 4.1).
 - **Outgoing calls.** Webhooks only go to public `https` hosts in production (blocks access to internal networks), are signed, and retried.
 - **Uploads.** PDF signature check, 50 MB limit, files stored under generated keys (no user-controlled paths).
 - **CSV and exports.** Cells that start with `=`, `+`, `-` or `@` are neutralised.

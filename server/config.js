@@ -67,7 +67,8 @@ export const config = Object.freeze({
   trustProxy: process.env.TRUST_PROXY || (isProduction ? '1' : 'loopback'),
 
   /** Seed demo documents into an empty database (default: on outside production). */
-  seedDemoData: bool(process.env.SEED_DEMO_DATA, !isProduction),
+  // Sample documents are opt-in: set SEED_DEMO_DATA=true for a database that should come with them.
+  seedDemoData: bool(process.env.SEED_DEMO_DATA, false),
 
   /** Turn off rate limiting (tests only). */
   disableRateLimits: bool(process.env.DISABLE_RATE_LIMITS, false),
@@ -183,6 +184,8 @@ export const config = Object.freeze({
     analyticsDays: parseInt(process.env.ANALYTICS_RETENTION_DAYS || '730', 10),
     auditDays: parseInt(process.env.AUDIT_RETENTION_DAYS || '730', 10),
     leadDays: parseInt(process.env.LEAD_RETENTION_DAYS || '0', 10),
+    /** How long the per-request log of API key usage is kept (the access audit). */
+    apiKeyLogDays: parseInt(process.env.API_KEY_LOG_RETENTION_DAYS || '90', 10),
     /** Days between an admin asking to delete the organization and the data being erased. */
     orgDeletionGraceDays: parseInt(process.env.ORG_DELETION_GRACE_DAYS || '14', 10)
   }),

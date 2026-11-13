@@ -16,7 +16,7 @@ Launch is "go" when every 🔴 item is ticked, the open 🟡 items have a date, 
 | 🔴 | Sign-up requires accepting Terms and DPA, and the version is stored | create an organization; `terms_version` and `terms_accepted_at` are set |
 | 🔴 | Lead form requires consent and stores `consent_at` | submit a lead without ticking: refused; with: stored |
 | 🔴 | **Export** and **deletion** tested end to end on staging | follow [runbooks/data-requests.md](runbooks/data-requests.md#testing-it) |
-| 🟡 | Retention set deliberately: `ANALYTICS_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS`, `LEAD_RETENTION_DAYS` | values in the environment; stated in the privacy policy |
+| 🟡 | Retention set deliberately: `ANALYTICS_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS`, `LEAD_RETENTION_DAYS`, `API_KEY_LOG_RETENTION_DAYS` | values in the environment; stated in the privacy policy |
 | 🟡 | Data-request procedure agreed, with a mailbox and a 30-day clock | [runbooks/data-requests.md](runbooks/data-requests.md) |
 | 🟡 | **Breach plan** agreed: who decides, who notifies, within 72 hours (GDPR) and to the Data Protection Board (DPDP) | [runbooks/incident-response.md](runbooks/incident-response.md#suspected-security-incident) |
 | 🟡 | Register of processing and a short risk assessment kept (GDPR Art. 30) | a document in your records |

@@ -85,7 +85,7 @@ npm run lint && npm run format:check
 npm run build:client && npm run test:e2e    # browser test: upload, embed, read, lead capture
 ```
 
-Try the product end to end: upload a document (turn on the lead gate and a watermark), copy the embed code from **Developer & SDK** into `demo/index.html`,
+Try the product end to end: upload a document (turn on the lead gate and a watermark), take its ID and the embed code from [ONBOARDING.md](ONBOARDING.md#3-put-it-on-your-website) into `demo/index.html`,
 open it, fill in the lead form (tick consent), read a few pages, then look at **Analytics** and **Leads Capture** in the dashboard.
 
 ### 2.2 Where things are
@@ -272,6 +272,7 @@ and complete deletion simple and testable.
 
 ### 3.6 Security and privacy summary
 
+- Viewing tokens are signed with the platform key, or with an **organization's own signing secret** that an admin generates in the dashboard like an API key (shown once, rotate, revoke; stored encrypted). One organization's secret never opens another's documents.
 - Every query takes `org_id` from the authenticated caller, never from the request; tests check that one organization cannot read, change, export or erase another's data.
 - Dashboard sessions: `HttpOnly`, `SameSite=Strict` cookie, only a SHA-256 of the token stored, plus a same-origin check. API keys are scoped and stored as hashes. Viewer tokens are signed and expire; their signing key can be rotated.
 - Webhooks only reach public `https` hosts in production, are signed and retried. Uploads are signature-checked, size-limited and stored under generated keys. CSV cells that could run formulas are neutralised.
