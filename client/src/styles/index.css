@@ -4,47 +4,47 @@
 
 /* Theme variables as RGB triplets (hex in the comment). Light is the default; the PDF viewer and its
    embeds opt in to the dark scope with the theme-dark class. */
-/* Light theme: White, Regal Blue and Dove Gray, with Regal Blue tints for surfaces */
+/* Light theme: White and Green with Dove Gray, green tints for surfaces */
 :root {
   --c-canvas: 245 247 250; /* #f5f7fa */
   --c-panel: 255 255 255; /* #ffffff */
-  --c-panel-hover: 240 244 247; /* #f0f4f7 */
-  --c-sunken: 246 248 250; /* #f6f8fa */
-  --c-raised: 235 240 244; /* #ebf0f4 */
-  --c-line: 214 225 234; /* #d6e1ea */
-  --c-line-strong: 179 198 215; /* #b3c6d7 */
+  --c-panel-hover: 240 247 242; /* #f0f7f2 */
+  --c-sunken: 246 250 247; /* #f6faf7 */
+  --c-raised: 232 244 236; /* #e8f4ec */
+  --c-line: 200 225 208; /* #c8e1d0 */
+  --c-line-strong: 160 198 172; /* #a0c6ac */
   --c-ink: 12 12 13; /* #0c0c0d */
   --c-body: 84 84 84; /* #545454 */
   --c-muted: 108 108 108; /* #6c6c6c */
-  --c-link: 1 66 122; /* #01427a */
-  --c-link-hover: 5 44 78; /* #052c4e */
+  --c-link: 12 12 13; /* #0c0c0d */
+  --c-link-hover: 50 50 50; /* #323232 */
   --c-danger: 172 52 93; /* #ac345d */
-  --c-primary: 1 66 122; /* #01427a */
+  --c-primary: 56 124 68; /* #387c44 */
   --c-on-primary: 255 255 255; /* #ffffff */
-  --c-primary-hover: 4 53 95; /* #04355f */
+  --c-primary-hover: 38 90 48; /* #265a30 */
 }
 :root {
   color-scheme: light;
 }
 
-/* Dark scope: Woodsmoke with Cerulean and Malibu */
+/* Dark scope: Woodsmoke with Green accents */
 .theme-dark {
   --c-canvas: 12 12 13; /* #0c0c0d */
-  --c-panel: 21 27 33; /* #151b21 */
-  --c-panel-hover: 28 34 40; /* #1c2228 */
-  --c-sunken: 11 15 18; /* #0b0f12 */
-  --c-raised: 33 38 45; /* #21262d */
-  --c-line: 50 53 58; /* #32353a */
-  --c-line-strong: 69 72 74; /* #45484a */
+  --c-panel: 21 27 24; /* #151b18 */
+  --c-panel-hover: 28 37 31; /* #1c251f */
+  --c-sunken: 11 15 13; /* #0b0f0d */
+  --c-raised: 33 42 36; /* #212a24 */
+  --c-line: 50 58 52; /* #323a34 */
+  --c-line-strong: 69 80 72; /* #455048 */
   --c-ink: 255 255 255; /* #ffffff */
   --c-body: 175 175 175; /* #afafaf */
   --c-muted: 145 145 145; /* #919191 */
-  --c-link: 1 179 239; /* #01b3ef */
-  --c-link-hover: 109 207 251; /* #6dcffb */
+  --c-link: 76 175 80; /* #4caf50 */
+  --c-link-hover: 129 199 132; /* #81c784 */
   --c-danger: 236 132 167; /* #ec84a7 */
-  --c-primary: 1 179 239; /* #01b3ef */
+  --c-primary: 76 175 80; /* #4caf50 */
   --c-on-primary: 12 12 13; /* #0c0c0d */
-  --c-primary-hover: 109 207 251; /* #6dcffb */
+  --c-primary-hover: 129 199 132; /* #81c784 */
 }
 .theme-dark {
   color-scheme: dark;
@@ -61,6 +61,22 @@ body {
   background-color: rgb(var(--c-canvas));
   color: rgb(var(--c-ink));
   overflow-x: hidden;
+}
+
+/* Ensure all headings, titles and primary text remain crisp black */
+h1, h2, h3, h4, h5, h6,
+.text-regal {
+  color: rgb(var(--c-ink));
+}
+
+/* Global text selection highlight */
+::selection {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+::-moz-selection {
+  background-color: #2563eb;
+  color: #ffffff;
 }
 
 /* Custom scrollbars */

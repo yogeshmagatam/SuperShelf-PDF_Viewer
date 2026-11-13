@@ -261,7 +261,7 @@ function DataAndPrivacy() {
       <div className="flex flex-wrap gap-4 text-xs pt-2 border-t border-line">
         {[
           ['/legal/privacy', 'Privacy Policy'],
-          ['/legal/terms', 'Terms of Service'],
+          ['/legal/terms', 'Terms & Conditions'],
           ['/legal/dpa', 'Data Processing Addendum'],
           ['/legal/subprocessors', 'Sub-processors']
         ].map(([href, label]) => (

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Layers,
   Lock,
   Mail,
   Eye,
@@ -163,8 +162,8 @@ export default function LoginView({ onLoginSuccess, initialMode = 'login', onBac
         <div className="bg-panel p-7 sm:p-8 rounded-xl border border-line shadow-md">
           {/* Top Brand Header */}
           <div className="text-center mb-6">
-            <div className="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-primary text-on-primary shadow-sm mb-3">
-              <Layers className="w-5 h-5" />
+            <div className="inline-flex items-center justify-center mb-3">
+              <img src="/logo.png" alt="SuperShelf" className="w-16 h-16 object-contain" />
             </div>
 
             <h1 className="text-xl font-bold text-ink tracking-tight">SuperShelf Cloud</h1>

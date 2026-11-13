@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Layers, ArrowRight, ArrowLeft } from 'lucide-react';
+import { ArrowRight, ArrowLeft } from 'lucide-react';
 import { signupUser } from '../../lib/api';
 
 const field =
@@ -18,7 +18,7 @@ export default function SignupView({ onSignedUp, onBack }) {
     e.preventDefault();
     setError('');
     if (form.password.length < 12) return setError('Use a password of at least 12 characters.');
-    if (!accept) return setError('Please accept the Terms of Service and the Data Processing Addendum.');
+    if (!accept) return setError('Please accept the Terms & Conditions and the Data Processing Addendum.');
     try {
       setBusy(true);
       onSignedUp(await signupUser({ ...form, acceptTerms: true }));
@@ -33,8 +33,8 @@ export default function SignupView({ onSignedUp, onBack }) {
     <div className="min-h-screen flex items-center justify-center p-4 bg-canvas text-ink">
       <div className="w-full max-w-md">
         <div className="flex items-center gap-3 mb-6 justify-center">
-          <div className="w-9 h-9 rounded-lg bg-primary text-on-primary flex items-center justify-center">
-            <Layers className="w-5 h-5" />
+          <div className="w-14 h-14 flex items-center justify-center">
+            <img src="/logo.png" alt="SuperShelf" className="w-14 h-14 object-contain" />
           </div>
           <span className="font-bold text-xl tracking-tight">SuperShelf</span>
         </div>
@@ -85,7 +85,7 @@ export default function SignupView({ onSignedUp, onBack }) {
               <span>
                 I accept the{' '}
                 <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="text-link underline">
-                  Terms of Service
+                  Terms & Conditions
                 </a>
                 , the{' '}
                 <a href="/legal/dpa" target="_blank" rel="noopener noreferrer" className="text-link underline">

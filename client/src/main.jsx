@@ -15,7 +15,7 @@ function Crashed() {
       </p>
       <button
         onClick={() => window.location.reload()}
-        style={{ marginTop: '1rem', padding: '0.5rem 1rem', borderRadius: 8, background: '#01b3ef', color: '#0c0c0d' }}
+        style={{ marginTop: '1rem', padding: '0.5rem 1rem', borderRadius: 8, background: '#4caf50', color: '#0c0c0d' }}
       >
         Reload
       </button>

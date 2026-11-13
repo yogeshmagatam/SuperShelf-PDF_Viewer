@@ -11,7 +11,7 @@ const legalDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '
 
 export const LEGAL_PAGES = Object.freeze({
   privacy: { file: 'privacy-policy.md', title: 'Privacy Policy' },
-  terms: { file: 'terms-of-service.md', title: 'Terms of Service' },
+  terms: { file: 'terms-of-service.md', title: 'Terms & Conditions' },
   dpa: { file: 'dpa.md', title: 'Data Processing Addendum' },
   subprocessors: { file: 'subprocessors.md', title: 'Sub-processors' }
 });
@@ -59,9 +59,9 @@ const shell = (title, body) => `<!doctype html>
 <meta name="robots" content="noindex">
 <title>${escapeHtml(title)} · SuperShelf</title>
 <style>
-  /* Brand palette: Woodsmoke #0c0c0d, Regal Blue #01427a, Malibu #6dcffb, Cerise Red #e14177, Dove Gray #6c6c6c, Silver Chalice #afafaf */
-  :root { color-scheme: light dark; --bg:#ffffff; --fg:#0c0c0d; --muted:#6c6c6c; --line:#d7d7d7; --accent:#01427a; --warn:#fbe8ef; --warnfg:#0c0c0d; --warnline:#e14177; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0c0c0d; --fg:#ffffff; --muted:#afafaf; --line:#32353a; --accent:#6dcffb; --warn:#2c141d; --warnfg:#ffffff; } }
+  /* Brand palette: White & Green theme */
+  :root { color-scheme: light dark; --bg:#ffffff; --fg:#0c0c0d; --muted:#6c6c6c; --line:#d7d7d7; --accent:#387c44; --warn:#fbe8ef; --warnfg:#0c0c0d; --warnline:#e14177; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0c0c0d; --fg:#ffffff; --muted:#afafaf; --line:#32353a; --accent:#4caf50; --warn:#2c141d; --warnfg:#ffffff; } }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.65 Inter, system-ui, sans-serif; }
   main { max-width:760px; margin:0 auto; padding:2rem 1rem 4rem; }
   nav a { margin-right:1rem; color:var(--accent); text-decoration:none; font-size:.9rem; }

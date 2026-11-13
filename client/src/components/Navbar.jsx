@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Layers,
   Upload,
   BarChart3,
   Users,
@@ -38,8 +37,8 @@ export default function Navbar({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between gap-4">
         {/* Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary shadow-sm">
-            <Layers className="w-4 h-4" />
+          <div className="w-10 h-10 flex items-center justify-center">
+            <img src="/logo.png" alt="SuperShelf" className="w-10 h-10 object-contain" />
           </div>
           <div>
             <div className="flex items-center gap-2">

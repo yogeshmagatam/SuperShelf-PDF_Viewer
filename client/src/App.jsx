@@ -13,11 +13,14 @@ import StandaloneViewerPage from './components/Embed/StandaloneViewerPage';
 import LoginView from './components/Auth/LoginView';
 import LandingPage from './components/Landing/LandingPage';
 import { fetchDocuments, generateToken, logoutUser, fetchCurrentUser } from './lib/api';
-import { X, ExternalLink, Layers } from 'lucide-react';
+import { X, ExternalLink } from 'lucide-react';
 
 // Signed-out visitors see the landing page at "/", and the sign-in or sign-up screen at these paths.
 const AUTH_PATHS = { '/login': 'login', '/signup': 'signup' };
 const authViewFromPath = () => AUTH_PATHS[window.location.pathname.replace(/\/+$/, '')] || null;
+const LEGAL_PATHS = { '/legal/privacy': 'privacy', '/legal/terms': 'terms' };
+const legalDocFromPath = () => LEGAL_PATHS[window.location.pathname.replace(/\/+$/, '')] || null;
+const isContactFromPath = () => window.location.pathname.replace(/\/+$/, '') === '/contact';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('documents'); // documents, analytics, leads, developer
@@ -118,7 +121,14 @@ export default function App() {
   // Signed out: the landing page, or the sign-in / sign-up screen the visitor chose
   if (!user) {
     if (!authView) {
-      return <LandingPage onSignIn={() => openAuth('login')} onGetStarted={() => openAuth('signup')} />;
+      return (
+        <LandingPage
+          onSignIn={() => openAuth('login')}
+          onGetStarted={() => openAuth('signup')}
+          initialLegalDoc={legalDocFromPath()}
+          initialContactOpen={isContactFromPath()}
+        />
+      );
     }
     return <LoginView initialMode={authView} onBack={goHome} onLoginSuccess={handleLoginSuccess} />;
   }
@@ -241,8 +251,8 @@ export default function App() {
             {/* Modal Header */}
             <div className="px-4 py-2.5 bg-sunken border-b border-line flex items-center justify-between z-30">
               <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-lg bg-raised text-link border border-line-strong flex items-center justify-center">
-                  <Layers className="w-4 h-4" />
+                <div className="w-9 h-9 flex items-center justify-center">
+                  <img src="/logo.png" alt="SuperShelf" className="w-9 h-9 object-contain" />
                 </div>
                 <div>
                   <h3 className="text-xs sm:text-sm font-semibold text-ink truncate max-w-sm sm:max-w-md">

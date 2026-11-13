@@ -7,7 +7,6 @@ import {
   FileText,
   Globe,
   KeyRound,
-  Layers,
   Lock,
   Menu,
   ShieldCheck,
@@ -16,11 +15,12 @@ import {
   X
 } from 'lucide-react';
 import { fetchAuthConfig } from '../../lib/api';
+import ContactModal from './ContactModal';
+import LegalModal from './LegalModal';
 
 const NAV = [
   { href: '#features', label: 'Features' },
   { href: '#how', label: 'How it works' },
-  { href: '#developers', label: 'Developers' },
   { href: '#privacy', label: 'Privacy' }
 ];
 
@@ -82,10 +82,8 @@ const DOCS = [
 function Logo({ className = '' }) {
   return (
     <a href="/" className={`flex items-center gap-2.5 ${className}`} aria-label="SuperShelf home">
-      <span className="w-9 h-9 rounded-lg bg-regal text-white flex items-center justify-center">
-        <Layers className="w-5 h-5" />
-      </span>
-      <span className="text-xl font-extrabold tracking-tight text-regal">SuperShelf</span>
+      <img src="/logo.png" alt="SuperShelf" className="w-12 h-12 object-contain" />
+      <span className="text-xl font-extrabold tracking-tight text-ink">SuperShelf</span>
     </a>
   );
 }
@@ -103,14 +101,14 @@ function ProductMockup() {
             app.supershelf.example / documents
           </span>
         </div>
-        <div className="bg-regal text-white px-5 py-3 flex items-center justify-between">
+        <div className="bg-ink text-white px-5 py-3 flex items-center justify-between">
           <span className="text-sm font-semibold">Documents</span>
           <span className="text-[11px] bg-cerulean text-smoke font-semibold px-2.5 py-1 rounded">Upload</span>
         </div>
         <div className="divide-y divide-line">
           {DOCS.map(d => (
             <div key={d.name} className="px-5 py-3 flex items-center gap-4">
-              <span className="w-8 h-8 rounded bg-raised text-regal flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded bg-raised text-ink flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </span>
               <div className="min-w-0 flex-1">
@@ -119,7 +117,7 @@ function ProductMockup() {
                   <div className={`h-full rounded-full bg-cerulean ${d.bar}`} />
                 </div>
               </div>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-regal">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-ink">
                 {d.tag}
               </span>
               <span className="text-xs text-body w-12 text-right tabular-nums">{d.views.toLocaleString()}</span>
@@ -135,22 +133,29 @@ function ProductMockup() {
         <div>
           <div className="text-xs font-bold text-ink">New lead captured</div>
           <div className="text-[11px] text-body">maria@acme.example</div>
-          <div className="mt-1 text-[10px] text-regal font-semibold flex items-center gap-1">
+          <div className="mt-1 text-[10px] text-ink font-semibold flex items-center gap-1">
             <Check className="w-3 h-3" /> Consent recorded
           </div>
         </div>
       </div>
 
-      <div className="absolute -top-5 -right-2 sm:-right-6 rounded-full bg-white border border-line shadow-lg px-3.5 py-2 flex items-center gap-2 text-[11px] font-semibold text-regal">
+      <div className="absolute -top-5 -right-2 sm:-right-6 rounded-full bg-white border border-line shadow-lg px-3.5 py-2 flex items-center gap-2 text-[11px] font-semibold text-ink">
         <KeyRound className="w-3.5 h-3.5 text-cerise" /> Token expires in 24 h
       </div>
     </div>
   );
 }
 
-export default function LandingPage({ onSignIn, onGetStarted }) {
+export default function LandingPage({
+  onSignIn,
+  onGetStarted,
+  initialLegalDoc = null,
+  initialContactOpen = false
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selfSignup, setSelfSignup] = useState(false);
+  const [contactOpen, setContactOpen] = useState(initialContactOpen);
+  const [legalDoc, setLegalDoc] = useState(initialLegalDoc);
 
   useEffect(() => {
     let live = true;
@@ -176,16 +181,30 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
               <a
                 key={n.href}
                 href={n.href}
-                className="text-sm font-semibold text-regal hover:text-link-hover transition"
+                className="text-sm font-semibold text-ink hover:text-body transition"
               >
                 {n.label}
               </a>
             ))}
+            <button
+              type="button"
+              onClick={() => setContactOpen(true)}
+              className="text-sm font-semibold text-ink hover:text-body transition cursor-pointer"
+            >
+              Contact Us
+            </button>
           </nav>
           <div className="flex items-center gap-3">
             <button
+              type="button"
+              onClick={() => setContactOpen(true)}
+              className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2 cursor-pointer"
+            >
+              Contact Us
+            </button>
+            <button
               onClick={onSignIn}
-              className="hidden sm:block text-sm font-semibold text-regal hover:text-link-hover px-2"
+              className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2"
             >
               Sign in
             </button>
@@ -198,7 +217,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
               </button>
             )}
             <button
-              className="lg:hidden p-2 rounded text-regal hover:bg-raised"
+              className="lg:hidden p-2 rounded text-ink hover:bg-raised"
               onClick={() => setMenuOpen(o => !o)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
@@ -214,12 +233,22 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
                 key={n.href}
                 href={n.href}
                 onClick={() => setMenuOpen(false)}
-                className="block px-2 py-2 text-sm font-semibold text-regal"
+                className="block px-2 py-2 text-sm font-semibold text-ink"
               >
                 {n.label}
               </a>
             ))}
-            <button onClick={onSignIn} className="block px-2 py-2 text-sm font-semibold text-regal">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setContactOpen(true);
+              }}
+              className="block w-full text-left px-2 py-2 text-sm font-semibold text-ink"
+            >
+              Contact Us
+            </button>
+            <button onClick={onSignIn} className="block px-2 py-2 text-sm font-semibold text-ink">
               Sign in
             </button>
           </div>
@@ -240,10 +269,10 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
         />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 grid lg:grid-cols-2 gap-16 items-center">
           <div>
-            <span className="inline-block text-xs font-bold tracking-wider uppercase text-regal bg-malibu/30 px-3 py-1 rounded-full">
+            <span className="inline-block text-xs font-bold tracking-wider uppercase text-ink bg-gray-100 border border-line px-3 py-1 rounded-full">
               Secure PDF sharing
             </span>
-            <h1 className="mt-5 text-4xl sm:text-5xl font-extrabold leading-tight tracking-tight text-regal">
+            <h1 className="mt-5 text-4xl sm:text-5xl font-extrabold leading-tight tracking-tight text-ink">
               Share documents with confidence. See who reads them.
             </h1>
             <p className="mt-6 text-lg leading-relaxed text-body max-w-xl">
@@ -259,7 +288,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
               </button>
               <a
                 href="#how"
-                className="inline-flex items-center px-7 py-3.5 rounded border-2 border-regal text-regal font-semibold hover:bg-regal hover:text-white transition"
+                className="inline-flex items-center px-7 py-3.5 rounded border-2 border-line-strong text-ink font-semibold hover:bg-raised transition"
               >
                 See how it works
               </a>
@@ -267,7 +296,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-body">
               {['Expiring signed links', 'Consent recorded with every lead', 'Export or erase your data'].map(t => (
                 <li key={t} className="flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-regal" /> {t}
+                  <Check className="w-4 h-4 text-ink" /> {t}
                 </li>
               ))}
             </ul>
@@ -281,7 +310,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
       {/* Features */}
       <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 scroll-mt-16">
         <div className="max-w-2xl">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-regal">
+          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
             Everything you need to share documents safely
           </h2>
           <p className="mt-4 text-lg text-body">
@@ -294,10 +323,10 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
               key={f.title}
               className="rounded-xl border border-line bg-white p-6 hover:shadow-lg hover:border-line-strong transition"
             >
-              <span className="w-11 h-11 rounded-lg bg-regal text-white flex items-center justify-center">
+              <span className="w-11 h-11 rounded-lg bg-ink text-white flex items-center justify-center">
                 <f.icon className="w-5 h-5" />
               </span>
-              <h3 className="mt-5 text-lg font-bold text-regal">{f.title}</h3>
+              <h3 className="mt-5 text-lg font-bold text-ink">{f.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-body">{f.text}</p>
             </div>
           ))}
@@ -307,14 +336,14 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
       {/* How it works */}
       <section id="how" className="bg-canvas scroll-mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-regal">How it works</h2>
+          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">How it works</h2>
           <div className="mt-12 grid md:grid-cols-3 gap-10">
             {STEPS.map((s, i) => (
               <div key={s.title} className="relative">
                 <span className="w-12 h-12 rounded-full bg-cerulean text-smoke text-xl font-extrabold flex items-center justify-center">
                   {i + 1}
                 </span>
-                <h3 className="mt-5 text-xl font-bold text-regal">{s.title}</h3>
+                <h3 className="mt-5 text-xl font-bold text-ink">{s.title}</h3>
                 <p className="mt-2 text-body leading-relaxed">{s.text}</p>
               </div>
             ))}
@@ -322,62 +351,32 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
         </div>
       </section>
 
-      {/* Developers */}
-      <section id="developers" className="bg-regal text-white scroll-mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 grid lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Built for developers</h2>
-            <p className="mt-4 text-lg text-white/80 leading-relaxed">
-              Your backend decides who may read what. Ask the API for a short-lived token with an API key, pass it to
-              the viewer, and revoke a key whenever you need to. Keys carry scopes, so an integration only gets the
-              access it needs.
-            </p>
-            <ul className="mt-6 space-y-2 text-white/90">
-              {[
-                'Scoped API keys you can revoke',
-                'Tokens that name one document and expire',
-                'Signed webhooks with retries'
-              ].map(t => (
-                <li key={t} className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-malibu" /> {t}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <pre className="rounded-xl bg-smoke text-malibu text-[13px] leading-relaxed p-6 overflow-x-auto font-mono shadow-2xl">
-            {`curl -X POST "$SUPERSHELF_URL/api/v1/tokens/generate" \\
-  -H "Content-Type: application/json" \\
-  -H "X-API-Key: $SUPERSHELF_API_KEY" \\
-  -d '{
-    "documentId": "doc_123",
-    "expiresInSeconds": 3600,
-    "allowDownload": false
-  }'`}
-          </pre>
-        </div>
-      </section>
-
       {/* Privacy */}
       <section id="privacy" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 scroll-mt-16">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           <div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-regal">
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
               Respect for your readers’ data
             </h2>
             <p className="mt-4 text-lg text-body leading-relaxed">
               Leads are personal data. SuperShelf records consent with each one, lets you export everything an
               organization holds, erases a reader on request, and deletes old analytics automatically.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold">
-              <a href="/legal/privacy" className="text-regal underline underline-offset-4 hover:text-link-hover">
+            <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
+              <button
+                type="button"
+                onClick={() => setLegalDoc('privacy')}
+                className="text-ink underline underline-offset-4 hover:text-body cursor-pointer"
+              >
                 Privacy Policy
-              </a>
-              <a href="/legal/terms" className="text-regal underline underline-offset-4 hover:text-link-hover">
-                Terms of Service
-              </a>
-              <a href="/legal/dpa" className="text-regal underline underline-offset-4 hover:text-link-hover">
-                Data Processing Addendum
-              </a>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLegalDoc('terms')}
+                className="text-ink underline underline-offset-4 hover:text-body cursor-pointer"
+              >
+                Terms & Conditions
+              </button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -388,8 +387,8 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
               { icon: ShieldCheck, t: 'Activity log', d: 'Who did what, and when' }
             ].map(i => (
               <div key={i.t} className="rounded-xl bg-canvas border border-line p-5">
-                <i.icon className="w-6 h-6 text-regal" />
-                <div className="mt-3 font-bold text-regal text-sm">{i.t}</div>
+                <i.icon className="w-6 h-6 text-ink" />
+                <div className="mt-3 font-bold text-ink text-sm">{i.t}</div>
                 <div className="text-xs text-body mt-1">{i.d}</div>
               </div>
             ))}
@@ -400,7 +399,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
       {/* Final call to action */}
       <section className="bg-canvas">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
-          <h2 className="text-3xl font-extrabold tracking-tight text-regal">Ready to share your first document?</h2>
+          <h2 className="text-3xl font-extrabold tracking-tight text-ink">Ready to share your first document?</h2>
           <p className="mt-3 text-lg text-body">Upload a PDF, embed the viewer, and watch the first reader arrive.</p>
           <button
             onClick={start}
@@ -415,29 +414,44 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
       <footer className="bg-white border-t border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <Logo />
-          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-body" aria-label="Footer">
-            <a href="/legal/privacy" className="hover:text-regal">
+          <nav className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-sm text-body" aria-label="Footer">
+            <button
+              type="button"
+              onClick={() => setLegalDoc('privacy')}
+              className="hover:text-ink transition cursor-pointer"
+            >
               Privacy
-            </a>
-            <a href="/legal/terms" className="hover:text-regal">
-              Terms
-            </a>
-            <a href="/legal/dpa" className="hover:text-regal">
-              DPA
-            </a>
-            <a href="/legal/subprocessors" className="hover:text-regal">
-              Sub-processors
-            </a>
-            <a href="/api/docs" className="hover:text-regal">
-              API reference
-            </a>
-            <button onClick={onSignIn} className="hover:text-regal">
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalDoc('terms')}
+              className="hover:text-ink transition cursor-pointer"
+            >
+              Terms & Conditions
+            </button>
+            <button
+              type="button"
+              onClick={() => setContactOpen(true)}
+              className="text-ink hover:text-body font-semibold transition cursor-pointer"
+            >
+              Contact Us
+            </button>
+            <button onClick={onSignIn} className="hover:text-ink transition cursor-pointer">
               Sign in
             </button>
           </nav>
-          <p className="text-xs text-muted">© {new Date().getFullYear()} SuperShelf</p>
+          <p className="text-xs text-muted">© {new Date().getFullYear()} SuperTeacher</p>
         </div>
       </footer>
+
+      {/* Interactive Contact & Legal Modals */}
+      <ContactModal isOpen={contactOpen} onClose={() => setContactOpen(false)} />
+      <LegalModal
+        isOpen={Boolean(legalDoc)}
+        activeDoc={legalDoc || 'privacy'}
+        onSelectDoc={setLegalDoc}
+        onClose={() => setLegalDoc(null)}
+      />
     </div>
   );
 }

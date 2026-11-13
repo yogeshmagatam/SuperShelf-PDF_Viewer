@@ -125,5 +125,8 @@ change takes effect means you accept it; if you do not, you can delete your orga
 
 ## 10. Contact
 
-{{companyName}}, {{companyAddress}}
-Email: {{contactEmail}} · Grievance Officer: {{grievanceOfficerEmail}}
+**{{companyName}}**
+- **Address:** {{companyAddress}}
+- **Email:** {{contactEmail}}
+- **Phone:** 18001237765
+- **Grievance Officer:** {{grievanceOfficerName}} ({{grievanceOfficerEmail}})

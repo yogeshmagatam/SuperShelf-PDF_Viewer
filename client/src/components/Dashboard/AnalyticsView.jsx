@@ -191,8 +191,8 @@ function DocumentDetail({ doc, days, onBack }) {
                 <AreaChart data={data.dropOffFunnel} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="retention" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#01b3ef" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#01b3ef" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#4caf50" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#4caf50" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRID} />
@@ -202,7 +202,7 @@ function DocumentDetail({ doc, days, onBack }) {
                   <Area
                     type="monotone"
                     dataKey="retentionPct"
-                    stroke="#01b3ef"
+                    stroke="#4caf50"
                     strokeWidth={2}
                     fill="url(#retention)"
                     name="Readers reaching it"
@@ -397,8 +397,8 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                 <ComposedChart data={overview.daily} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="sessionsFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#01b3ef" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#01b3ef" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#4caf50" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#4caf50" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRID} />
@@ -408,7 +408,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                   <Area
                     type="monotone"
                     dataKey="sessions"
-                    stroke="#01b3ef"
+                    stroke="#4caf50"
                     strokeWidth={2}
                     fill="url(#sessionsFill)"
                     name="Sessions"

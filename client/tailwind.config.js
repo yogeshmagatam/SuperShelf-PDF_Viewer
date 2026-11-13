@@ -12,9 +12,9 @@ export default {
     extend: {
       colors: {
         // ---- The brand palette (fixed colors) ------------------------------------------------
-        regal: '#01427a', // Regal Blue: links, headings, primary buttons (light theme)
-        cerulean: '#01b3ef', // Cerulean: accents, shapes, focus rings, primary buttons (dark scope)
-        malibu: '#6dcffb', // Malibu: highlights and tints
+        regal: '#0c0c0d', // Deep black: headings, titles, navigation text
+        cerulean: '#4caf50', // Green: accents, shapes, focus rings
+        malibu: '#81c784', // Light Green: highlights and tints
         cerise: '#e14177', // Cerise Red: call-to-action and destructive buttons
         chalice: '#afafaf', // Silver Chalice
         dove: '#6c6c6c', // Dove Gray
