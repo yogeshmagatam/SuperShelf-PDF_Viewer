@@ -1,0 +1,104 @@
+# Deploys the dashboard (client/) to Vercel production after CI passes on main, or by hand.
+# Vercel only serves the built dashboard; client/vercel.json forwards /api, /sdk, /legal, /demo and
+# /runtime-config.js to the API on Render. Vercel's own Git builds are switched off in that file, so
+# this workflow is the only thing that deploys (no duplicate builds, no Dependabot previews).
+#
+# One-time setup (docs/DEPLOYMENT.md, "Dashboard on Vercel"):
+#   secret   VERCEL_TOKEN        a Vercel access token (Account Settings, Tokens)
+#   secret   VERCEL_ORG_ID       the team or user id   (from .vercel/project.json after `vercel link`)
+#   secret   VERCEL_PROJECT_ID   the project id        (same file, or Project Settings, General)
+#   variable VERCEL_PRODUCTION_URL  optional: the live domain, smoke-tested after each deploy
+# The Vercel project's Root Directory must be `client`.
+name: Deploy Vercel
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vercel-production
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 24
+  VERCEL_CLI: vercel@65.2.0
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  deploy:
+    name: Deploy dashboard to Vercel
+    # From CI: only when it passed for a push to main (never for a failed run or a pull request).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: vercel-production
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Check the Vercel secrets are set
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          missing=""
+          [ -n "$VERCEL_TOKEN" ] || missing="$missing VERCEL_TOKEN"
+          [ -n "$VERCEL_ORG_ID" ] || missing="$missing VERCEL_ORG_ID"
+          [ -n "$VERCEL_PROJECT_ID" ] || missing="$missing VERCEL_PROJECT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. See docs/DEPLOYMENT.md, 'Dashboard on Vercel'."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          # The commit CI tested, not whatever main points at now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Pull Vercel project settings
+        run: npx --yes ${{ env.VERCEL_CLI }} pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build
+        run: npx --yes ${{ env.VERCEL_CLI }} build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy
+        id: deploy
+        run: |
+          url=$(npx --yes ${{ env.VERCEL_CLI }} deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }})
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed $url"
+
+      - name: Smoke test (dashboard and the API behind it)
+        env:
+          # The public production domain (repository variable), e.g. https://supershelf.vercel.app.
+          # Not the per-deployment URL above: Vercel's Deployment Protection asks for a login there.
+          URL: ${{ vars.VERCEL_PRODUCTION_URL }}
+        run: |
+          if [ -z "$URL" ]; then
+            echo "::notice::Set the repository variable VERCEL_PRODUCTION_URL to smoke-test the live site after each deploy."
+            exit 0
+          fi
+          URL="${URL%/}"
+          # The dashboard itself, served by Vercel.
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null "$URL/"
+          # The API through the rewrite to Render. Render may be waking up, so allow a minute.
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors "$URL/api/health" | head -c 300
+          echo
+          {
+            echo "### Dashboard deployed to Vercel"
+            echo
+            echo "- URL: $URL"
+            echo "- Commit: \`${{ github.event.workflow_run.head_sha || github.sha }}\`"
+            echo "- API through Vercel: \`/api/health\` answered"
+          } >> "$GITHUB_STEP_SUMMARY"
