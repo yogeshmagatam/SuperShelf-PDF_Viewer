@@ -310,7 +310,7 @@ export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = 
               key={f.title}
               className="rounded-xl border border-line bg-white p-6 hover:shadow-lg hover:border-line-strong transition"
             >
-              <span className="w-11 h-11 rounded-lg bg-ink text-white flex items-center justify-center">
+              <span className="w-11 h-11 rounded-lg bg-cerulean text-black flex items-center justify-center">
                 <f.icon className="w-5 h-5" />
               </span>
               <h3 className="mt-5 text-lg font-bold text-ink">{f.title}</h3>
