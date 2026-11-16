@@ -24,7 +24,10 @@ services:
     plan: free
     region: singapore
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/health
+    # Liveness only: /api/health also checks the database and storage, and a failing dependency
+    # there must not keep a new deploy from going live (the failure is logged and visible at
+    # /api/health instead).
+    healthCheckPath: /api/health/live
     autoDeploy: true # redeploys on every push to main
     envVars:
       - key: NODE_ENV
