@@ -53,7 +53,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: 'Privacy built in',
-    text: 'Export all of an organization’s data, erase a reader on request, and rely on retention limits and an activity log.'
+    text: 'Every lead keeps the consent it was given under, old data is deleted on a schedule, and an activity log records who did what.'
   }
 ];
 
@@ -280,11 +280,13 @@ export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = 
               </a>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-body">
-              {['Expiring signed links', 'Consent recorded with every lead', 'Export or erase your data'].map(t => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-ink" /> {t}
-                </li>
-              ))}
+              {['Expiring signed links', 'Consent recorded with every lead', 'Old data deleted automatically'].map(
+                t => (
+                  <li key={t} className="flex items-center gap-1.5">
+                    <Check className="w-4 h-4 text-ink" /> {t}
+                  </li>
+                )
+              )}
             </ul>
           </div>
           <div className="lg:pl-8 pb-8">
@@ -345,8 +347,8 @@ export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = 
               Respect for your readers’ data
             </h2>
             <p className="mt-4 text-lg text-body leading-relaxed">
-              Leads are personal data. SuperShelf records consent with each one, lets you export everything an
-              organization holds, erases a reader on request, and deletes old analytics automatically.
+              Leads are personal data. SuperShelf records consent with each one, keeps documents private by default, and
+              deletes old analytics and leads automatically.
             </p>
             <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
               <button
@@ -367,9 +369,9 @@ export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = 
           </div>
           <div className="grid grid-cols-2 gap-4">
             {[
-              { icon: Globe, t: 'GDPR and DPDP ready', d: 'Consent, access, erasure' },
+              { icon: Globe, t: 'Consent on every lead', d: 'Stored with the lead itself' },
               { icon: Lock, t: 'Private by default', d: 'Documents need a token' },
-              { icon: FileText, t: 'Full data export', d: 'One ZIP per organization' },
+              { icon: FileText, t: 'Retention limits', d: 'Old data deleted on a schedule' },
               { icon: ShieldCheck, t: 'Activity log', d: 'Who did what, and when' }
             ].map(i => (
               <div key={i.t} className="rounded-xl bg-canvas border border-line p-5">
