@@ -1,5 +1,5 @@
 import React from 'react';
-import { Upload, BarChart3, Users, Code2, ExternalLink, FileText, LogOut, Settings, CreditCard } from 'lucide-react';
+import { Upload, BarChart3, Users, Code2, ExternalLink, FileText, LogOut, Settings } from 'lucide-react';
 
 export default function Navbar({
   activeTab,
@@ -14,12 +14,7 @@ export default function Navbar({
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'leads', label: 'Leads Capture', icon: Users },
     { id: 'developer', label: 'API & Keys', icon: Code2 },
-    ...(user?.role === 'admin'
-      ? [
-          { id: 'team', label: 'Team', icon: Settings },
-          { id: 'account', label: 'Billing & Data', icon: CreditCard }
-        ]
-      : [])
+    ...(user?.role === 'admin' ? [{ id: 'team', label: 'Team', icon: Settings }] : [])
   ];
 
   return (
