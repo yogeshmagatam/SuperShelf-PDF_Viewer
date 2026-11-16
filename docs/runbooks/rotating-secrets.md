@@ -82,7 +82,7 @@ accounts for people, and keep this account for emergencies.
 
 ## Database
 
-If Render's database page offers to reset the credentials, use it. `DATABASE_URL` in `render.yaml` is read from
+If Render's database page offers to reset the credentials, use it. `DATABASE_URL` in `render.production.yaml` is read from
 the database, so the web service and the backup jobs follow it, and a restart picks up the change (a few seconds of
 errors; do it in a quiet hour). Check that the next backup run succeeds.
 
