@@ -374,7 +374,7 @@ export default function LandingPage({ onSignIn, initialLegalDoc = null, initialC
             <button
               type="button"
               onClick={() => setContactOpen(true)}
-              className="text-ink hover:text-body font-semibold transition cursor-pointer"
+              className="hover:text-ink transition cursor-pointer"
             >
               Contact Us
             </button>
