@@ -141,13 +141,17 @@ with `FOR UPDATE SKIP LOCKED`, and files live in R2, so any number of instances 
 - **Limits.** The service sleeps after 15 idle minutes (the next request takes about a minute),
   and the free database is deleted 30 days after it is created. Change `plan` in the file (and
   export the data first) before relying on it.
-- **Storage.** Production refuses local disk, so PDFs go to Cloudflare R2: create a bucket named
-  `supershelf` and an R2 API token with Object Read & Write on that bucket only.
+- **Storage.** Production refuses local disk, so PDFs go to Backblaze B2 (S3-compatible, 10 GB
+  free, no card needed to start). In B2: create a **private** bucket (the name must be unique
+  across B2, for example `supershelf-<something>`), note its S3 endpoint
+  (`s3.<region>.backblazeb2.com`), and create an application key limited to that bucket with
+  Read and Write access. B2 shows the key once. `S3_FORCE_PATH_STYLE=true` and the two
+  `AWS_*_CHECKSUM_*=WHEN_REQUIRED` settings keep the AWS SDK compatible with B2.
 - **Create it.** Render, New, Blueprint, pick this repository and the `main` branch, Blueprint
   path `render.free.yaml`. Render links the database and generates `SUPERSHELF_SECRET_KEY` and
-  `METRICS_TOKEN`; it asks for `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters), `S3_ENDPOINT`
-  (`https://<account-id>.r2.cloudflarestorage.com`), `S3_ACCESS_KEY_ID` and
-  `S3_SECRET_ACCESS_KEY`.
+  `METRICS_TOKEN`; it asks for `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters), `S3_BUCKET`,
+  `S3_ENDPOINT` (with `https://`), `S3_REGION` (the `<region>` part of the endpoint, for example
+  `us-east-005`), `S3_ACCESS_KEY_ID` (the key's keyID) and `S3_SECRET_ACCESS_KEY` (the key).
 - **Migrations** run when the server starts (`MIGRATE_ON_START=true`), because free services
   have no pre-deploy step. Pushes to `main` redeploy it automatically.
 - **Check.** `https://supershelf-pdf-api.onrender.com/api/health` answers directly, and
