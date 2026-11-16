@@ -9,12 +9,17 @@ export default function Navbar({
   user = null,
   onLogout = null
 }) {
+  // Members only work with documents; everything else is for administrators.
   const tabs = [
     { id: 'documents', label: 'Documents', icon: FileText },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'leads', label: 'Leads Capture', icon: Users },
-    { id: 'developer', label: 'API & Keys', icon: Code2 },
-    ...(user?.role === 'admin' ? [{ id: 'team', label: 'Team', icon: Settings }] : [])
+    ...(user?.role === 'admin'
+      ? [
+          { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+          { id: 'leads', label: 'Leads Capture', icon: Users },
+          { id: 'developer', label: 'API & Keys', icon: Code2 },
+          { id: 'team', label: 'Team', icon: Settings }
+        ]
+      : [])
   ];
 
   return (
