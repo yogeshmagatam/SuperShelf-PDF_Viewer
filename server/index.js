@@ -288,6 +288,21 @@ if (config.nodeEnv !== 'test') {
     logger.info(
       `SuperShelf API listening on http://localhost:${config.port} (${config.nodeEnv}, db: ${dbDriver()}, storage: ${storage.name})`
     );
+    if (config.storage.driver === 's3') {
+      // Where files go, and the shape of the credentials (lengths only, never the values),
+      // so a pasted-in wrong field is visible in the logs.
+      const s = config.storage;
+      logger.info(
+        {
+          bucket: s.bucket,
+          endpoint: s.endpoint || '(AWS default)',
+          region: s.region,
+          accessKeyIdLength: s.accessKeyId.length,
+          secretAccessKeyLength: s.secretAccessKey.length
+        },
+        'storage: s3 settings'
+      );
+    }
   });
 
   // Graceful shutdown: stop taking requests, let in-flight ones finish, then close the database.
