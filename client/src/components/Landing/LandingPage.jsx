@@ -1,19 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  Check,
-  Code2,
-  Eye,
-  FileText,
-  Globe,
-  KeyRound,
-  Lock,
-  Menu,
-  ShieldCheck,
-  UserCheck,
-  X
-} from 'lucide-react';
-import { fetchAuthConfig } from '../../lib/api';
+import React, { useState } from 'react';
+import { Check, Code2, Eye, FileText, Globe, KeyRound, Lock, Menu, ShieldCheck, UserCheck, X } from 'lucide-react';
 import ContactModal from './ContactModal';
 import LegalModal from './LegalModal';
 
@@ -143,24 +129,10 @@ function ProductMockup() {
   );
 }
 
-export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = null, initialContactOpen = false }) {
+export default function LandingPage({ onSignIn, initialLegalDoc = null, initialContactOpen = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [selfSignup, setSelfSignup] = useState(false);
   const [contactOpen, setContactOpen] = useState(initialContactOpen);
   const [legalDoc, setLegalDoc] = useState(initialLegalDoc);
-
-  useEffect(() => {
-    let live = true;
-    fetchAuthConfig()
-      .then(c => live && setSelfSignup(Boolean(c.selfSignup)))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const start = selfSignup ? onGetStarted : onSignIn;
-  const startLabel = selfSignup ? 'Get started free' : 'Sign in to your account';
 
   return (
     <div className="min-h-screen bg-white text-ink font-sans">
@@ -193,14 +165,6 @@ export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = 
             <button onClick={onSignIn} className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2">
               Sign in
             </button>
-            {selfSignup && (
-              <button
-                onClick={onGetStarted}
-                className="hidden sm:block px-5 py-2.5 rounded bg-cerise hover:bg-cerise/90 text-white text-sm font-semibold transition"
-              >
-                Get started
-              </button>
-            )}
             <button
               className="lg:hidden p-2 rounded text-ink hover:bg-raised"
               onClick={() => setMenuOpen(o => !o)}
@@ -265,12 +229,6 @@ export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = 
               and understand exactly how people engage with your content.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <button
-                onClick={start}
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded bg-cerise hover:bg-cerise/90 text-white font-semibold transition shadow-sm"
-              >
-                {startLabel} <ArrowRight className="w-4 h-4" />
-              </button>
               <a
                 href="#how"
                 className="inline-flex items-center px-7 py-3.5 rounded border-2 border-line-strong text-ink font-semibold hover:bg-raised transition"
@@ -388,12 +346,6 @@ export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
           <h2 className="text-3xl font-extrabold tracking-tight text-ink">Ready to share your first document?</h2>
           <p className="mt-3 text-lg text-body">Upload a PDF, embed the viewer, and watch the first reader arrive.</p>
-          <button
-            onClick={start}
-            className="mt-8 inline-flex items-center gap-2 px-8 py-3.5 rounded bg-cerise hover:bg-cerise/90 text-white font-semibold transition"
-          >
-            {startLabel} <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
       </section>
 
