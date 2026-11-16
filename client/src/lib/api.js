@@ -202,21 +202,11 @@ async function jsonRequest(method, path, body, fallbackError) {
   return data;
 }
 
-// Sign-up, data export and erasure
+// Sign-up
 export const fetchAuthConfig = () =>
   jsonRequest('GET', '/auth/config', undefined, 'Failed to load sign-in options').catch(() => ({ selfSignup: false }));
 export const signupUser = body =>
   jsonRequest('POST', '/auth/signup', body, 'Could not create the account').then(d => d.user);
-export const fetchOrganization = () =>
-  jsonRequest('GET', '/org', undefined, 'Failed to load the organization').then(d => d.organization);
-export const requestOrgDeletion = (confirm, immediate) =>
-  jsonRequest('POST', '/org/deletion', { confirm, immediate }, 'Could not schedule the deletion');
-export const cancelOrgDeletion = () =>
-  jsonRequest('DELETE', '/org/deletion', undefined, 'Could not cancel the deletion');
-export const eraseLeadsByEmail = email =>
-  jsonRequest('DELETE', `/leads?email=${encodeURIComponent(email)}`, undefined, 'Could not erase the leads');
-/** A plain link: the browser downloads the ZIP using the session cookie. */
-export const ORG_EXPORT_URL = `${API_BASE}/org/export`;
 
 // Team
 export const fetchMembers = () =>
