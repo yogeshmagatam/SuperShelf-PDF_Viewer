@@ -1,0 +1,78 @@
+# Free-tier Render Blueprint: the SuperShelf API (built from the Dockerfile) and its Postgres.
+# The dashboard is served by Vercel (client/vercel.json forwards /api, /sdk, /legal, /demo and
+# /runtime-config.js to this service). render.yaml is the full paid staging + production setup.
+#
+# Create it in Render: New, Blueprint, pick this repository, Blueprint path `render.free.yaml`.
+# Render asks for the `sync: false` values; see docs/DEPLOYMENT.md, "Free tier on Render".
+#
+# Free-tier limits: the web service sleeps after 15 idle minutes (the next request takes about a
+# minute), and a free Postgres database is deleted 30 days after creation. Move both to paid plans
+# (change `plan` below) before relying on it.
+
+databases:
+  - name: supershelf-free-db
+    plan: free
+    region: singapore
+    databaseName: supershelf
+    user: supershelf
+    ipAllowList: [] # reachable only from Render services in the same region
+
+services:
+  - type: web
+    name: supershelf-pdf-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true # redeploys on every push to main
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: supershelf-free-db
+          property: connectionString
+      # Free services have no pre-deploy step, so migrations run when the server starts.
+      - key: MIGRATE_ON_START
+        value: 'true'
+      - key: SUPERSHELF_SECRET_KEY
+        generateValue: true
+      - key: METRICS_TOKEN
+        generateValue: true
+
+      # The first administrator, created on first start. Password: at least 12 characters.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+      # Uploaded PDFs live in Cloudflare R2 (S3-compatible); local disk is wiped on every deploy.
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        value: supershelf
+      - key: S3_ENDPOINT
+        sync: false # https://<account-id>.r2.cloudflarestorage.com
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+      # The dashboard on Vercel: the browser's origin, and where links in emails and billing point.
+      - key: APP_URL
+        value: https://super-shelf-pdf-viewer.vercel.app
+      - key: CORS_ORIGINS
+        value: https://super-shelf-pdf-viewer.vercel.app
+      - key: TRUST_PROXY
+        value: '2' # Vercel, then Render's load balancer
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: SELF_SIGNUP_ENABLED
+        value: 'false' # needs the LEGAL_* values first (docs/LAUNCH-CHECKLIST.md)
+      - key: SEED_DEMO_DATA
+        value: 'false'
+      - key: LOG_LEVEL
+        value: info

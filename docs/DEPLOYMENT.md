@@ -133,6 +133,27 @@ The new migrations (plans, consent, erasure log) run in the release step like an
 Production runs two instances. Rate limits are shared through Redis, background jobs are claimed
 with `FOR UPDATE SKIP LOCKED`, and files live in R2, so any number of instances is safe.
 
+## Free tier on Render
+
+`render.free.yaml` runs the API on Render's free plan: one Docker web service
+(`supershelf-pdf-api`) and a free Postgres, both in Singapore. The dashboard stays on Vercel.
+
+- **Limits.** The service sleeps after 15 idle minutes (the next request takes about a minute),
+  and the free database is deleted 30 days after it is created. Change `plan` in the file (and
+  export the data first) before relying on it.
+- **Storage.** Production refuses local disk, so PDFs go to Cloudflare R2: create a bucket named
+  `supershelf` and an R2 API token with Object Read & Write on that bucket only.
+- **Create it.** Render, New, Blueprint, pick this repository and the `main` branch, Blueprint
+  path `render.free.yaml`. Render links the database and generates `SUPERSHELF_SECRET_KEY` and
+  `METRICS_TOKEN`; it asks for `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters), `S3_ENDPOINT`
+  (`https://<account-id>.r2.cloudflarestorage.com`), `S3_ACCESS_KEY_ID` and
+  `S3_SECRET_ACCESS_KEY`.
+- **Migrations** run when the server starts (`MIGRATE_ON_START=true`), because free services
+  have no pre-deploy step. Pushes to `main` redeploy it automatically.
+- **Check.** `https://supershelf-pdf-api.onrender.com/api/health` answers directly, and
+  `https://super-shelf-pdf-viewer.vercel.app/api/health` answers through Vercel. If Render gives
+  the service another address, update every rewrite in `client/vercel.json`.
+
 ## Dashboard on Vercel, API on Render (optional)
 
 Vercel can host the dashboard while Render keeps running the server. Vercel only serves static
@@ -141,7 +162,7 @@ files: it cannot run the API, the background jobs or the database, so Render sta
 (`/api`, `/sdk`, `/legal`, `/demo`, `/runtime-config.js`) to Render. The browser only ever talks
 to the Vercel domain, so the session cookie stays first-party and no CORS is involved.
 
-1. **Render URL.** `client/vercel.json` forwards to `https://supershelf-production.onrender.com`.
+1. **Render URL.** `client/vercel.json` forwards to `https://supershelf-pdf-api.onrender.com` (the free-tier service in `render.free.yaml`).
    If the Render service has another URL (or a custom domain such as `api.`), replace it in every
    rewrite there.
 2. **Vercel project.** Import the repository and set **Root Directory** to `client`. Framework,
