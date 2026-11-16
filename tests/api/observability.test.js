@@ -47,6 +47,24 @@ describe('/api/health', () => {
   }, 15_000);
 });
 
+describe('S3 storage error descriptions', () => {
+  it('names the error code and HTTP status instead of a bare UnknownError', async () => {
+    const { describeS3Error } = await import('../../server/storage/index.js');
+    const bodyless = Object.assign(new Error('UnknownError'), {
+      name: 'UnknownError',
+      $metadata: { httpStatusCode: 403 }
+    });
+    expect(describeS3Error(bodyless)).toBe('UnknownError (HTTP 403)');
+    const denied = Object.assign(new Error('The key is not valid'), {
+      name: 'InvalidAccessKeyId',
+      Code: 'InvalidAccessKeyId',
+      $metadata: { httpStatusCode: 403 }
+    });
+    expect(describeS3Error(denied)).toBe('InvalidAccessKeyId (HTTP 403): The key is not valid');
+    expect(describeS3Error(new Error('socket hang up'))).toBe('Error: socket hang up');
+  });
+});
+
 describe('/api/health/live', () => {
   it('answers 200 without touching dependencies, even when storage is down', async () => {
     const { storage } = await import('../../server/storage/index.js');

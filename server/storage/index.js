@@ -133,11 +133,30 @@ export class S3Storage {
     await s3.send(new this._sdk.DeleteObjectCommand({ Bucket: this.opts.bucket, Key: this._key(key) }));
   }
 
+  /**
+   * Lists at most one object under the prefix. Unlike HeadBucket, this works with keys limited to
+   * one bucket on S3-compatible stores (Backblaze B2 needs listBuckets for HeadBucket), and its
+   * errors carry a code (InvalidAccessKeyId, SignatureDoesNotMatch, AccessDenied, NoSuchBucket).
+   */
   async healthy() {
     const s3 = await this._s3();
-    await s3.send(new this._sdk.HeadBucketCommand({ Bucket: this.opts.bucket }));
+    try {
+      await s3.send(
+        new this._sdk.ListObjectsV2Command({ Bucket: this.opts.bucket, Prefix: this.opts.prefix, MaxKeys: 1 })
+      );
+    } catch (err) {
+      throw new Error(describeS3Error(err));
+    }
     return true;
   }
+}
+
+/** "AccessDenied (HTTP 403): <message>" instead of the SDK's bare "UnknownError" for body-less replies. */
+export function describeS3Error(err) {
+  const status = err?.$metadata?.httpStatusCode;
+  const code = err?.Code || err?.name || 'Error';
+  const message = err?.message && err.message !== code ? `: ${err.message}` : '';
+  return `${code}${status ? ` (HTTP ${status})` : ''}${message}`.slice(0, 200);
 }
 
 export const storage = config.storage.driver === 's3' ? new S3Storage(config.storage) : new LocalStorage();
