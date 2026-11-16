@@ -123,7 +123,6 @@ export default function App() {
       return (
         <LandingPage
           onSignIn={() => openAuth('login')}
-          onGetStarted={() => openAuth('signup')}
           initialLegalDoc={legalDocFromPath()}
           initialContactOpen={isContactFromPath()}
         />
