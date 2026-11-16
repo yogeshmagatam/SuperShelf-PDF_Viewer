@@ -190,41 +190,6 @@ Step-by-step setup (Render Blueprint, Backblaze B2 keys, Vercel secrets `VERCEL_
 
 ---
 
-## 🔐 How Token Security Works
-
-1. **Private by default**: private documents reject requests without a valid viewing token (`401 Unauthorized`).
-2. **Get a token from your backend**: call the API with an API key that has the `tokens:create` scope:
-   ```bash
-   curl -X POST https://super-shelf-pdf-viewer.vercel.app/api/v1/tokens/generate \
-     -H "X-API-Key: $SUPERSHELF_API_KEY" -H "Content-Type: application/json" \
-     -d '{"documentId": "doc_123", "expiresInSeconds": 3600, "allowDownload": false}'
-   ```
-   Or sign it yourself with your organization's signing secret (**API & Keys → Signing secret**):
-   ```javascript
-   import crypto from 'crypto';
-
-   const now = Math.floor(Date.now() / 1000);
-   const payload = Buffer.from(JSON.stringify({
-     typ: 'ss.view',            // required
-     docId: 'doc_123',
-     iat: now,
-     exp: now + 3600,           // keep it short; the API never issues more than 30 days
-     dl: false,                 // download
-     pr: false,                 // print
-     email: 'reader@example.com',
-     wm: 'CONFIDENTIAL',
-     nonce: crypto.randomBytes(6).toString('hex')
-   })).toString('base64url');
-
-   const signature = crypto.createHmac('sha256', process.env.SUPERSHELF_SIGNING_SECRET).update(payload).digest('base64url');
-   const token = `${payload}.${signature}`;
-   ```
-3. **Open the viewer**: pass the token to `SuperShelf({ documentId, token }, '#viewer')`. SuperShelf checks the signature and expiry, then streams the pages to the canvas.
-
-Details, including secret rotation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
----
-
 ## 📝 Recent changes
 
 - **Hosting**: dashboard on Vercel, API and Postgres on Render's free plan, PDFs in Backblaze B2, deploys automatic on every merge to `main`. Health now has a liveness check (`/api/health/live`) and logs why readiness fails; storage settings are trimmed and their shape logged at startup.
