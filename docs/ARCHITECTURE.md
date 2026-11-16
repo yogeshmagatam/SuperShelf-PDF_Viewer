@@ -31,14 +31,12 @@ flowchart LR
   google[Google sign-in]
   sentry[Sentry]
   grafana[Grafana: metrics and logs]
-  hook[Customer's webhook endpoint]
 
   reader -->|opens page| site
   site -->|embeds viewer, SDK from cdn.| ss
   reader -->|reads document, lead form, telemetry| ss
   admin -->|dashboard| ss
   backend -->|API key: mint tokens, read documents| ss
-  ss -->|signed events: lead.captured, document.ready| hook
   ss <-->|checkout, subscription events| stripe
   ss -->|ID token verification| google
   ss -->|errors| sentry
@@ -82,7 +80,7 @@ flowchart TB
 | Embed SDK | `sdk/supershelf.js` | one script tag or `<iframe>` for customers; served from `cdn.` |
 | Database | PostgreSQL 17 through Drizzle ORM | SQL migrations in `server/db/migrations`; embedded PGlite in development and tests |
 | Files | `server/storage` | `local` disk (development), `s3` for AWS S3, Cloudflare R2, MinIO |
-| Jobs | `server/jobs` | a table in Postgres consumed with `FOR UPDATE SKIP LOCKED`: webhooks, document processing, cleanup, deletion, retention |
+| Jobs | `server/jobs` | a table in Postgres consumed with `FOR UPDATE SKIP LOCKED`: document processing, cleanup, deletion, retention |
 | Rate limits | `server/http/rateLimits.js` | in memory per instance, or shared through Redis when `REDIS_URL` is set |
 | Billing | `server/billing/` | plans and limits, Stripe and Razorpay adapters, webhook processing |
 | Legal | `legal/` and `server/routes/legal.js` | Terms, Privacy Policy, DPA and sub-processors, served at `/legal` |
@@ -135,16 +133,12 @@ sequenceDiagram
   participant R as Reader
   participant V as Viewer (lead gate)
   participant A as API
-  participant Q as Job queue
-  participant H as Customer webhook
 
   V->>R: show form and consent checkbox
   R->>V: details, ticks consent
   V->>A: POST /leads (consent: true)
   A->>A: store lead with consentAt and notice version
-  A->>Q: enqueue webhook.deliver
   A-->>V: 201
-  Q->>H: signed POST lead.captured (retries with backoff)
 ```
 
 A lead without consent is rejected. The organization can erase one person's leads by email (`DELETE /leads?email=`), which also updates counters and
@@ -198,13 +192,11 @@ erDiagram
   users ||--o{ memberships : "belongs to"
   organizations ||--o{ documents : owns
   organizations ||--o{ api_keys : has
-  organizations ||--o{ webhooks : has
   organizations ||--o{ audit_log : records
   organizations ||--o{ leads : collects
   documents ||--o| document_texts : "extracted text"
   documents ||--o{ analytics_events : "viewed in"
   documents ||--o{ leads : "gates"
-  webhooks ||--o{ webhook_deliveries : sends
   users ||--o{ sessions : "signed in as"
   organizations ||--o{ sessions : "scoped to"
   organizations {
@@ -233,7 +225,7 @@ erDiagram
   }
 ```
 
-Other tables: `api_key_requests` (the per-key access log), `org_signing_secrets` (encrypted per-organization token-signing secrets), `jobs` (the queue), `billing_events` (processed webhook ids), `erasure_log` (proof of erasure, no personal data).
+Other tables: `api_key_requests` (the per-key access log), `org_signing_secrets` (encrypted per-organization token-signing secrets), `jobs` (the queue), `billing_events` (processed payment-provider webhook ids), `erasure_log` (proof of erasure, no personal data). `webhooks` and `webhook_deliveries` are left over from the removed outgoing-webhooks feature: nothing writes to them, and they are kept only so existing rows are not deleted.
 Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes organization deletion complete and safe.
 
 ## 6. Security, privacy and tenancy
@@ -244,7 +236,6 @@ Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes
   scoped keys (`documents:read`, `tokens:create`), one per client, stored as hashes. Only an administrator session can create a key, change its permissions or revoke it; a key itself is refused on those routes. Every request made with a key is logged (time, method, path without query string, status, IP, user agent) in `api_key_requests` and shown per client in the dashboard (connected clients, connections, refused requests); the log is purged after `API_KEY_LOG_RETENTION_DAYS` (90). Viewer: signed, expiring tokens.
 - **Secrets.** Platform secrets only in environment variables, never in the image or the repository; viewer-token keys can be rotated without breaking tokens in circulation.
   Organization signing secrets are generated from the dashboard and stored encrypted (section 4.1).
-- **Outgoing calls.** Webhooks only go to public `https` hosts in production (blocks access to internal networks), are signed, and retried.
 - **Uploads.** PDF signature check, 50 MB limit, files stored under generated keys (no user-controlled paths).
 - **CSV and exports.** Cells that start with `=`, `+`, `-` or `@` are neutralised.
 - **Transport and edge.** TLS and WAF at Cloudflare; strict security headers; per-document `frame-ancestors`.

@@ -113,8 +113,7 @@ The server boots on `http://localhost:4000`, applies database migrations, create
 - **API Health**: `http://localhost:4000/api/health`
 - **API reference** (OpenAPI): `http://localhost:4000/api/docs`, spec at `/api/v1/openapi.json`
 
-#### Webhooks, API key scopes and team (Phase 3)
-- **Webhooks** (Team tab, or `/api/v1/webhooks`): `lead.captured` and `document.ready`. Each delivery is signed with `X-SuperShelf-Signature: t=<unix>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret. Failed deliveries retry with increasing delays (6 attempts). In production, targets must be public https URLs.
+#### API key scopes and team (Phase 3)
 - **API key scopes**: `documents:read` and `tokens:create`. Create keys with only what an integration needs.
 - **Team and activity** (admin only): add people, change roles, and review an audit log of sensitive actions.
 

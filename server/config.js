@@ -110,9 +110,6 @@ export const config = Object.freeze({
   /** Run the background job worker inside the API process (default on). */
   runWorker: bool(process.env.RUN_WORKER, true),
 
-  /** Allow webhooks to target localhost / private networks (development only). */
-  allowPrivateWebhookTargets: bool(process.env.ALLOW_PRIVATE_WEBHOOK_TARGETS, !isProduction),
-
   /** Release identifier (git SHA, baked into the image). */
   release: process.env.RELEASE || 'dev',
 

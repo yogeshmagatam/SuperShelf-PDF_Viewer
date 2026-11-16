@@ -55,7 +55,7 @@ npm run build:client && npm run test:e2e    # browser test: upload, embed, read,
 2. Copy the document's ID from its card, put it in the embed code from [ONBOARDING.md](ONBOARDING.md#3-put-it-on-your-website), and paste it into `demo/index.html` or any web page.
 3. Open the page, fill in the lead form (tick the consent box), and read a few pages.
 4. Back in the dashboard: **Analytics** shows the session, **Leads Capture** shows the lead.
-5. **Team** has members, webhooks and the activity log. **Billing & Data** has the plan, export and deletion.
+5. **Team** has members and the activity log. Plan, export and deletion have no dashboard page; they are API-only (see [data-requests.md](runbooks/data-requests.md)).
 
 ### Where things are
 

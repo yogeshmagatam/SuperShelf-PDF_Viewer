@@ -11,7 +11,6 @@ import {
   Menu,
   ShieldCheck,
   UserCheck,
-  Webhook,
   X
 } from 'lucide-react';
 import { fetchAuthConfig } from '../../lib/api';
@@ -46,9 +45,9 @@ const FEATURES = [
     text: 'One script tag or an iframe puts the viewer on your site, your LMS or your CMS. Snippets for HTML, React, Vue and more.'
   },
   {
-    icon: Webhook,
-    title: 'API and webhooks',
-    text: 'Mint short-lived viewing tokens from your backend and get signed webhooks when a lead arrives or a document is ready.'
+    icon: KeyRound,
+    title: 'Developer API',
+    text: 'Mint short-lived viewing tokens from your backend and manage documents, leads and analytics with scoped API keys.'
   },
   {
     icon: ShieldCheck,
