@@ -202,16 +202,11 @@ async function jsonRequest(method, path, body, fallbackError) {
   return data;
 }
 
-// Sign-up, billing, data export and erasure
+// Sign-up, data export and erasure
 export const fetchAuthConfig = () =>
   jsonRequest('GET', '/auth/config', undefined, 'Failed to load sign-in options').catch(() => ({ selfSignup: false }));
 export const signupUser = body =>
   jsonRequest('POST', '/auth/signup', body, 'Could not create the account').then(d => d.user);
-export const fetchBilling = () => jsonRequest('GET', '/billing', undefined, 'Failed to load billing');
-export const startCheckout = plan => jsonRequest('POST', '/billing/checkout', { plan }, 'Could not start checkout');
-export const openBillingPortal = () =>
-  jsonRequest('POST', '/billing/portal', undefined, 'Could not open the billing portal');
-export const cancelSubscription = () => jsonRequest('POST', '/billing/cancel', undefined, 'Could not cancel the plan');
 export const fetchOrganization = () =>
   jsonRequest('GET', '/org', undefined, 'Failed to load the organization').then(d => d.organization);
 export const requestOrgDeletion = (confirm, immediate) =>
