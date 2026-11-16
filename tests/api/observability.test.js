@@ -47,6 +47,24 @@ describe('/api/health', () => {
   }, 15_000);
 });
 
+describe('/api/health/live', () => {
+  it('answers 200 without touching dependencies, even when storage is down', async () => {
+    const { storage } = await import('../../server/storage/index.js');
+    const original = storage.healthy;
+    storage.healthy = async () => {
+      throw new Error('bucket unreachable');
+    };
+    try {
+      const res = await call(app, 'GET', '/api/health/live');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ status: 'ok' });
+      expect(res.headers['cache-control']).toBe('no-store');
+    } finally {
+      storage.healthy = original;
+    }
+  });
+});
+
 describe('/metrics', () => {
   const token = process.env.METRICS_TOKEN;
 
