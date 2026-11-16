@@ -12,7 +12,7 @@ What it costs to run SuperShelf, so you can price plans and decide when to move 
 
 | Stage | Hosting | Monthly cost | When it fits |
 | --- | --- | --- | --- |
-| **Launch** (recommended start) | Render + Cloudflare R2 (what `render.yaml` sets up) | **about $100 to $150** (₹9,000 to ₹13,500) for staging and production | first customers, up to a few thousand readers a month |
+| **Launch** (recommended start) | Render + Cloudflare R2 (what `render.production.yaml` sets up) | **about $100 to $150** (₹9,000 to ₹13,500) for staging and production | first customers, up to a few thousand readers a month |
 | **AWS, lean** | one Fargate task, small RDS, one load balancer | **about $71** (₹6,400) for production only | you need AWS (customer demand, credits, Mumbai region) but traffic is small |
 | **AWS, production-ready** | 2 tasks in 2 zones, Multi-AZ database, Redis, NAT, WAF | **about $260** (₹23,500), **about $300** with a small staging | paying customers who expect high availability |
 | **AWS, scale** | 6 to 10 tasks, larger Multi-AZ database, replicas | **about $900 to $1,500** (₹81,000 to ₹135,000) | thousands of active organizations |

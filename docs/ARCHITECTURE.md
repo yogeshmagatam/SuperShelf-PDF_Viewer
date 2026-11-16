@@ -273,7 +273,7 @@ Ordered by what to do first. The first three matter before a large customer or b
 
 ## 8. Deployment topologies
 
-**Today (launch): Render and Cloudflare R2.** `render.yaml` defines staging and production: a web service from the container image, managed Postgres and Redis, cron
+**Today (launch): Render and Cloudflare R2.** `render.production.yaml` defines staging and production: a web service from the container image, managed Postgres and Redis, cron
 jobs for backups, R2 buckets, Cloudflare in front. CI builds one image per commit, staging deploys it on every merge, and production promotes the same image from a `vX.Y.Z` tag.
 
 **Target (scale): AWS.** The same image runs unchanged.

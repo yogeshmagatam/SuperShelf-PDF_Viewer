@@ -36,7 +36,7 @@ only background jobs are doing the damage. Do not repair data in place before ke
 
 1. Render, the database, Recovery. Choose the time just before the incident (check it in UTC against the Sentry or Loki timeline).
 2. Render restores into a **new** database instance. Leave the old one untouched.
-3. Point the service at the new database (update `DATABASE_URL`, or the database reference in `render.yaml`), keeping the web
+3. Point the service at the new database (update `DATABASE_URL`, or the database reference in `render.production.yaml`), keeping the web
    service scaled to 0.
 4. [Bring the application back](#bring-the-application-back).
 

@@ -12,7 +12,7 @@ Launch is "go" when every 🔴 item is ticked, the open 🟡 items have a date, 
 | 🔴 | A **company** (or you as an individual) is named in the legal texts: `LEGAL_COMPANY_NAME`, address, contact email | `/legal/privacy` shows no `[SET …]` markers |
 | 🔴 | **Grievance Officer** named and reachable (required in India): `LEGAL_GRIEVANCE_OFFICER_NAME/EMAIL` | the mailbox receives a test message |
 | 🔴 | A **lawyer reviewed** `legal/` (privacy policy, terms, DPA, sub-processors) for your company and countries | written sign-off; then set `LEGAL_REVIEWED=true` so the DRAFT banner disappears |
-| 🔴 | The **sub-processor list** matches what you really use (hosting, storage, Sentry, Grafana, payments, email) | compare with `render.yaml` or the AWS account |
+| 🔴 | The **sub-processor list** matches what you really use (hosting, storage, Sentry, Grafana, payments, email) | compare with `render.production.yaml` or the AWS account |
 | 🔴 | Sign-up requires accepting Terms and DPA, and the version is stored | create an organization; `terms_version` and `terms_accepted_at` are set |
 | 🔴 | Lead form requires consent and stores `consent_at` | submit a lead without ticking: refused; with: stored |
 | 🔴 | **Export** and **deletion** tested end to end on staging | follow [runbooks/data-requests.md](runbooks/data-requests.md#testing-it) |

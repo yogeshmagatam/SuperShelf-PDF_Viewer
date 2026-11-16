@@ -14,6 +14,6 @@ Each is bound by a data processing agreement.
 | Stripe, Inc. or Razorpay Software Pvt. Ltd. | Payment processing for paid plans (whichever the Customer's checkout used) | billing contact, payment details held by the provider | United States / India |
 | Google LLC | Optional "Sign in with Google" | name, email, profile picture of the signing-in user | United States / global |
 
-> **For the operator:** this table is the starting list for the default deployment in `render.yaml`. Edit it to match what you actually use
+> **For the operator:** this table is the starting list for the default deployment in `render.production.yaml`. Edit it to match what you actually use
 > (for example AWS instead of Render, or an email provider) *before* launch, and keep it in step with `docs/COSTING.md` and the
 > architecture. Changes need 30 days' notice to Customers.
