@@ -117,9 +117,7 @@ function ProductMockup() {
                   <div className={`h-full rounded-full bg-cerulean ${d.bar}`} />
                 </div>
               </div>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-ink">
-                {d.tag}
-              </span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-ink">{d.tag}</span>
               <span className="text-xs text-body w-12 text-right tabular-nums">{d.views.toLocaleString()}</span>
             </div>
           ))}
@@ -146,12 +144,7 @@ function ProductMockup() {
   );
 }
 
-export default function LandingPage({
-  onSignIn,
-  onGetStarted,
-  initialLegalDoc = null,
-  initialContactOpen = false
-}) {
+export default function LandingPage({ onSignIn, onGetStarted, initialLegalDoc = null, initialContactOpen = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selfSignup, setSelfSignup] = useState(false);
   const [contactOpen, setContactOpen] = useState(initialContactOpen);
@@ -178,11 +171,7 @@ export default function LandingPage({
           <Logo />
           <nav className="hidden lg:flex items-center gap-8" aria-label="Main">
             {NAV.map(n => (
-              <a
-                key={n.href}
-                href={n.href}
-                className="text-sm font-semibold text-ink hover:text-body transition"
-              >
+              <a key={n.href} href={n.href} className="text-sm font-semibold text-ink hover:text-body transition">
                 {n.label}
               </a>
             ))}
@@ -202,10 +191,7 @@ export default function LandingPage({
             >
               Contact Us
             </button>
-            <button
-              onClick={onSignIn}
-              className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2"
-            >
+            <button onClick={onSignIn} className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2">
               Sign in
             </button>
             {selfSignup && (
@@ -414,7 +400,10 @@ export default function LandingPage({
       <footer className="bg-white border-t border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <Logo />
-          <nav className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-sm text-body" aria-label="Footer">
+          <nav
+            className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-sm text-body"
+            aria-label="Footer"
+          >
             <button
               type="button"
               onClick={() => setLegalDoc('privacy')}
