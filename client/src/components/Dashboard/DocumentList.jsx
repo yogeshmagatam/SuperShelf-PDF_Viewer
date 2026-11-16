@@ -105,15 +105,21 @@ export default function DocumentList({
           <FileText className="w-10 h-10 text-muted mx-auto mb-3" />
           <h3 className="text-sm font-semibold text-ink">No documents found</h3>
           <p className="text-xs text-muted mt-1 max-w-sm mx-auto">
-            {search ? 'Try adjusting your search criteria.' : 'Upload your first PDF document to begin.'}
+            {search
+              ? 'Try adjusting your search criteria.'
+              : user?.role === 'admin'
+                ? 'Upload your first PDF document to begin.'
+                : 'Documents your administrators upload will appear here.'}
           </p>
-          <button
-            onClick={onOpenUpload}
-            className="mt-4 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-on-primary rounded-lg text-xs font-medium inline-flex items-center gap-1.5 shadow-sm"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Upload Document</span>
-          </button>
+          {user?.role === 'admin' && (
+            <button
+              onClick={onOpenUpload}
+              className="mt-4 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-on-primary rounded-lg text-xs font-medium inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Upload Document</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -232,13 +238,15 @@ export default function DocumentList({
                     <span>View</span>
                   </button>
 
-                  <button
-                    onClick={() => onOpenAnalytics(doc.id)}
-                    className="p-1.5 text-body hover:text-ink hover:bg-raised rounded-md border border-line transition"
-                    title="Document Analytics"
-                  >
-                    <BarChart2 className="w-3.5 h-3.5" />
-                  </button>
+                  {user?.role === 'admin' && (
+                    <button
+                      onClick={() => onOpenAnalytics(doc.id)}
+                      className="p-1.5 text-body hover:text-ink hover:bg-raised rounded-md border border-line transition"
+                      title="Document Analytics"
+                    >
+                      <BarChart2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
                   {/* Admin Only: Document Settings & Deletion */}
                   {user?.role === 'admin' && (

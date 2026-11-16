@@ -173,6 +173,10 @@ export default function App() {
     setDocuments(prev => prev.filter(d => d.id !== id));
   };
 
+  // Members only ever see Documents, even if an admin-only tab was open when their role changed.
+  const isAdmin = user?.role === 'admin';
+  const shownTab = isAdmin ? activeTab : 'documents';
+
   const navigateToAnalytics = docId => {
     setPreselectedDocId(docId);
     setActiveTab('analytics');
@@ -182,7 +186,7 @@ export default function App() {
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans selection:bg-primary selection:text-on-primary">
       {/* Top Navbar */}
       <Navbar
-        activeTab={activeTab}
+        activeTab={shownTab}
         setActiveTab={setActiveTab}
         user={user}
         onLogout={handleLogout}
@@ -203,7 +207,7 @@ export default function App() {
           </div>
         ) : (
           <>
-            {activeTab === 'documents' && (
+            {shownTab === 'documents' && (
               <DocumentList
                 documents={documents}
                 user={user}
@@ -215,13 +219,15 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'analytics' && <AnalyticsView documents={documents} preselectedDocId={preselectedDocId} />}
+            {shownTab === 'analytics' && isAdmin && (
+              <AnalyticsView documents={documents} preselectedDocId={preselectedDocId} />
+            )}
 
-            {activeTab === 'leads' && <LeadsView documents={documents} />}
+            {shownTab === 'leads' && isAdmin && <LeadsView documents={documents} />}
 
-            {activeTab === 'team' && user?.role === 'admin' && <TeamView user={user} />}
+            {shownTab === 'team' && isAdmin && <TeamView user={user} />}
 
-            {activeTab === 'developer' && <DeveloperHub user={user} />}
+            {shownTab === 'developer' && isAdmin && <DeveloperHub user={user} />}
           </>
         )}
       </main>
