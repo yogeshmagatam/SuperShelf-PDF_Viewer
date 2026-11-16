@@ -1,19 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Users, Webhook, History, Plus, Trash2, Send, Copy, Check, ChevronDown, ChevronRight } from 'lucide-react';
-import {
-  fetchMembers,
-  addMember,
-  changeMemberRole,
-  removeMember,
-  fetchWebhooks,
-  fetchWebhookEvents,
-  createWebhook,
-  updateWebhook,
-  deleteWebhook,
-  testWebhook,
-  fetchWebhookDeliveries,
-  fetchAudit
-} from '../../lib/api';
+import { Users, History, Plus, Trash2, KeyRound } from 'lucide-react';
+import { fetchMembers, addMember, changeMemberRole, removeMember, setMemberPassword, fetchAudit } from '../../lib/api';
+
+const MIN_PASSWORD = 12;
 
 const card = 'bg-panel p-6 rounded-xl border border-line space-y-4';
 const input =
@@ -48,8 +37,12 @@ function ErrorLine({ message }) {
 function Members({ currentUser }) {
   const [members, setMembers] = useState([]);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ email: '', role: 'member' });
+  const [form, setForm] = useState({ email: '', role: 'member', password: '' });
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  // The member whose "Set password" box is open, and what has been typed into it.
+  const [pwFor, setPwFor] = useState(null);
+  const [pwValue, setPwValue] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +57,7 @@ function Members({ currentUser }) {
 
   const run = async fn => {
     setError('');
+    setNotice('');
     try {
       await fn();
       await load();
@@ -76,10 +70,26 @@ function Members({ currentUser }) {
     e.preventDefault();
     setBusy(true);
     await run(async () => {
-      await addMember({ email: form.email.trim(), role: form.role });
-      setForm({ email: '', role: 'member' });
+      const email = form.email.trim();
+      await addMember({ email, role: form.role, ...(form.password ? { password: form.password } : {}) });
+      setForm({ email: '', role: 'member', password: '' });
+      setNotice(
+        form.password
+          ? `Added ${email}. Share the password with them privately; they can sign in with it or with Google.`
+          : `Added ${email}. They sign in with Google using this email.`
+      );
     });
     setBusy(false);
+  };
+
+  const handleSetPassword = async (e, m) => {
+    e.preventDefault();
+    await run(async () => {
+      await setMemberPassword(m.id, pwValue);
+      setPwFor(null);
+      setPwValue('');
+      setNotice(`Password set for ${m.email}. They were signed out and can now sign in with it.`);
+    });
   };
 
   return (
@@ -87,41 +97,83 @@ function Members({ currentUser }) {
       <SectionTitle
         icon={Users}
         title="Team"
-        subtitle="People who can sign in to this organization. New people sign in with Google using the email you add."
+        subtitle="People who can sign in to this organization, with Google or with a password you set for them."
       />
       <ErrorLine message={error} />
+      {notice && (
+        <div className="text-xs border rounded-lg px-3 py-2 text-link bg-cerulean/20 border-cerulean/20">{notice}</div>
+      )}
 
       <div className="divide-y divide-line border border-line rounded-lg overflow-hidden bg-sunken">
         {members.map(m => (
-          <div key={m.id} className="p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div>
-              <div className="font-semibold text-ink">{m.name || m.email}</div>
-              <div className="text-body">
-                {m.email}
-                {m.id === currentUser?.id ? ' (you)' : ''}
+          <div key={m.id} className="p-3 text-xs space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-semibold text-ink">{m.name || m.email}</div>
+                <div className="text-body">
+                  {m.email}
+                  {m.id === currentUser?.id ? ' (you)' : ''}
+                </div>
+                <div className="text-muted">{m.hasPassword ? 'Password or Google sign-in' : 'Google sign-in only'}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                {m.id !== currentUser?.id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwFor(pwFor === m.id ? null : m.id);
+                      setPwValue('');
+                    }}
+                    className={`${ghostBtn} flex items-center gap-1`}
+                    title="Set a password this person can sign in with"
+                  >
+                    <KeyRound className="w-3 h-3" />
+                    {m.hasPassword ? 'Reset password' : 'Set password'}
+                  </button>
+                )}
+                <select
+                  value={m.role}
+                  disabled={m.id === currentUser?.id}
+                  onChange={e => run(() => changeMemberRole(m.id, e.target.value))}
+                  className={input}
+                >
+                  <option value="admin">Admin</option>
+                  <option value="member">Member</option>
+                </select>
+                <button
+                  disabled={m.id === currentUser?.id}
+                  onClick={() =>
+                    confirm(`Remove ${m.email}? They will be signed out immediately.`) && run(() => removeMember(m.id))
+                  }
+                  className="p-1 text-muted hover:text-danger disabled:opacity-30 disabled:hover:text-muted transition"
+                  title="Remove from organization"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <select
-                value={m.role}
-                disabled={m.id === currentUser?.id}
-                onChange={e => run(() => changeMemberRole(m.id, e.target.value))}
-                className={input}
-              >
-                <option value="admin">Admin</option>
-                <option value="member">Member</option>
-              </select>
-              <button
-                disabled={m.id === currentUser?.id}
-                onClick={() =>
-                  confirm(`Remove ${m.email}? They will be signed out immediately.`) && run(() => removeMember(m.id))
-                }
-                className="p-1 text-muted hover:text-danger disabled:opacity-30 disabled:hover:text-muted transition"
-                title="Remove from organization"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
+            {pwFor === m.id && (
+              <form onSubmit={e => handleSetPassword(e, m)} className="flex flex-wrap items-center gap-2">
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  autoFocus
+                  required
+                  minLength={MIN_PASSWORD}
+                  placeholder={`New password (at least ${MIN_PASSWORD} characters)`}
+                  value={pwValue}
+                  onChange={e => setPwValue(e.target.value)}
+                  className={`${input} w-72`}
+                />
+                <button type="submit" disabled={pwValue.length < MIN_PASSWORD} className={primaryBtn}>
+                  Save password
+                </button>
+                <button type="button" onClick={() => setPwFor(null)} className={ghostBtn}>
+                  Cancel
+                </button>
+                <span className="text-muted basis-full">They will be signed out and must use the new password.</span>
+              </form>
+            )}
           </div>
         ))}
       </div>
@@ -135,228 +187,27 @@ function Members({ currentUser }) {
           onChange={e => setForm({ ...form, email: e.target.value })}
           className={`${input} w-64`}
         />
+        <input
+          type="password"
+          autoComplete="new-password"
+          minLength={MIN_PASSWORD}
+          placeholder={`Password (optional, ${MIN_PASSWORD}+ characters)`}
+          value={form.password}
+          onChange={e => setForm({ ...form, password: e.target.value })}
+          className={`${input} w-64`}
+        />
         <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} className={input}>
           <option value="member">Member</option>
           <option value="admin">Admin</option>
         </select>
-        <button type="submit" disabled={busy || !form.email} className={primaryBtn}>
+        <button
+          type="submit"
+          disabled={busy || !form.email || (form.password.length > 0 && form.password.length < MIN_PASSWORD)}
+          className={primaryBtn}
+        >
           <Plus className="w-3.5 h-3.5" />
           <span>Add person</span>
         </button>
-      </form>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- Webhooks
-
-const STATUS_STYLE = {
-  delivered: 'text-link',
-  retrying: 'text-link',
-  failed: 'text-danger',
-  pending: 'text-body',
-  cancelled: 'text-muted'
-};
-
-function Deliveries({ hookId }) {
-  const [rows, setRows] = useState(null);
-  const load = useCallback(
-    () =>
-      fetchWebhookDeliveries(hookId)
-        .then(setRows)
-        .catch(() => setRows([])),
-    [hookId]
-  );
-  useEffect(() => {
-    load();
-  }, [load]);
-  if (!rows) return <div className="text-xs text-muted p-3">Loading…</div>;
-  return (
-    <div className="p-3 space-y-1.5 bg-canvas">
-      <div className="flex items-center justify-between text-[11px] text-muted">
-        <span>Recent deliveries</span>
-        <button onClick={load} className="hover:text-body">
-          Refresh
-        </button>
-      </div>
-      {rows.length === 0 && <div className="text-xs text-muted">Nothing sent yet. Use “Send test”.</div>}
-      {rows.map(d => (
-        <div key={d.id} className="flex flex-wrap items-center gap-x-3 text-[11px] font-mono">
-          <span className={STATUS_STYLE[d.status] || 'text-body'}>{d.status}</span>
-          <span className="text-body">{d.event}</span>
-          <span className="text-muted">{new Date(d.createdAt).toLocaleString()}</span>
-          {d.responseStatus && <span className="text-muted">HTTP {d.responseStatus}</span>}
-          {d.lastError && d.status !== 'delivered' && <span className="text-danger/80">{d.lastError}</span>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Webhooks() {
-  const [hooks, setHooks] = useState([]);
-  const [events, setEvents] = useState([]);
-  const [error, setError] = useState('');
-  const [form, setForm] = useState({ url: '', events: ['lead.captured'] });
-  const [secret, setSecret] = useState(null);
-  const [copied, setCopied] = useState(false);
-  const [open, setOpen] = useState(null);
-  const [notice, setNotice] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      setHooks(await fetchWebhooks());
-    } catch (e) {
-      setError(e.message);
-    }
-  }, []);
-  useEffect(() => {
-    load();
-    fetchWebhookEvents()
-      .then(setEvents)
-      .catch(() => {});
-  }, [load]);
-
-  const run = async fn => {
-    setError('');
-    try {
-      await fn();
-      await load();
-    } catch (e) {
-      setError(e.message);
-    }
-  };
-
-  const handleCreate = e => {
-    e.preventDefault();
-    run(async () => {
-      const hook = await createWebhook({ url: form.url.trim(), events: form.events });
-      setSecret({ url: hook.url, value: hook.secret });
-      setForm({ url: '', events: ['lead.captured'] });
-    });
-  };
-
-  const toggleEvent = name =>
-    setForm(f => ({ ...f, events: f.events.includes(name) ? f.events.filter(x => x !== name) : [...f.events, name] }));
-
-  return (
-    <div className={card}>
-      <SectionTitle
-        icon={Webhook}
-        title="Webhooks"
-        subtitle="Send new leads and document events to your CRM or automation tool. Each request is signed so you can verify it."
-      />
-      <ErrorLine message={error} />
-      {notice && <div className="text-xs text-link">{notice}</div>}
-
-      {secret && (
-        <div className="p-4 rounded-lg border border-cerulean/20 bg-cerulean/20 space-y-2 text-xs">
-          <div className="font-semibold text-link">
-            Signing secret for {secret.url}. Copy it now: it will not be shown again.
-          </div>
-          <div className="flex items-center gap-2">
-            <code className="font-mono text-link break-all flex-1">{secret.value}</code>
-            <button
-              onClick={() => {
-                navigator.clipboard?.writeText(secret.value);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }}
-              className={`${ghostBtn} flex items-center gap-1`}
-            >
-              {copied ? <Check className="w-3 h-3 text-link" /> : <Copy className="w-3 h-3" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-            <button onClick={() => setSecret(null)} className={ghostBtn}>
-              Done
-            </button>
-          </div>
-          <div className="text-body">
-            Each request carries <code>X-SuperShelf-Signature: t=&lt;time&gt;,v1=&lt;hex&gt;</code>. Compute HMAC-SHA256
-            of <code>"&lt;time&gt;.&lt;raw body&gt;"</code> with this secret and compare.
-          </div>
-        </div>
-      )}
-
-      <div className="divide-y divide-line border border-line rounded-lg overflow-hidden bg-sunken">
-        {hooks.length === 0 && <div className="p-4 text-xs text-muted">No webhooks yet.</div>}
-        {hooks.map(h => (
-          <div key={h.id}>
-            <div className="p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <button
-                onClick={() => setOpen(open === h.id ? null : h.id)}
-                className="flex items-center gap-2 text-left"
-              >
-                {open === h.id ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-muted" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-muted" />
-                )}
-                <div>
-                  <div className="font-mono text-ink break-all">{h.url}</div>
-                  <div className="text-body">
-                    {h.events.join(', ')}
-                    {h.active ? '' : ' · paused'}
-                  </div>
-                </div>
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  className={`${ghostBtn} flex items-center gap-1`}
-                  onClick={() =>
-                    run(async () => {
-                      await testWebhook(h.id);
-                      setNotice('Test event queued. Open the webhook to see the result.');
-                      setTimeout(() => setNotice(''), 4000);
-                    })
-                  }
-                >
-                  <Send className="w-3 h-3" />
-                  <span>Send test</span>
-                </button>
-                <button className={ghostBtn} onClick={() => run(() => updateWebhook(h.id, { active: !h.active }))}>
-                  {h.active ? 'Pause' : 'Resume'}
-                </button>
-                <button
-                  className="p-1 text-muted hover:text-danger transition"
-                  title="Delete webhook"
-                  onClick={() =>
-                    confirm('Delete this webhook? Pending deliveries are cancelled.') && run(() => deleteWebhook(h.id))
-                  }
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            {open === h.id && <Deliveries hookId={h.id} />}
-          </div>
-        ))}
-      </div>
-
-      <form onSubmit={handleCreate} className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="url"
-            required
-            placeholder="https://example.com/supershelf-webhook"
-            value={form.url}
-            onChange={e => setForm({ ...form, url: e.target.value })}
-            className={`${input} flex-1 min-w-64`}
-          />
-          <button type="submit" disabled={!form.url || form.events.length === 0} className={primaryBtn}>
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add webhook</span>
-          </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-body">
-          <span className="text-muted">Send:</span>
-          {events.map(name => (
-            <label key={name} className="flex items-center gap-1.5">
-              <input type="checkbox" checked={form.events.includes(name)} onChange={() => toggleEvent(name)} />
-              <span className="font-mono">{name}</span>
-            </label>
-          ))}
-        </div>
       </form>
     </div>
   );
@@ -369,11 +220,13 @@ const ACTION_LABELS = {
   'document.upload': 'Uploaded a document',
   'document.update': 'Changed document settings',
   'document.delete': 'Deleted a document',
+  'document.move': 'Moved a document into this organization',
   'apikey.create': 'Created an API key',
   'apikey.revoke': 'Revoked an API key',
   'member.add': 'Added a team member',
   'member.remove': 'Removed a team member',
   'member.role_change': 'Changed a role',
+  'member.password_set': 'Set a member’s password',
   'webhook.create': 'Created a webhook',
   'webhook.update': 'Changed a webhook',
   'webhook.delete': 'Deleted a webhook'
@@ -456,7 +309,6 @@ export default function TeamView({ user }) {
         </p>
       </div>
       <Members currentUser={user} />
-      <Webhooks />
       <Activity />
     </div>
   );

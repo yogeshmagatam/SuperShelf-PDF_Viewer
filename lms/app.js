@@ -42,7 +42,7 @@
       syllabus: [
         '1. Universal Client Embed Quickstart',
         '2. Backend Token Signing Architecture',
-        '3. Webhook Events & Real-Time Sync'
+        '3. Leads & Analytics in the Dashboard'
       ]
     }
   };

@@ -117,6 +117,38 @@ router.patch(
   }
 );
 
+// PUT /api/v1/org/members/:userId/password — set a member's password (admin only, not yourself).
+// Signs the person out everywhere. Refused when they also belong to another organization, so an admin
+// here cannot take over an account that has access somewhere else.
+router.put(
+  '/members/:userId/password',
+  requireAdmin,
+  validateBody(z.object({ password: z.string().min(12).max(512) })),
+  async (req, res, next) => {
+    try {
+      if (req.params.userId === req.user.id) {
+        return res.status(400).json({ success: false, error: 'You cannot set your own password here' });
+      }
+      if (!(await orgs.getMembership(req.orgId, req.params.userId))) {
+        return res.status(404).json({ success: false, error: 'Member not found' });
+      }
+      const memberOf = await orgs.listMembershipsForUser(req.params.userId);
+      if (memberOf.some(m => m.orgId !== req.orgId)) {
+        return res.status(409).json({
+          success: false,
+          error: 'This person also belongs to another organization, so only they can change their password'
+        });
+      }
+      await users.updateUser(req.params.userId, { passwordHash: await PasswordHasher.hash(req.body.password) });
+      await sessions.revokeAllForUser(req.params.userId);
+      await audit(req, 'member.password_set', { targetType: 'user', targetId: req.params.userId });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // DELETE /api/v1/org/members/:userId — remove access (admin only, not yourself)
 router.delete('/members/:userId', requireAdmin, async (req, res, next) => {
   try {

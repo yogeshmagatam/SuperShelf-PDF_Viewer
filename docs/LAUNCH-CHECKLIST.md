@@ -34,7 +34,7 @@ Launch is "go" when every 🔴 item is ticked, the open 🟡 items have a date, 
 | 🔴 | **Full cycle on staging in test mode:** subscribe, plan changes and limits rise; switch plan; payment fails (test card) and status shows past due; cancel and plan returns to Free | checklist in the test notes |
 | 🔴 | Replaying a webhook changes nothing; a webhook with a wrong signature is refused | provider "resend" button; `curl` with a bad signature returns 400 |
 | 🔴 | Live mode keys are **only** in the production environment group, test keys only in staging | Render environment groups |
-| 🟡 | Stripe customer portal configured (invoices, payment method, cancellation, plan switching) | portal opens from **Billing & Data** |
+| 🟡 | Stripe customer portal configured (invoices, payment method, cancellation, plan switching) | `POST /api/v1/billing/portal` returns a portal URL that opens |
 | 🟡 | Invoices and tax: GST invoices for Indian customers, VAT/sales tax settings elsewhere | provider tax settings |
 | 🟡 | Refund and dunning (failed payment) emails reviewed | provider settings |
 | 🟡 | Pricing page and the plan table in [ONBOARDING.md](ONBOARDING.md) match `plans.js` | read both |

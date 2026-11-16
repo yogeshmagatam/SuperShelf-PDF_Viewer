@@ -1,4 +1,3 @@
-import { WEBHOOK_EVENTS } from '../services/webhookService.js';
 import { API_KEY_SCOPES } from '../repos/apiKeys.js';
 
 const ok = description => ({ description, content: { 'application/json': { schema: { type: 'object' } } } });
@@ -22,11 +21,7 @@ export function buildOpenApi(serverUrl = '/') {
         '',
         '**Authentication.** Server-to-server calls send an organization API key in the `X-API-Key` header. Keys carry scopes (' +
           API_KEY_SCOPES.join(', ') +
-          '). The dashboard uses a session cookie. Viewers use a signed viewing token (`?token=` or `X-Viewer-Token`) created with `POST /tokens/generate`.',
-        '',
-        '**Webhooks.** Subscribe to events (' +
-          WEBHOOK_EVENTS.filter(e => e !== 'webhook.test').join(', ') +
-          '). Each delivery is a JSON POST with `X-SuperShelf-Signature: t=<unix>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `"<t>.<raw body>"` using the webhook secret. Reject deliveries whose timestamp is more than 5 minutes old.'
+          '). The dashboard uses a session cookie. Viewers use a signed viewing token (`?token=` or `X-Viewer-Token`) created with `POST /tokens/generate`.'
       ].join('\n')
     },
     servers: [{ url: serverUrl }],
@@ -37,7 +32,6 @@ export function buildOpenApi(serverUrl = '/') {
       { name: 'Leads' },
       { name: 'Analytics' },
       { name: 'Organization' },
-      { name: 'Webhooks' },
       { name: 'Billing' },
       { name: 'Auth' }
     ],
@@ -84,15 +78,6 @@ export function buildOpenApi(serverUrl = '/') {
             leadCount: { type: 'integer' },
             settings: { type: 'object' },
             createdAt: { type: 'string', format: 'date-time' }
-          }
-        },
-        WebhookEvent: {
-          type: 'object',
-          properties: {
-            id: { type: 'string' },
-            event: { enum: WEBHOOK_EVENTS },
-            createdAt: { type: 'string', format: 'date-time' },
-            data: { type: 'object' }
           }
         }
       }
@@ -424,6 +409,23 @@ export function buildOpenApi(serverUrl = '/') {
           responses: { 200: ok('Removed') }
         }
       },
+      '/api/v1/org/members/{userId}/password': {
+        parameters: [idParam('userId')],
+        put: {
+          tags: ['Organization'],
+          summary: "Set a member's password and sign them out everywhere (admins, not yourself)",
+          security: [{ Session: [] }],
+          requestBody: body({
+            type: 'object',
+            required: ['password'],
+            properties: { password: { type: 'string', minLength: 12 } }
+          }),
+          responses: {
+            200: ok('Password set'),
+            ...errors([404, 'Not a member'], [409, 'The person also belongs to another organization'])
+          }
+        }
+      },
       '/api/v1/audit': {
         get: {
           tags: ['Organization'],
@@ -508,64 +510,6 @@ export function buildOpenApi(serverUrl = '/') {
           summary: 'Stop renewal at the end of the period (Razorpay) (admins)',
           security: [{ Session: [] }],
           responses: { 200: ok('Cancelled'), ...errors([400, 'Use the portal'], [409, 'No subscription']) }
-        }
-      },
-      '/api/v1/webhooks': {
-        get: {
-          tags: ['Webhooks'],
-          summary: 'List webhooks (admins)',
-          security: [{ Session: [] }],
-          responses: { 200: ok('Webhooks') }
-        },
-        post: {
-          tags: ['Webhooks'],
-          summary: 'Create a webhook (admins). The signing secret is returned once.',
-          security: [{ Session: [] }],
-          requestBody: body({
-            type: 'object',
-            required: ['url'],
-            properties: {
-              url: { type: 'string', format: 'uri' },
-              events: { type: 'array', items: { enum: [...WEBHOOK_EVENTS.filter(e => e !== 'webhook.test'), '*'] } }
-            }
-          }),
-          responses: {
-            201: ok('Created'),
-            ...errors([400, 'URL not allowed (must be https and public in production)'])
-          }
-        }
-      },
-      '/api/v1/webhooks/{id}': {
-        parameters: [idParam()],
-        patch: {
-          tags: ['Webhooks'],
-          summary: 'Update or disable (admins)',
-          security: [{ Session: [] }],
-          responses: { 200: ok('Updated') }
-        },
-        delete: {
-          tags: ['Webhooks'],
-          summary: 'Delete (admins)',
-          security: [{ Session: [] }],
-          responses: { 200: ok('Deleted') }
-        }
-      },
-      '/api/v1/webhooks/{id}/test': {
-        parameters: [idParam()],
-        post: {
-          tags: ['Webhooks'],
-          summary: 'Send a test event (admins)',
-          security: [{ Session: [] }],
-          responses: { 202: ok('Queued') }
-        }
-      },
-      '/api/v1/webhooks/{id}/deliveries': {
-        parameters: [idParam()],
-        get: {
-          tags: ['Webhooks'],
-          summary: 'Recent delivery attempts (admins)',
-          security: [{ Session: [] }],
-          responses: { 200: ok('Deliveries') }
         }
       },
       '/api/v1/auth/signup': {

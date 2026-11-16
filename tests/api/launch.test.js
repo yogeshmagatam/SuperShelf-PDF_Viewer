@@ -345,10 +345,6 @@ describe('organization data export', () => {
       body: { documentId: doc.id, email: 'lead@x.test', name: '=HYPERLINK("evil")', consent: true }
     });
     await call(app, 'POST', '/api/v1/analytics/event', { body: { documentId: doc.id, type: 'page_view', page: 1 } });
-    await call(app, 'POST', '/api/v1/webhooks', {
-      cookie: org.cookie,
-      body: { url: 'https://example.com/hook', events: ['lead.captured'] }
-    });
     await call(app, 'POST', '/api/v1/apikeys', { cookie: org.cookie, body: { name: 'k' } });
 
     const res = await request(app)

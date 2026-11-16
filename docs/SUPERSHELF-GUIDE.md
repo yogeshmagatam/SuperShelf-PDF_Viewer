@@ -174,14 +174,12 @@ flowchart LR
   google[Google sign-in]
   sentry[Sentry]
   grafana[Grafana]
-  hook[Customer's webhook endpoint]
 
   reader -->|opens page| site
   site -->|embeds viewer, SDK from cdn.| ss
   reader -->|reads document, lead form, telemetry| ss
   admin -->|dashboard| ss
   backend -->|API key: mint tokens| ss
-  ss -->|signed events| hook
   ss <-->|checkout, subscription events| pay
   ss -->|ID token verification| google
   ss -->|errors| sentry
@@ -225,7 +223,7 @@ flowchart TB
 | Embed SDK | `sdk/supershelf.js` | a script tag or `<iframe>`; served from `cdn.` |
 | Database | PostgreSQL via Drizzle | SQL migrations in `server/db/migrations`; embedded PGlite for development and tests |
 | Files | `server/storage` | `local`, or `s3` for AWS S3, Cloudflare R2, MinIO |
-| Jobs | `server/jobs` | a Postgres table consumed with `FOR UPDATE SKIP LOCKED`: webhooks, processing, cleanup, deletion, retention |
+| Jobs | `server/jobs` | a Postgres table consumed with `FOR UPDATE SKIP LOCKED`: processing, cleanup, deletion, retention |
 | Rate limits | `server/http/rateLimits.js` | in memory per instance, or shared via Redis when `REDIS_URL` is set (fails open) |
 | Billing | `server/billing/` | plans and limits, Stripe and Razorpay adapters, webhooks |
 | Observability | `server/instrument.js`, `server/observability/` | Sentry, `/api/health`, Prometheus `/metrics`, JSON logs |
@@ -256,18 +254,18 @@ permissions. Allowed domains are enforced per document.
 
 ### 3.4 Lead capture, billing, export and deletion
 
-- **Lead capture.** The form requires a ticked consent box; the server rejects a lead without `consent: true`, stores `consent_at` and the notice version,
-  and queues a signed `lead.captured` webhook with retries. One person's leads can be erased by email, which leaves an audit entry containing a hash, not the email.
+- **Lead capture.** The form requires a ticked consent box; the server rejects a lead without `consent: true`, and stores `consent_at` and the notice version.
+  One person's leads can be erased by email, which leaves an audit entry containing a hash, not the email.
 - **Billing.** The admin starts a checkout, pays at the provider, and the provider calls our webhook. The plan changes **only from a verified webhook**
   (signature over the raw body, timestamp tolerance, idempotent by event id). Uploads and invites check plan limits and return HTTP 402 over the limit. A downgrade never deletes data.
-- **Export.** One ZIP streamed in constant memory: organization, members, documents and PDFs, leads, analytics, webhooks and API keys (without secrets), audit log. Limited to 5 per hour.
+- **Export.** One ZIP streamed in constant memory: organization, members, documents and PDFs, leads, analytics, API keys (without secrets), audit log. Limited to 5 per hour.
 - **Deletion.** Typing the organization name starts a 14-day grace period (cancellable) or an immediate erase. One transaction deletes the organization and everything cascading from it,
   removes accounts that belonged to no other organization, and writes an `erasure_log` row (no personal data). Files are removed by jobs; backups age out within 35 days.
 
 ### 3.5 Data model
 
-Core tables: `organizations`, `users`, `memberships`, `sessions`, `documents`, `document_texts`, `analytics_events`, `leads`, `api_keys`, `webhooks`, `webhook_deliveries`,
-`audit_log`, plus `jobs` (the queue), `billing_events` (processed webhook ids) and `erasure_log`. Every tenant table has an `org_id` with `ON DELETE CASCADE`, which makes tenant isolation
+Core tables: `organizations`, `users`, `memberships`, `sessions`, `documents`, `document_texts`, `analytics_events`, `leads`, `api_keys`,
+`audit_log`, plus `jobs` (the queue), `billing_events` (processed payment-provider webhook ids) and `erasure_log`. Every tenant table has an `org_id` with `ON DELETE CASCADE`, which makes tenant isolation
 and complete deletion simple and testable.
 
 ### 3.6 Security and privacy summary
@@ -275,7 +273,7 @@ and complete deletion simple and testable.
 - Viewing tokens are signed with the platform key, or with an **organization's own signing secret** that an admin generates in the dashboard like an API key (shown once, rotate, revoke; stored encrypted). One organization's secret never opens another's documents.
 - Every query takes `org_id` from the authenticated caller, never from the request; tests check that one organization cannot read, change, export or erase another's data.
 - Dashboard sessions: `HttpOnly`, `SameSite=Strict` cookie, only a SHA-256 of the token stored, plus a same-origin check. API keys are scoped and stored as hashes. Viewer tokens are signed and expire; their signing key can be rotated.
-- Webhooks only reach public `https` hosts in production, are signed and retried. Uploads are signature-checked, size-limited and stored under generated keys. CSV cells that could run formulas are neutralised.
+- Uploads are signature-checked, size-limited and stored under generated keys. CSV cells that could run formulas are neutralised.
 - TLS and WAF at Cloudflare; strict security headers; no advertising trackers; no cookies for readers; error reports have cookies, bodies and tokens removed.
 - **Open items:** a Content Security Policy for the dashboard, and email verification for self-sign-up (which is why self-sign-up is off by default in production).
 

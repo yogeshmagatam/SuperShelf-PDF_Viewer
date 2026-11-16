@@ -217,24 +217,8 @@ export const changeMemberRole = (userId, role) =>
   jsonRequest('PATCH', `/org/members/${encodeURIComponent(userId)}`, { role }, 'Failed to change role');
 export const removeMember = userId =>
   jsonRequest('DELETE', `/org/members/${encodeURIComponent(userId)}`, undefined, 'Failed to remove member');
-
-// Webhooks
-export const fetchWebhooks = () =>
-  jsonRequest('GET', '/webhooks', undefined, 'Failed to load webhooks').then(d => d.webhooks);
-export const fetchWebhookEvents = () =>
-  jsonRequest('GET', '/webhooks/events', undefined, 'Failed to load events').then(d => d.events);
-export const createWebhook = hook =>
-  jsonRequest('POST', '/webhooks', hook, 'Failed to create webhook').then(d => d.webhook);
-export const updateWebhook = (id, patch) =>
-  jsonRequest('PATCH', `/webhooks/${encodeURIComponent(id)}`, patch, 'Failed to update webhook').then(d => d.webhook);
-export const deleteWebhook = id =>
-  jsonRequest('DELETE', `/webhooks/${encodeURIComponent(id)}`, undefined, 'Failed to delete webhook');
-export const testWebhook = id =>
-  jsonRequest('POST', `/webhooks/${encodeURIComponent(id)}/test`, undefined, 'Failed to send test event');
-export const fetchWebhookDeliveries = id =>
-  jsonRequest('GET', `/webhooks/${encodeURIComponent(id)}/deliveries`, undefined, 'Failed to load deliveries').then(
-    d => d.deliveries
-  );
+export const setMemberPassword = (userId, password) =>
+  jsonRequest('PUT', `/org/members/${encodeURIComponent(userId)}/password`, { password }, 'Failed to set the password');
 
 // Activity log
 export const fetchAudit = ({ limit = 50, before = null } = {}) =>
