@@ -10,7 +10,6 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
   const [allowPrint, setAllowPrint] = useState(false);
   const [preventTextSelection, setPreventTextSelection] = useState(true);
   const [restrictScreenCapture, setRestrictScreenCapture] = useState(true);
-  const [allowedDomains, setAllowedDomains] = useState('opencs.in');
   const [watermarkEnabled, setWatermarkEnabled] = useState(false);
   const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL // INTERNAL');
 
@@ -58,7 +57,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
       formData.append('allowPrint', String(allowPrint));
       formData.append('preventTextSelection', String(preventTextSelection));
       formData.append('restrictScreenCapture', String(restrictScreenCapture));
-      formData.append('allowedDomains', allowedDomains);
+      formData.append('allowedDomains', 'opencs.in');
       formData.append('watermarkEnabled', String(watermarkEnabled));
       formData.append('watermarkText', watermarkText);
       formData.append('leadGateEnabled', String(leadGateEnabled));
@@ -165,7 +164,7 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                   type="button"
                   onClick={() => setIsPublic(true)}
                   className={`px-3 py-1 rounded-md font-medium transition ${
-                    isPublic ? 'bg-regal text-white' : 'text-body'
+                    isPublic ? 'bg-primary text-on-primary' : 'text-body'
                   }`}
                 >
                   Public
@@ -231,23 +230,6 @@ export default function DocumentUploadModal({ isOpen, onClose, onUploaded }) {
                 />
                 <span>Dynamic Watermark</span>
               </label>
-            </div>
-
-            {/* Allowed Embed Domains */}
-            <div className="pt-2 border-t border-line">
-              <label className="block text-[11px] font-medium text-body mb-1">
-                Allowed Embed Domain(s) (e.g. opencs.in)
-              </label>
-              <input
-                type="text"
-                placeholder="opencs.in, https://opencs.in"
-                value={allowedDomains}
-                onChange={e => setAllowedDomains(e.target.value)}
-                className="w-full px-3 py-1.5 bg-raised border border-line-strong rounded-lg text-xs text-ink placeholder-muted"
-              />
-              <span className="text-[10px] text-body block mt-0.5">
-                Restricts embedding and canvas streaming strictly to this origin.
-              </span>
             </div>
 
             {watermarkEnabled && (

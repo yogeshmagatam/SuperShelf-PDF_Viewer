@@ -15,7 +15,6 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
   const [allowPrint, setAllowPrint] = useState(document.settings?.allowPrint ?? false);
   const [preventTextSelection, setPreventTextSelection] = useState(document.settings?.preventTextSelection ?? true);
   const [restrictScreenCapture, setRestrictScreenCapture] = useState(document.settings?.restrictScreenCapture ?? true);
-  const [allowedDomains, setAllowedDomains] = useState(document.settings?.allowedDomains || 'opencs.in');
 
   const [watermarkEnabled, setWatermarkEnabled] = useState(document.settings?.watermark?.enabled ?? false);
   const [watermarkText, setWatermarkText] = useState(document.settings?.watermark?.text || 'CONFIDENTIAL');
@@ -42,7 +41,6 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
           allowPrint,
           preventTextSelection,
           restrictScreenCapture,
-          allowedDomains,
           watermark: {
             enabled: watermarkEnabled,
             text: watermarkText,
@@ -116,9 +114,7 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
             <button
               type="button"
               onClick={() => setIsPublic(!isPublic)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${
-                isPublic ? 'bg-regal text-white' : 'bg-primary text-on-primary'
-              }`}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg transition bg-primary text-on-primary"
             >
               {isPublic ? 'Public' : 'Private (Token Gated)'}
             </button>
@@ -178,23 +174,6 @@ function DocumentSettingsForm({ document, onClose, onUpdated }) {
                 />
                 <span>Watermark</span>
               </label>
-            </div>
-
-            {/* Allowed Embed Domains */}
-            <div className="pt-2 border-t border-line">
-              <label className="block text-[11px] font-medium text-body mb-1">
-                Allowed Embed Domain(s) (e.g. opencs.in)
-              </label>
-              <input
-                type="text"
-                placeholder="opencs.in, https://opencs.in"
-                value={allowedDomains}
-                onChange={e => setAllowedDomains(e.target.value)}
-                className="w-full px-3 py-1.5 bg-raised border border-line-strong rounded-lg text-xs text-ink"
-              />
-              <span className="text-[10px] text-body block mt-0.5">
-                Restricts embedding and canvas streaming strictly to this origin.
-              </span>
             </div>
 
             {watermarkEnabled && (
