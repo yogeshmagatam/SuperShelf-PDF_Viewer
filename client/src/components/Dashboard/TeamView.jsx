@@ -114,7 +114,9 @@ function Members({ currentUser }) {
                   {m.email}
                   {m.id === currentUser?.id ? ' (you)' : ''}
                 </div>
-                <div className="text-muted">{m.hasPassword ? 'Password sign-in' : 'No password yet: set one so they can sign in'}</div>
+                <div className="text-muted">
+                  {m.hasPassword ? 'Password sign-in' : 'No password yet: set one so they can sign in'}
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 {m.id !== currentUser?.id && (

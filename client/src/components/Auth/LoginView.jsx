@@ -1,15 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-  ArrowLeft,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle
-} from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, ArrowLeft, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
 import { loginUser, fetchAuthConfig } from '../../lib/api';
 import SignupView from './SignupView';
 

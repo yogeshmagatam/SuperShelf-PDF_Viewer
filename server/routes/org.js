@@ -65,9 +65,7 @@ router.post('/members', requireAdmin, validateBody(memberSchema), async (req, re
     let user = await users.getUserByEmail(email);
     if (!user) {
       if (!req.body.password) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Set an initial password so this person can sign in' });
+        return res.status(400).json({ success: false, error: 'Set an initial password so this person can sign in' });
       }
       user = await users.createUser({
         email,
