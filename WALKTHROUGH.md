@@ -79,7 +79,7 @@ d:\supershelf\
 ├── server/                      # Node.js + Express Backend (Port 4000)
 │   ├── index.js                 # Server entry point & static file hosting
 │   ├── routes/
-│   │   ├── auth.js              # RBAC authentication, session tokens & Google OAuth
+│   │   ├── auth.js              # RBAC authentication & session tokens
 │   │   ├── documents.js         # Document upload, metadata & secure streaming
 │   │   ├── tokens.js            # HMAC-SHA256 viewing token generation
 │   │   ├── analytics.js         # Telemetry ingestion, retention & search terms
@@ -103,7 +103,7 @@ d:\supershelf\
 │       ├── components/
 │       │   ├── Navbar.jsx       # Top navigation header & user profile
 │       │   ├── Auth/
-│       │   │   └── LoginView.jsx         # Enterprise Sign In & Google OAuth (Public Sign Up disabled)
+│       │   │   └── LoginView.jsx         # Email & password sign in
 │       │   ├── Dashboard/
 │       │   │   ├── DocumentList.jsx      # Document catalog & DRM settings modal
 │       │   │   ├── AnalyticsView.jsx     # Visual charts for dwell time & retention
@@ -161,7 +161,7 @@ SuperShelf enforces strict Role-Based Access Control:
 | Role | Authoritative Identity | Privileges |
 | :--- | :--- | :--- |
 | **`admin`** | `admin@supershelf.io` | Full administrator rights: upload documents, modify DRM settings, delete files, view all leads, inspect system analytics. |
-| **`user`** | All other email addresses (including Google OAuth logins) | Viewer permissions: read permitted documents, view shared embeds, interact with documents. |
+| **`user`** | All other email addresses | Viewer permissions: read permitted documents, view shared embeds, interact with documents. |
 
 Authentication routes use `resolveUserRole(email)` in `server/routes/auth.js` to guarantee single-admin authority.
 
@@ -204,7 +204,7 @@ SuperShelf can be embedded anywhere on the web using the universal SDK in `sdk/s
 
 ## 🧭 Where to Go to Make Changes
 
-- **Change Login, Authentication or Google OAuth**: Edit [`client/src/components/Auth/LoginView.jsx`](file:///d:/supershelf/client/src/components/Auth/LoginView.jsx) and [`server/routes/auth.js`](file:///d:/supershelf/server/routes/auth.js).
+- **Change Login or Authentication**: Edit [`client/src/components/Auth/LoginView.jsx`](file:///d:/supershelf/client/src/components/Auth/LoginView.jsx) and [`server/routes/auth.js`](file:///d:/supershelf/server/routes/auth.js).
 - **Modify PDF Viewing or DRM / Anti-Capture**: Edit [`client/src/components/Viewer/SuperShelfViewer.jsx`](file:///d:/supershelf/client/src/components/Viewer/SuperShelfViewer.jsx).
 - **Edit Viewer Toolbar Controls**: Edit [`client/src/components/Viewer/ViewerToolbar.jsx`](file:///d:/supershelf/client/src/components/Viewer/ViewerToolbar.jsx).
 - **Adjust Watermark Styling or Angle**: Edit [`client/src/components/Viewer/WatermarkOverlay.jsx`](file:///d:/supershelf/client/src/components/Viewer/WatermarkOverlay.jsx).

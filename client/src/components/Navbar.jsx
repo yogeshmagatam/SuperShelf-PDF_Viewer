@@ -7,8 +7,7 @@ import {
   ExternalLink,
   FileText,
   LogOut,
-  Settings,
-  CreditCard
+  Settings
 } from 'lucide-react';
 
 export default function Navbar({
@@ -24,12 +23,7 @@ export default function Navbar({
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'leads', label: 'Leads Capture', icon: Users },
     { id: 'developer', label: 'API & Keys', icon: Code2 },
-    ...(user?.role === 'admin'
-      ? [
-          { id: 'team', label: 'Team', icon: Settings },
-          { id: 'account', label: 'Billing & Data', icon: CreditCard }
-        ]
-      : [])
+    ...(user?.role === 'admin' ? [{ id: 'team', label: 'Team', icon: Settings }] : [])
   ];
 
   return (

@@ -4,7 +4,6 @@ import { CsvSanitizer } from '../../server/services/csvSanitizer.js';
 import { Email } from '../../server/domain/email.js';
 import { SessionService } from '../../server/services/sessionService.js';
 import { TokenService } from '../../server/services/tokenService.js';
-import { GoogleAuthVerifier } from '../../server/services/googleAuthVerifier.js';
 import { AuthService } from '../../server/services/authService.js';
 import { makeStores } from '../helpers/memoryStores.js';
 
@@ -121,19 +120,8 @@ describe('AuthService (no auto-registration, roles from memberships)', () => {
 
   beforeAll(() => {
     s2.state.orgs.push({ id: 'org_main', name: 'Main' });
-    const googleStub = {
-      async verifyIdToken(credential) {
-        if (credential === 'valid_google_token_developer')
-          return { email: 'dev@company.com', name: 'Dev User', avatar: null, googleId: '123' };
-        if (credential === 'valid_google_token_outsider')
-          return { email: 'someone@gmail.com', name: 'Outsider', avatar: null, googleId: '456' };
-        throw new Error('Invalid Google ID token');
-      }
-    };
     authService = new AuthService({
       sessions: new SessionService({ ttlSeconds: 3600, store: s2.sessionStore }),
-      googleAuthVerifier: googleStub,
-      allowedSignupDomains: ['company.com'],
       users: s2.users,
       orgs: s2.orgs
     });
@@ -178,12 +166,12 @@ describe('AuthService (no auto-registration, roles from memberships)', () => {
     );
   });
 
-  it('does not reveal that an account is Google-only', async () => {
+  it('does not reveal that an account has no password', async () => {
     await s2.users.createUser({
       id: 'usr_oauth',
       email: 'oauth_only@company.com',
       passwordHash: null,
-      provider: 'google'
+      provider: 'password'
     });
     await expect(authService.loginWithPassword('oauth_only@company.com', 'any_pass')).rejects.toThrow(
       /^Invalid email or password\.$/
@@ -198,24 +186,6 @@ describe('AuthService (no auto-registration, roles from memberships)', () => {
     );
   });
 
-  it('requires a verified Google token', async () => {
-    await expect(authService.loginWithGoogle({ credential: null, email: 'admin@supershelf.io' })).rejects.toThrow(
-      /Google ID token is required/
-    );
-  });
-
-  it('lets Google users from an allowed domain join as members', async () => {
-    const result = await authService.loginWithGoogle({ credential: 'valid_google_token_developer' });
-    expect(result.user).toMatchObject({ email: 'dev@company.com', role: 'member', orgId: 'org_main' });
-  });
-
-  it('does not let Google users from other domains self-register', async () => {
-    await expect(authService.loginWithGoogle({ credential: 'valid_google_token_outsider' })).rejects.toThrow(
-      /No SuperShelf account/
-    );
-    expect(await s2.users.getUserByEmail('someone@gmail.com')).toBeNull();
-  });
-
   it('gives an "admin-looking" email no privileges', async () => {
     await s2.users.createUser({
       id: 'usr_lookalike',
@@ -225,10 +195,6 @@ describe('AuthService (no auto-registration, roles from memberships)', () => {
     await s2.orgs.setMembership('org_main', 'usr_lookalike', 'member');
     const result = await authService.loginWithPassword('admin@company.com', 'lookalike_pass');
     expect(result.user.role).toBe('member');
-  });
-
-  it('GoogleAuthVerifier refuses to work without a client ID', async () => {
-    await expect(new GoogleAuthVerifier('').verifyIdToken('anything-long-enough')).rejects.toThrow(/not configured/);
   });
 });
 

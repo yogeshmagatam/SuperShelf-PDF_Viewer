@@ -29,8 +29,6 @@ Object.assign(process.env, {
   SUPERSHELF_SECRET_KEY: crypto.randomBytes(48).toString('base64url'),
   ADMIN_EMAIL: E2E_ADMIN_EMAIL,
   ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,
-  GOOGLE_CLIENT_ID: '',
-  ALLOWED_SIGNUP_DOMAINS: '',
   SEED_DEMO_DATA: 'true',
   DATABASE_URL: '',
   PGLITE_DIR: 'memory://',

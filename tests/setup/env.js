@@ -20,8 +20,6 @@ Object.assign(process.env, {
   SUPERSHELF_SECRET_KEY: crypto.randomBytes(48).toString('base64url'),
   ADMIN_EMAIL: 'admin@supershelf.test',
   ADMIN_PASSWORD: crypto.randomBytes(18).toString('base64url'),
-  GOOGLE_CLIENT_ID: '',
-  ALLOWED_SIGNUP_DOMAINS: '',
   SEED_DEMO_DATA: 'true',
   DATABASE_URL: '',
   REDIS_URL: '',

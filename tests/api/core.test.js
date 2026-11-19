@@ -258,7 +258,7 @@ describe('bootstrap, organizations and the HTTP API', () => {
       (
         await call(app, 'POST', '/api/v1/org/members', {
           token: adminToken,
-          body: { email: 'new.member@example.com', role: 'member' }
+          body: { email: 'new.member@example.com', role: 'member', password: 'initial-password-1' }
         })
       ).status
     ).toBe(201);

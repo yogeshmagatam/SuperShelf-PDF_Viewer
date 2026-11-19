@@ -37,7 +37,6 @@ const ADMIN_PROBES = [
   ['GET', '/api/v1/org/members'],
   ['GET', '/api/v1/audit'],
   ['GET', '/api/v1/leads'],
-  ['GET', '/api/v1/webhooks'],
   ['PATCH', `/api/v1/documents/${DOC_A}`, { title: 'pwned' }]
 ];
 
@@ -343,29 +342,6 @@ describe('3. IDOR across organizations', () => {
     expect(await sessions.verify(memberAToken)).toBeTruthy();
     const listedByB = await call(app, 'GET', '/api/v1/org/members', { token: adminBToken });
     expect(listedByB.body.members.map(m => m.email)).not.toContain('member.a@example.com');
-  });
-
-  it("cannot see, edit, test or delete another organization's webhook", async () => {
-    const created = await call(app, 'POST', '/api/v1/webhooks', {
-      token: adminAToken,
-      body: { url: 'http://127.0.0.1:9/hook' }
-    });
-    expect(created.status).toBe(201);
-    const id = created.body.webhook.id;
-    expect((await call(app, 'GET', '/api/v1/webhooks', { token: adminBToken })).body.webhooks).toEqual([]);
-    expect((await call(app, 'GET', `/api/v1/webhooks/${id}/deliveries`, { token: adminBToken })).status).toBe(404);
-    expect(
-      (
-        await call(app, 'PATCH', `/api/v1/webhooks/${id}`, {
-          token: adminBToken,
-          body: { url: 'https://attacker.example/steal' }
-        })
-      ).status
-    ).toBe(404);
-    expect((await call(app, 'POST', `/api/v1/webhooks/${id}/test`, { token: adminBToken })).status).toBe(404);
-    expect((await call(app, 'DELETE', `/api/v1/webhooks/${id}`, { token: adminBToken })).status).toBe(404);
-    const mine = await call(app, 'GET', '/api/v1/webhooks', { token: adminAToken });
-    expect(mine.body.webhooks.find(h => h.id === id).url).toBe('http://127.0.0.1:9/hook');
   });
 
   it("never shows another organization's audit entries", async () => {

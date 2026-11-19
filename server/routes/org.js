@@ -48,7 +48,7 @@ const memberSchema = z.object({
   email: z.string().trim().max(254),
   name: z.string().trim().max(120).optional(),
   role: z.enum(['admin', 'member']).default('member'),
-  // Optional initial password; without one the person signs in with Google.
+  // Initial password. Required when the person has no SuperShelf account yet.
   password: z.string().min(12).max(512).optional()
 });
 
@@ -64,11 +64,16 @@ router.post('/members', requireAdmin, validateBody(memberSchema), async (req, re
 
     let user = await users.getUserByEmail(email);
     if (!user) {
+      if (!req.body.password) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'Set an initial password so this person can sign in' });
+      }
       user = await users.createUser({
         email,
         name: req.body.name || email.split('@')[0],
-        passwordHash: req.body.password ? await PasswordHasher.hash(req.body.password) : null,
-        provider: req.body.password ? 'password' : 'google'
+        passwordHash: await PasswordHasher.hash(req.body.password),
+        provider: 'password'
       });
     }
     // Adding a new person counts against the plan; changing the role of an existing member does not.
@@ -110,6 +115,38 @@ router.patch(
         targetId: req.params.userId,
         meta: { role: req.body.role }
       });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// PUT /api/v1/org/members/:userId/password — set a member's password (admin only, not yourself).
+// Signs the person out everywhere. Refused when they also belong to another organization, so an admin
+// here cannot take over an account that has access somewhere else.
+router.put(
+  '/members/:userId/password',
+  requireAdmin,
+  validateBody(z.object({ password: z.string().min(12).max(512) })),
+  async (req, res, next) => {
+    try {
+      if (req.params.userId === req.user.id) {
+        return res.status(400).json({ success: false, error: 'You cannot set your own password here' });
+      }
+      if (!(await orgs.getMembership(req.orgId, req.params.userId))) {
+        return res.status(404).json({ success: false, error: 'Member not found' });
+      }
+      const memberOf = await orgs.listMembershipsForUser(req.params.userId);
+      if (memberOf.some(m => m.orgId !== req.orgId)) {
+        return res.status(409).json({
+          success: false,
+          error: 'This person also belongs to another organization, so only they can change their password'
+        });
+      }
+      await users.updateUser(req.params.userId, { passwordHash: await PasswordHasher.hash(req.body.password) });
+      await sessions.revokeAllForUser(req.params.userId);
+      await audit(req, 'member.password_set', { targetType: 'user', targetId: req.params.userId });
       res.json({ success: true });
     } catch (err) {
       next(err);

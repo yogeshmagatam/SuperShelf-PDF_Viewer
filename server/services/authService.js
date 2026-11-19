@@ -12,17 +12,12 @@ export class AuthService {
   /**
    * @param {object} deps
    * @param {import('./sessionService.js').SessionService} deps.sessions
-   * @param {object} deps.googleAuthVerifier
-   * @param {string[]} [deps.allowedSignupDomains] Google users from these domains may join the default organization.
    * @param {object} [deps.users] User persistence (defaults to the Postgres repository).
    * @param {object} [deps.orgs] Organization persistence (defaults to the Postgres repository).
    */
-  constructor({ sessions, googleAuthVerifier, allowedSignupDomains = [], users = usersRepo, orgs = orgsRepo }) {
+  constructor({ sessions, users = usersRepo, orgs = orgsRepo }) {
     if (!sessions) throw new Error('AuthService requires sessions');
-    if (!googleAuthVerifier) throw new Error('AuthService requires googleAuthVerifier');
     this._sessions = sessions;
-    this._google = googleAuthVerifier;
-    this._allowedSignupDomains = allowedSignupDomains.map(d => d.toLowerCase());
     this._users = users;
     this._orgs = orgs;
   }
@@ -48,38 +43,6 @@ export class AuthService {
 
     if (!(await PasswordHasher.verify(password, user.passwordHash))) {
       throw new Error(INVALID_CREDENTIALS);
-    }
-
-    return this._startSession(user, remember);
-  }
-
-  async loginWithGoogle({ credential, remember = true }) {
-    if (!credential) {
-      throw new Error('Google ID token is required');
-    }
-
-    const verified = await this._google.verifyIdToken(credential);
-    const email = new Email(verified.email);
-
-    let user = await this._users.getUserByEmail(email.value);
-    if (!user) {
-      const org = this._allowedSignupDomains.includes(email.domain) ? await this._orgs.getDefaultOrg() : null;
-      if (!org) {
-        throw new Error('No SuperShelf account exists for this Google account. Ask an administrator for access.');
-      }
-      user = await this._users.createUser({
-        email: email.value,
-        name: verified.name || '',
-        avatar: verified.avatar,
-        provider: 'google'
-      });
-      await this._orgs.setMembership(org.id, user.id, 'member');
-    } else {
-      if (user.disabled) throw new Error('This account has been disabled.');
-      user = await this._users.updateUser(user.id, {
-        avatar: user.avatar || verified.avatar || undefined,
-        name: user.name || verified.name || undefined
-      });
     }
 
     return this._startSession(user, remember);

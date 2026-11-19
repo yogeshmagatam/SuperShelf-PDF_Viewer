@@ -1,7 +1,7 @@
 # Data requests: export, erasure and access
 
 How to handle a request about personal data, under the GDPR (EU and UK) and India's Digital Personal Data Protection Act, 2023 (DPDP Act).
-The legal texts are in `legal/`; the tools are in the dashboard (**Billing & Data**) and the API.
+The legal texts are in `legal/`; the tools are API endpoints that need an admin session (there is no dashboard page for them).
 
 ## Who decides, and what that means for you
 
@@ -26,14 +26,13 @@ and we acknowledge within 2 working days. Keep a record of every request and wha
 
 Done **by the customer** (or by us on the customer's written instruction):
 
-- Dashboard: **Billing & Data, Erase a reader's data**, enter the email. Confirms the number of leads removed.
 - API (admin session): `DELETE /api/v1/leads?email=person@example.com` returns `{ "removed": N }`.
 - One lead: `DELETE /api/v1/leads/:id`.
 
 What happens: all leads with that email in that organization are deleted, the document lead counters are corrected, and an audit entry is written **with a hash of the email, never the email itself**.
 Telemetry events are not linked to a person (they carry a random session id), so nothing else needs deleting.
 
-**Still holds the data afterwards:** webhook deliveries already sent to the customer's systems (their copy; tell the customer), encrypted backups (gone within 35 days), and delivery records for up to 90 days
+**Still holds the data afterwards:** encrypted backups (gone within 35 days), and webhook delivery records from before webhooks were removed, for up to 90 days
 (they can contain the lead payload; if urgent, delete the rows by hand: `DELETE FROM webhook_deliveries WHERE payload::text ILIKE '%person@example.com%' AND org_id = '<org>'`).
 Say so honestly in the reply.
 
@@ -63,13 +62,13 @@ Their past entries in the audit log keep a text label (their email at the time).
 
 ## An organization wants everything (portability)
 
-Dashboard, **Billing & Data, Export all data**: a ZIP with `README.txt`, `organization.json`, `members.json`, `documents.json`, `documents/` (the PDFs), `leads.csv` and `.json`, `analytics_events.csv`, `webhooks.json`
+API (admin session): `GET /api/v1/org/export` returns a ZIP with `README.txt`, `organization.json`, `members.json`, `documents.json`, `documents/` (the PDFs), `leads.csv` and `.json`, `analytics_events.csv`, `webhooks.json`
 (without secrets), `api_keys.json` (without key values), and `audit_log.csv`. Limit: 5 per hour. If an export of a very large organization times out, run it again (it is read-only), or ask engineering to run it from a worker.
 
 ## An organization wants to delete everything
 
-Dashboard, **Billing & Data, Delete this organization**: type the organization name; choose to wait the grace period (14 days, cancellable) or erase immediately. Billing is cancelled at once.
-What is erased: the organization, all documents (and their PDFs), leads, analytics, members and their sessions, API keys, webhooks, the activity log, and every account that belonged to no other organization.
+API (admin session): `POST /api/v1/org/deletion` with `{ "confirm": "<organization name>", "immediate": false }` starts the 14-day grace period (cancel with `DELETE /api/v1/org/deletion`); `"immediate": true` erases at once. Billing is cancelled at once.
+What is erased: the organization, all documents (and their PDFs), leads, analytics, members and their sessions, API keys, the activity log, and every account that belonged to no other organization.
 What is kept: a row in `erasure_log` (an id, dates and counts, no personal data) as proof; billing records the law requires (the payment provider's); encrypted backups for up to 35 more days.
 
 On request, confirm in writing: the date of erasure (`SELECT * FROM erasure_log WHERE org_id = '<org>'`) and the backup expiry date (erasure date plus 35 days).

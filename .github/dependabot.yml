@@ -33,6 +33,11 @@ updates:
     labels: [dependencies, client]
     open-pull-requests-limit: 5
     groups:
+      # Vite and its React plugin must move together: plugin-react majors require a matching Vite major,
+      # so separate PRs install with a peer-dependency conflict (ERESOLVE), including on Vercel.
+      vite-toolchain:
+        patterns: ['vite', '@vitejs/*']
+        update-types: [major, minor, patch]
       client-minor-patch:
         patterns: ['*']
         update-types: [minor, patch]

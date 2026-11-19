@@ -232,8 +232,7 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
               <section className="space-y-2">
                 <h2 className="text-base font-bold text-ink">2. Account & Security Responsibilities</h2>
                 <p>
-                  You are responsible for maintaining the confidentiality of your account credentials, API keys, and
-                  webhook signing secrets. Any activity conducted under your organization's credentials is your
+                  You are responsible for maintaining the confidentiality of your account credentials and API keys. Any activity conducted under your organization's credentials is your
                   responsibility.
                 </p>
               </section>

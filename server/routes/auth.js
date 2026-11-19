@@ -1,7 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { sessions, authService, googleAuthVerifier } from '../services/container.js';
+import { sessions, authService } from '../services/container.js';
 import { findApiKey } from '../repos/apiKeys.js';
 import { record as recordKeyRequest } from '../repos/apiKeyUsage.js';
 import { logger } from '../http/logger.js';
@@ -170,11 +170,6 @@ const loginSchema = z.object({
   rememberMe: z.boolean().optional()
 });
 
-const googleSchema = z.object({
-  credential: z.string().min(10).max(8192),
-  rememberMe: z.boolean().optional()
-});
-
 const signupSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().min(3).max(254),
@@ -238,25 +233,9 @@ router.post('/signup', signupLimiter, signupEnabled, validateBody(signupSchema),
 router.get('/config', (req, res) => {
   res.json({
     success: true,
-    googleClientId: googleAuthVerifier.enabled ? config.googleClientId : null,
     selfSignup: config.selfSignup,
     legalVersion: config.legal.version
   });
-});
-
-// POST /api/v1/auth/google
-router.post('/google', authLimiter, validateBody(googleSchema), async (req, res) => {
-  try {
-    const result = await authService.loginWithGoogle({
-      credential: req.body.credential,
-      remember: req.body.rememberMe !== false
-    });
-    setSessionCookie(res, result);
-    await audit(req, 'auth.login', { actor: result.user, orgId: result.user.orgId, meta: { method: 'google' } });
-    res.json({ success: true, user: result.user });
-  } catch (err) {
-    res.status(401).json({ success: false, error: err.message || 'Google authentication failed' });
-  }
 });
 
 // POST /api/v1/auth/login

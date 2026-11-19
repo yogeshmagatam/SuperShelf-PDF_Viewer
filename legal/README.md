@@ -37,9 +37,9 @@ placeholders and serves them at `/legal`, `/legal/privacy`, `/legal/terms`, `/le
 | --- | --- |
 | Consent for lead capture (GDPR Art. 7, DPDP s. 6) | the lead form needs a ticked checkbox; the server refuses without it and stores `consent_at` and the notice version |
 | Notice | links to the Privacy Policy on the lead form and the sign-up page |
-| Access and portability | **Export all data** (ZIP) for each organization |
+| Access and portability | Data export (ZIP) for each organization, on request through the API |
 | Erasure | erase a reader's leads by email; delete a whole organization (with grace period) |
-| Storage limitation | automatic deletion of old analytics events, audit entries and webhook delivery records |
+| Storage limitation | automatic deletion of old analytics events and audit entries |
 | Security safeguards | listed in DPA Annex 2, tested by the security tests |
 | Breach notification | process in `docs/runbooks/incident-response.md` |
 | Records of consent and acceptance | `leads.consent_*`, `organizations.terms_*` |

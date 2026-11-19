@@ -202,26 +202,11 @@ async function jsonRequest(method, path, body, fallbackError) {
   return data;
 }
 
-// Sign-up, billing, data export and erasure
+// Sign-up
 export const fetchAuthConfig = () =>
   jsonRequest('GET', '/auth/config', undefined, 'Failed to load sign-in options').catch(() => ({ selfSignup: false }));
 export const signupUser = body =>
   jsonRequest('POST', '/auth/signup', body, 'Could not create the account').then(d => d.user);
-export const fetchBilling = () => jsonRequest('GET', '/billing', undefined, 'Failed to load billing');
-export const startCheckout = plan => jsonRequest('POST', '/billing/checkout', { plan }, 'Could not start checkout');
-export const openBillingPortal = () =>
-  jsonRequest('POST', '/billing/portal', undefined, 'Could not open the billing portal');
-export const cancelSubscription = () => jsonRequest('POST', '/billing/cancel', undefined, 'Could not cancel the plan');
-export const fetchOrganization = () =>
-  jsonRequest('GET', '/org', undefined, 'Failed to load the organization').then(d => d.organization);
-export const requestOrgDeletion = (confirm, immediate) =>
-  jsonRequest('POST', '/org/deletion', { confirm, immediate }, 'Could not schedule the deletion');
-export const cancelOrgDeletion = () =>
-  jsonRequest('DELETE', '/org/deletion', undefined, 'Could not cancel the deletion');
-export const eraseLeadsByEmail = email =>
-  jsonRequest('DELETE', `/leads?email=${encodeURIComponent(email)}`, undefined, 'Could not erase the leads');
-/** A plain link: the browser downloads the ZIP using the session cookie. */
-export const ORG_EXPORT_URL = `${API_BASE}/org/export`;
 
 // Team
 export const fetchMembers = () =>
@@ -232,24 +217,8 @@ export const changeMemberRole = (userId, role) =>
   jsonRequest('PATCH', `/org/members/${encodeURIComponent(userId)}`, { role }, 'Failed to change role');
 export const removeMember = userId =>
   jsonRequest('DELETE', `/org/members/${encodeURIComponent(userId)}`, undefined, 'Failed to remove member');
-
-// Webhooks
-export const fetchWebhooks = () =>
-  jsonRequest('GET', '/webhooks', undefined, 'Failed to load webhooks').then(d => d.webhooks);
-export const fetchWebhookEvents = () =>
-  jsonRequest('GET', '/webhooks/events', undefined, 'Failed to load events').then(d => d.events);
-export const createWebhook = hook =>
-  jsonRequest('POST', '/webhooks', hook, 'Failed to create webhook').then(d => d.webhook);
-export const updateWebhook = (id, patch) =>
-  jsonRequest('PATCH', `/webhooks/${encodeURIComponent(id)}`, patch, 'Failed to update webhook').then(d => d.webhook);
-export const deleteWebhook = id =>
-  jsonRequest('DELETE', `/webhooks/${encodeURIComponent(id)}`, undefined, 'Failed to delete webhook');
-export const testWebhook = id =>
-  jsonRequest('POST', `/webhooks/${encodeURIComponent(id)}/test`, undefined, 'Failed to send test event');
-export const fetchWebhookDeliveries = id =>
-  jsonRequest('GET', `/webhooks/${encodeURIComponent(id)}/deliveries`, undefined, 'Failed to load deliveries').then(
-    d => d.deliveries
-  );
+export const setMemberPassword = (userId, password) =>
+  jsonRequest('PUT', `/org/members/${encodeURIComponent(userId)}/password`, { password }, 'Failed to set the password');
 
 // Activity log
 export const fetchAudit = ({ limit = 50, before = null } = {}) =>
@@ -334,23 +303,6 @@ export function getDownloadUrl(documentId, token = null) {
   let url = `${API_BASE}/documents/${documentId}/download`;
   if (token) url += `?token=${encodeURIComponent(token)}`;
   return url;
-}
-
-export async function loginWithGoogle(payload = {}) {
-  const body =
-    typeof payload === 'string'
-      ? { credential: payload }
-      : { credential: payload.credential, rememberMe: payload.rememberMe !== false };
-  const { res, data } = await safeApiFetch(`${API_BASE}/auth/google`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-
-  if (!res.ok) {
-    throw new Error(data.error || 'Google authentication failed');
-  }
-  return data;
 }
 
 export async function loginUser(email, password, rememberMe = true) {

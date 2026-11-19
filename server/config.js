@@ -43,12 +43,6 @@ export const config = Object.freeze({
    */
   previousViewerTokenSecrets: list(process.env.SUPERSHELF_SECRET_KEY_PREVIOUS),
 
-  /** Google OAuth client ID. Google sign-in is disabled when unset. */
-  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
-
-  /** Email domains whose Google users may self-register as members. Empty = invite only. */
-  allowedSignupDomains: list(process.env.ALLOWED_SIGNUP_DOMAINS).map(d => d.toLowerCase()),
-
   /** Bootstrap administrator, created or updated at startup when both are set. */
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
@@ -108,9 +102,6 @@ export const config = Object.freeze({
   /** Run the background job worker inside the API process (default on). */
   runWorker: bool(process.env.RUN_WORKER, true),
 
-  /** Allow webhooks to target localhost / private networks (development only). */
-  allowPrivateWebhookTargets: bool(process.env.ALLOW_PRIVATE_WEBHOOK_TARGETS, !isProduction),
-
   /** Release identifier (git SHA, baked into the image). */
   release: process.env.RELEASE || 'dev',
 
@@ -167,7 +158,7 @@ export const config = Object.freeze({
 
   /** Who the legal pages in /legal name. Filled into the templates at request time. */
   legal: Object.freeze({
-    version: process.env.LEGAL_VERSION || '2026-11-12',
+    version: process.env.LEGAL_VERSION || '2026-11-19',
     /** Set LEGAL_REVIEWED=true once a lawyer has approved the texts in /legal; until then pages say DRAFT. */
     reviewed: bool(process.env.LEGAL_REVIEWED, false),
     companyName: process.env.LEGAL_COMPANY_NAME || '',

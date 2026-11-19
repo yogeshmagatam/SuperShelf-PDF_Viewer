@@ -126,12 +126,49 @@ The new migrations (plans, consent, erasure log) run in the release step like an
    the first time, because the services do not exist yet.
 3. In Render, add a registry credential named `ghcr`: a GitHub token with `read:packages`.
 4. New, then Blueprint, pick this repository. Fill in the `sync: false` values when prompted
-   (admin, Google client ID, R2 endpoint and keys, production `FRAME_ANCESTORS`).
+   (admin, R2 endpoint and keys, production `FRAME_ANCESTORS`).
 5. Copy each service's deploy hook (Settings, Deploy Hook) into the GitHub environment secrets.
 6. Add the custom domains to the web services (next section).
 
 Production runs two instances. Rate limits are shared through Redis, background jobs are claimed
 with `FOR UPDATE SKIP LOCKED`, and files live in R2, so any number of instances is safe.
+
+## Dashboard on Vercel, API on Render (optional)
+
+Vercel can host the dashboard while Render keeps running the server. Vercel only serves static
+files: it cannot run the API, the background jobs or the database, so Render stays required.
+`client/vercel.json` serves the built dashboard and forwards everything the server owns
+(`/api`, `/sdk`, `/legal`, `/demo`, `/runtime-config.js`) to Render. The browser only ever talks
+to the Vercel domain, so the session cookie stays first-party and no CORS is involved.
+
+1. **Render URL.** `client/vercel.json` forwards to `https://supershelf-production.onrender.com`.
+   If the Render service has another URL (or a custom domain such as `api.`), replace it in every
+   rewrite there.
+2. **Vercel project.** Import the repository and set **Root Directory** to `client`. Framework,
+   install (`npm ci`), build and output (`dist`) come from `vercel.json`, which also turns off
+   Vercel's own Git builds (`git.deploymentEnabled: false`): pushes no longer build every branch,
+   Dependabot's included. Deploys come from GitHub Actions instead (next step).
+   **Automatic deploys.** `.github/workflows/deploy-vercel.yml` deploys to production every time CI
+   passes on `main`, and can be run by hand (Actions, Deploy Vercel, Run workflow). It needs these
+   repository settings (GitHub, Settings, Secrets and variables, Actions):
+   - secret `VERCEL_TOKEN`: create one in Vercel under Account Settings, Tokens, scoped to the team.
+   - secrets `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`: run `npx vercel link` in the repository root
+     and copy `orgId` and `projectId` from `.vercel/project.json` (do not commit that folder), or
+     read them in Vercel under Team Settings and Project Settings, General.
+   - variable `VERCEL_PRODUCTION_URL` (optional): the live domain. After each deploy the workflow
+     loads the dashboard and `/api/health` through it, and fails if either does not answer.
+3. **Render settings** for the web service, with your Vercel domain (for example
+   `https://supershelf.vercel.app`, or your custom domain):
+   - `APP_URL`: the Vercel domain. Billing return links and the legal pages use it.
+   - `CORS_ORIGINS`: include the Vercel domain. Through the proxy the server sees Render's host,
+     so without this every signed-in change (upload, settings, team) is refused as "Cross-site
+     request blocked".
+   - `TRUST_PROXY=2` (Vercel, then Render's load balancer), as already set in `render.yaml`, so rate
+     limits and the activity log see each visitor's IP instead of Vercel's.
+4. **Check after the first deploy**: sign in, upload a large PDF, open the Activity log and confirm
+   it shows your own IP, and open `/legal/privacy` and `/api/docs`. Vercel limits the size and
+   duration of proxied requests; if large uploads or the full data export fail through Vercel, point
+   integrations and those calls at the Render URL (or an `api.` domain) directly.
 
 ## Cloudflare: domains, TLS, CDN and WAF
 
