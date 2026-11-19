@@ -26,7 +26,7 @@ never mixes with production.
 | --- | --- | --- |
 | `SENTRY_DSN` | Render, per environment | DSN of `supershelf-api` |
 | `CLIENT_SENTRY_DSN` | Render, per environment | DSN of `supershelf-web` |
-| `SENTRY_ENVIRONMENT` | Render | `staging` or `production` (already in `render.yaml`) |
+| `SENTRY_ENVIRONMENT` | Render | `staging` or `production` (already in `render.production.yaml`) |
 | `SENTRY_ORG` | GitHub variable | organization slug (source maps and deploy markers) |
 | `SENTRY_CLIENT_PROJECT` | GitHub variable | `supershelf-web` |
 | `SENTRY_AUTH_TOKEN` | GitHub secret | token with `project:releases` and `org:read` |

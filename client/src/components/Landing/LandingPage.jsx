@@ -1,17 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Check,
-  Code2,
-  Eye,
-  FileText,
-  Globe,
-  KeyRound,
-  Lock,
-  Menu,
-  ShieldCheck,
-  UserCheck,
-  X
-} from 'lucide-react';
+import { Check, Code2, Eye, FileText, Globe, KeyRound, Lock, Menu, ShieldCheck, UserCheck, X } from 'lucide-react';
 import ContactModal from './ContactModal';
 import LegalModal from './LegalModal';
 
@@ -114,9 +102,7 @@ function ProductMockup() {
                   <div className={`h-full rounded-full bg-cerulean ${d.bar}`} />
                 </div>
               </div>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-ink">
-                {d.tag}
-              </span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-ink">{d.tag}</span>
               <span className="text-xs text-body w-12 text-right tabular-nums">{d.views.toLocaleString()}</span>
             </div>
           ))}
@@ -156,11 +142,7 @@ export default function LandingPage({ onSignIn, initialLegalDoc = null, initialC
           <Logo />
           <nav className="hidden lg:flex items-center gap-8" aria-label="Main">
             {NAV.map(n => (
-              <a
-                key={n.href}
-                href={n.href}
-                className="text-sm font-semibold text-ink hover:text-body transition"
-              >
+              <a key={n.href} href={n.href} className="text-sm font-semibold text-ink hover:text-body transition">
                 {n.label}
               </a>
             ))}
@@ -180,10 +162,7 @@ export default function LandingPage({ onSignIn, initialLegalDoc = null, initialC
             >
               Contact Us
             </button>
-            <button
-              onClick={onSignIn}
-              className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2"
-            >
+            <button onClick={onSignIn} className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2">
               Sign in
             </button>
             <button
@@ -258,11 +237,13 @@ export default function LandingPage({ onSignIn, initialLegalDoc = null, initialC
               </a>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-body">
-              {['Expiring signed links', 'Consent recorded with every lead', 'Old data deleted automatically'].map(t => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-ink" /> {t}
-                </li>
-              ))}
+              {['Expiring signed links', 'Consent recorded with every lead', 'Old data deleted automatically'].map(
+                t => (
+                  <li key={t} className="flex items-center gap-1.5">
+                    <Check className="w-4 h-4 text-ink" /> {t}
+                  </li>
+                )
+              )}
             </ul>
           </div>
           <div className="lg:pl-8 pb-8">
@@ -323,8 +304,8 @@ export default function LandingPage({ onSignIn, initialLegalDoc = null, initialC
               Respect for your readers’ data
             </h2>
             <p className="mt-4 text-lg text-body leading-relaxed">
-              Leads are personal data. SuperShelf records consent with each one, keeps documents private by default,
-              and deletes old analytics and leads automatically.
+              Leads are personal data. SuperShelf records consent with each one, keeps documents private by default, and
+              deletes old analytics and leads automatically.
             </p>
             <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
               <button
@@ -372,7 +353,10 @@ export default function LandingPage({ onSignIn, initialLegalDoc = null, initialC
       <footer className="bg-white border-t border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <Logo />
-          <nav className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-sm text-body" aria-label="Footer">
+          <nav
+            className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-sm text-body"
+            aria-label="Footer"
+          >
             <button
               type="button"
               onClick={() => setLegalDoc('privacy')}
@@ -390,7 +374,7 @@ export default function LandingPage({ onSignIn, initialLegalDoc = null, initialC
             <button
               type="button"
               onClick={() => setContactOpen(true)}
-              className="text-ink hover:text-body font-semibold transition cursor-pointer"
+              className="hover:text-ink transition cursor-pointer"
             >
               Contact Us
             </button>

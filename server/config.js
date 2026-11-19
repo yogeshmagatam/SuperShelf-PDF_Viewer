@@ -90,11 +90,13 @@ export const config = Object.freeze({
   /** File storage: "local" (DATA_DIR/uploads) or "s3" (AWS S3, Cloudflare R2, MinIO, ...). */
   storage: Object.freeze({
     driver: (process.env.STORAGE_DRIVER || 'local').toLowerCase(),
-    bucket: process.env.S3_BUCKET || '',
-    region: process.env.S3_REGION || 'auto',
-    endpoint: process.env.S3_ENDPOINT || '',
-    accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+    // Trimmed: values pasted into hosting dashboards often carry a trailing newline or space,
+    // which storage providers reject as a malformed key or a bad signature.
+    bucket: (process.env.S3_BUCKET || '').trim(),
+    region: (process.env.S3_REGION || '').trim() || 'auto',
+    endpoint: (process.env.S3_ENDPOINT || '').trim(),
+    accessKeyId: (process.env.S3_ACCESS_KEY_ID || '').trim(),
+    secretAccessKey: (process.env.S3_SECRET_ACCESS_KEY || '').trim(),
     forcePathStyle: bool(process.env.S3_FORCE_PATH_STYLE, false),
     prefix: process.env.S3_PREFIX || 'documents/'
   }),

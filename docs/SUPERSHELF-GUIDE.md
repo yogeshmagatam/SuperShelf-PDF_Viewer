@@ -99,7 +99,7 @@ open it, fill in the lead form (tick consent), read a few pages, then look at **
 | Plans and limits | `server/billing/plans.js` (and the matching prices at Stripe or Razorpay) |
 | Legal texts | `legal/*.md` (served at `/legal`) |
 | Settings | `server/config.js`, documented in `server/.env.example` |
-| Deployment | `Dockerfile`, `docker-compose.yml`, `render.yaml`, `.github/workflows/` |
+| Deployment | `Dockerfile`, `docker-compose.yml`, `render.production.yaml`, `.github/workflows/` |
 | Alerts and dashboards | `ops/` |
 
 ### 2.3 The daily workflow
@@ -135,7 +135,7 @@ Do these in order. Times assume no surprises.
 | --- | --- | --- | --- |
 | 1 | **Register the domain** (about $10 a year) and put its DNS on Cloudflare | Cloudflare Registrar | 30 min |
 | 2 | **Create accounts:** GitHub, Render (or AWS), Cloudflare R2, Sentry, Grafana Cloud, an uptime monitor, Stripe and/or Razorpay | each site | 2 h |
-| 3 | **Fill in the placeholders:** `OWNER` in `render.yaml`; GitHub environments `staging` and `production` with secrets | repo, GitHub | 1 h |
+| 3 | **Fill in the placeholders:** `OWNER` in `render.production.yaml`; GitHub environments `staging` and `production` with secrets | repo, GitHub | 1 h |
 | 4 | **Deploy staging:** merge to `main`, create the Render Blueprint, add custom domains | [DEPLOYMENT.md](DEPLOYMENT.md) | 2 h |
 | 5 | **Monitoring:** Sentry DSNs, uptime checks, Grafana dashboard and alerts | [MONITORING.md](MONITORING.md) | 3 h |
 | 6 | **Billing on staging:** test mode, three prices, the webhook, buy a plan with a test card | [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md#billing) | 3 h |
@@ -277,7 +277,7 @@ and complete deletion simple and testable.
 
 ### 3.7 Deployment topologies
 
-**Today: Render and Cloudflare R2.** `render.yaml` defines staging and production: the container image, managed Postgres and Redis, cron jobs for backups,
+**Today: Render and Cloudflare R2.** `render.production.yaml` defines staging and production: the container image, managed Postgres and Redis, cron jobs for backups,
 R2 buckets, Cloudflare in front. CI builds one image per commit, staging deploys it on every merge, and production promotes the same image from a `vX.Y.Z` tag.
 
 **Target: AWS.** The same image runs unchanged.
@@ -357,7 +357,7 @@ Ordered by what to do first. The first three matter before a large customer or b
 
 | Stage | Hosting | Per month | Per year | When it fits |
 | --- | --- | --- | --- | --- |
-| **Launch** (recommended start) | Render + Cloudflare R2 (what `render.yaml` sets up), staging and production | **$100 to $150** (₹9,000 to ₹13,500) | about $1,200 to $1,800 | first customers, up to a few thousand readers a month |
+| **Launch** (recommended start) | Render + Cloudflare R2 (what `render.production.yaml` sets up), staging and production | **$100 to $150** (₹9,000 to ₹13,500) | about $1,200 to $1,800 | first customers, up to a few thousand readers a month |
 | **AWS, lean** | one Fargate task, small RDS, one load balancer; production only | **about $71** (₹6,400) | about $850 | you need AWS but traffic is small |
 | **AWS, production-ready** | 2 tasks in 2 zones, Multi-AZ database, Redis, NAT, WAF | **about $260** (₹23,500); **$300** with staging | about $3,100 to $3,600 | paying customers who expect high availability |
 | **AWS, scale** | 6 to 10 tasks, larger Multi-AZ database, replicas | **about $900 to $1,500** (₹81,000 to ₹135,000) | about $10,800 to $18,000 | thousands of active organizations |

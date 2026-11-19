@@ -128,10 +128,25 @@ if (!config.isProduction) {
   app.use('/demo', express.static(path.join(__dirname, '..', 'demo')));
 }
 
+// Liveness: the process is up and serving requests. Cheap, no dependencies, for platform
+// health checks that only need to know the server started (e.g. Render's free tier).
+app.get('/api/health/live', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ status: 'ok' });
+});
+
 // Readiness for uptime monitors and the load balancer: checks the database and file storage
 // (503 when either fails) and reports Redis and job queue state. Never cached.
+// Probes are not request-logged, so a change between ready and not ready is logged here,
+// with each failing check's error, once per change rather than on every probe.
+let lastReady = null;
 app.get('/api/health', async (req, res) => {
   const { ok, body } = await runHealthChecks();
+  if (ok !== lastReady) {
+    lastReady = ok;
+    if (ok) logger.info({ checks: body.checks }, 'health: ready');
+    else logger.warn({ checks: body.checks, details: body.details }, 'health: NOT ready');
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.status(ok ? 200 : 503).json(body);
 });
@@ -271,6 +286,21 @@ if (config.nodeEnv !== 'test') {
     logger.info(
       `SuperShelf API listening on http://localhost:${config.port} (${config.nodeEnv}, db: ${dbDriver()}, storage: ${storage.name})`
     );
+    if (config.storage.driver === 's3') {
+      // Where files go, and the shape of the credentials (lengths only, never the values),
+      // so a pasted-in wrong field is visible in the logs.
+      const s = config.storage;
+      logger.info(
+        {
+          bucket: s.bucket,
+          endpoint: s.endpoint || '(AWS default)',
+          region: s.region,
+          accessKeyIdLength: s.accessKeyId.length,
+          secretAccessKeyLength: s.secretAccessKey.length
+        },
+        'storage: s3 settings'
+      );
+    }
   });
 
   // Graceful shutdown: stop taking requests, let in-flight ones finish, then close the database.
