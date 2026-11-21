@@ -303,6 +303,17 @@ if (config.nodeEnv !== 'test') {
     }
   });
 
+  server.on('error', err => {
+    if (err.code === 'EADDRINUSE') {
+      logger.error(
+        `Port ${config.port} is already in use by another process. Run: Stop-Process -Id (Get-NetTCPConnection -LocalPort ${config.port}).OwningProcess -Force`
+      );
+    } else {
+      logger.error({ err }, 'Server listen error');
+    }
+    process.exit(1);
+  });
+
   // Graceful shutdown: stop taking requests, let in-flight ones finish, then close the database.
   const shutdown = signal => {
     logger.info(`${signal} received, shutting down`);
