@@ -68,14 +68,6 @@ d:\supershelf\
 ├── demo/
 │   └── index.html               # Demo website demonstrating third-party embedding
 │
-├── lms/                         # EduSphere LMS (Standalone Academic Application, Port 5000)
-│   ├── package.json             # Independent package manifest
-│   ├── server.js                # LMS Application Server (Port 5000, zero external dependencies)
-│   ├── .env                     # Stores SUPERSHELF_API_KEY and API URL
-│   ├── index.html               # Single-page LMS Portal (E-Books Library, Reader, Simulator)
-│   ├── app.js                   # LMS API Client, SDK reader mount & student permissions
-│   └── styles.css               # LMS custom styles & responsive layout
-│
 ├── server/                      # Node.js + Express Backend (Port 4000)
 │   ├── index.js                 # Server entry point & static file hosting
 │   ├── routes/

@@ -79,7 +79,7 @@ function SuperShelfViewerInner({
   const hasTokenWatermark = Boolean(tokenPayload?.wm && tokenPayload.wm.trim());
 
   // When a signed token is present, its allocated watermark setting takes priority.
-  // In the LMS, tokens have wm: '' and userEmail: '', completely disabling watermarks in LMS only.
+  // A token with an empty wm turns the watermark off for that viewer.
   const isWatermarkEnabled = isExplicitlyDisabled
     ? false
     : hasToken

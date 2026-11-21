@@ -79,7 +79,6 @@ supershelf/
 ├── Dockerfile                 # Production image (API + built dashboard)
 ├── sdk/supershelf.js          # Universal embeddable client SDK
 ├── demo/index.html            # External website demo embedding SuperShelf
-├── lms/                       # EduSphere LMS: a separate app that uses the API key
 ├── server/
 │   ├── index.js               # Express app: API, SDK, health, legal pages
 │   ├── config.js              # Environment settings and startup checks
@@ -143,15 +142,7 @@ The server boots on `http://localhost:4000`, applies database migrations, create
 - **Health**: `/api/health` (database and storage, 503 when not ready) and `/api/health/live` (the process is up)
 - **API reference** (OpenAPI): `http://localhost:4000/api/docs`, spec at `/api/v1/openapi.json`
 
-### 4. Start the separate LMS application (EduSphere LMS)
-The LMS is an independent third-party application on port 5000 that talks to SuperShelf only through an API key:
-```bash
-npm run lms
-```
-- **EduSphere LMS**: `http://localhost:5000`
-- Configure `SUPERSHELF_API_KEY=<a key created in the SuperShelf dashboard>` in `lms/.env`.
-
-### 5. Tests and code quality
+### 4. Tests and code quality
 Install everything once with `npm run install:all` (root, `server/` and `client/`).
 
 | Command | What it runs |

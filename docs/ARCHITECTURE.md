@@ -83,7 +83,7 @@ flowchart TB
 | Billing | `server/billing/` | plans and limits, Stripe and Razorpay adapters, webhook processing |
 | Legal | `legal/` and `server/routes/legal.js` | Terms, Privacy Policy, DPA and sub-processors, served at `/legal` |
 | Observability | `server/instrument.js`, `server/observability/` | Sentry, `/api/health`, Prometheus `/metrics` |
-| Other folders | `lms/`, `demo/` | an example customer site and an LMS that embed the viewer; not part of the product image |
+| Other folders | `demo/` | an example customer site that embeds the viewer; not part of the product image |
 
 The API is **stateless**: any number of instances can run behind a load balancer, because state is in Postgres, Redis and object storage.
 

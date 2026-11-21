@@ -26,7 +26,7 @@ function bool(value, fallback) {
   return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
 }
 
-const DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4000', 'http://localhost:5000'];
+const DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4000'];
 
 export const config = Object.freeze({
   nodeEnv: NODE_ENV,
