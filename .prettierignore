@@ -9,3 +9,4 @@ server/db/migrations/
 **/package-lock.json
 .agents/
 *.md
+client/src/assets/world-map.json

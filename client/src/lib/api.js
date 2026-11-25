@@ -111,14 +111,31 @@ export async function fetchAnalyticsSummary() {
   return data.summary;
 }
 
-/** All documents together, for the last 7, 30 or 90 days, compared with the period before. */
+/** All documents together, for the last 7, 30, 90 or 365 days, compared with the period before. */
 export async function fetchAnalyticsOverview(days = 30) {
   const { res, data } = await safeApiFetch(`${API_BASE}/analytics/overview?days=${days}`);
   if (!res.ok) throw new Error(data.error || 'Failed to load analytics');
   return data.overview;
 }
 
-/** One document's engagement, for a period (7, 30 or 90 days) or all time when `days` is omitted. */
+/** A page of reading sessions, newest first: { sessions, nextCursor }. */
+export async function fetchAnalyticsSessions({ days = 30, documentId = null, cursor = null } = {}) {
+  const query = new URLSearchParams({ days });
+  if (documentId) query.set('documentId', documentId);
+  if (cursor) query.set('cursor', cursor);
+  const { res, data } = await safeApiFetch(`${API_BASE}/analytics/sessions?${query}`);
+  if (!res.ok) throw new Error(data.error || 'Failed to load sessions');
+  return data;
+}
+
+/** Who has a document open right now. */
+export async function fetchLiveVisitors() {
+  const { res, data } = await safeApiFetch(`${API_BASE}/analytics/live`);
+  if (!res.ok) throw new Error(data.error || 'Failed to load live visitors');
+  return data.visitors;
+}
+
+/** One document's engagement, for a period (7, 30, 90 or 365 days) or all time when `days` is omitted. */
 export async function fetchDocumentAnalytics(id, days = null) {
   const { res, data } = await safeApiFetch(`${API_BASE}/analytics/documents/${id}${days ? `?days=${days}` : ''}`);
   if (!res.ok) throw new Error(data.error || 'Failed to fetch document metrics');
@@ -149,6 +166,15 @@ const ANALYTICS_FLUSH_MS = 5000;
 const analyticsQueue = [];
 let analyticsTimer = null;
 
+/** Lets the server tell the reader's country where the host does not (it never asks for a location). */
+function browserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 function flushAnalytics({ useBeacon = false } = {}) {
   if (analyticsTimer) {
     clearTimeout(analyticsTimer);
@@ -156,7 +182,7 @@ function flushAnalytics({ useBeacon = false } = {}) {
   }
   while (analyticsQueue.length) {
     const events = analyticsQueue.splice(0, ANALYTICS_BATCH_SIZE);
-    const body = JSON.stringify({ events });
+    const body = JSON.stringify({ events, timeZone: browserTimeZone() });
     if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
       // sendBeacon survives page unload; fall through to fetch if the browser refuses it.
       if (navigator.sendBeacon(ANALYTICS_URL, new Blob([body], { type: 'application/json' }))) continue;

@@ -158,7 +158,20 @@ export async function streamOrgExport(orgId, res, { log }) {
   zip.append(
     Readable.from(
       csvRows(
-        ['ID', 'Document ID', 'Session', 'Type', 'Page', 'Seconds', 'Search', 'Device', 'Location', 'Created At'],
+        [
+          'ID',
+          'Document ID',
+          'Session',
+          'Type',
+          'Page',
+          'Seconds',
+          'Search',
+          'Device',
+          'Location',
+          'Country',
+          'City',
+          'Created At'
+        ],
         async cursor => {
           const rows = await db
             .select()
@@ -178,6 +191,8 @@ export async function streamOrgExport(orgId, res, { log }) {
               e.query,
               e.device,
               e.location,
+              e.country,
+              e.city,
               iso(e.createdAt)
             ]
           }));

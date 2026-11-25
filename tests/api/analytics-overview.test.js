@@ -135,6 +135,7 @@ describe('organization-wide analytics overview', () => {
     expect(o.totals).toEqual({
       sessions: 16,
       leads: 3,
+      totalSeconds: 195,
       avgSeconds: 12, // 195 s over 16 sessions
       completionRate: 12.5, // 2 of 16 reached the last page
       conversionRate: 18.8 // 3 leads over 16 sessions
@@ -148,6 +149,7 @@ describe('organization-wide analytics overview', () => {
     expect(o.changes).toEqual({
       sessions: 1500, // 1 -> 16
       leads: null, // no leads before, so no percentage
+      totalSeconds: 1850, // 10 s -> 195 s
       avgSeconds: 20, // 10 -> 12
       completionPoints: 12.5,
       conversionPoints: 18.8
@@ -229,10 +231,19 @@ describe('organization-wide analytics overview', () => {
   it('shows an organization with no activity as zeros and nulls, never as NaN or invented numbers', async () => {
     const org = await newOrg();
     const o = (await overview(org)).body.overview;
-    expect(o.totals).toEqual({ sessions: 0, leads: 0, avgSeconds: null, completionRate: null, conversionRate: null });
+    expect(o.totals).toEqual({
+      sessions: 0,
+      leads: 0,
+      totalSeconds: 0,
+      avgSeconds: null,
+      completionRate: null,
+      conversionRate: null
+    });
+    expect(o.places).toEqual({ countries: [], cities: [], unknownCountry: 0, unknownCity: 0 });
     expect(o.changes).toEqual({
       sessions: null,
       leads: null,
+      totalSeconds: null,
       avgSeconds: null,
       completionPoints: null,
       conversionPoints: null
@@ -245,10 +256,11 @@ describe('organization-wide analytics overview', () => {
     expect(JSON.stringify(o)).not.toMatch(/NaN|Infinity/);
   });
 
-  it('supports 7, 30 and 90 days and refuses anything else', async () => {
+  it('supports 7, 30, 90 and 365 days and refuses anything else', async () => {
     const { org } = await seededOrg();
     expect((await overview(org, 7)).body.overview.daily).toHaveLength(7);
     expect((await overview(org, 90)).body.overview.daily).toHaveLength(90);
+    expect((await overview(org, 365)).body.overview.daily).toHaveLength(365);
     for (const bad of ['45', '0', 'abc', '-7']) expect((await overview(org, bad)).status, bad).toBe(400);
     // Seven days: only the readers from the last week are in the totals.
     const week = (await overview(org, 7)).body.overview;

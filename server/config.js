@@ -60,6 +60,12 @@ export const config = Object.freeze({
   /** Express "trust proxy" setting, needed behind a load balancer for correct client IPs. */
   trustProxy: process.env.TRUST_PROXY || (isProduction ? '1' : 'loopback'),
 
+  /**
+   * Whose location headers to read for reader analytics: 'vercel', 'cloudflare', or 'none'.
+   * Must match the edge readers actually reach, because anyone can send these headers.
+   */
+  geoHeaders: (process.env.GEO_HEADERS || 'none').toLowerCase(),
+
   /** Seed demo documents into an empty database (default: on outside production). */
   // Sample documents are opt-in: set SEED_DEMO_DATA=true for a database that should come with them.
   seedDemoData: bool(process.env.SEED_DEMO_DATA, false),

@@ -80,6 +80,8 @@ services:
         value: https://super-shelf-pdf-viewer.vercel.app
       - key: TRUST_PROXY
         value: '2' # Vercel, then Render's load balancer
+      - key: GEO_HEADERS
+        value: vercel # readers reach the viewer through Vercel, which adds their country and city
       - key: COOKIE_SECURE
         value: 'true'
       - key: SELF_SIGNUP_ENABLED

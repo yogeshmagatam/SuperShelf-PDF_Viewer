@@ -1,6 +1,6 @@
-import { and, count, countDistinct, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, gte, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { analyticsEvents, documents, leads } from '../db/schema.js';
+import { analyticsEvents, documents, leads, viewerPresence } from '../db/schema.js';
 
 /** Bulk insert; events must already be validated and carry orgId. */
 export async function insertEvents(events) {
@@ -241,6 +241,122 @@ export async function pageReaders(orgId, { start, end }) {
       AND created_at >= ${iso(start)}::timestamptz AND created_at < ${iso(end)}::timestamptz
     GROUP BY 1, 2`);
   return rows;
+}
+
+/** A session's place is the first one seen, so a session that roams is still counted in one place. */
+const firstSeen = column => sql`(array_agg(${sql.raw(column)} ORDER BY id) FILTER (WHERE country IS NOT NULL))[1]`;
+
+/**
+ * Reading sessions per (country, city) for the period. Sessions are picked exactly as in
+ * sessionAggregates, so the places add up to the period's total.
+ */
+export async function sessionsByPlace(orgId, { prevStart, start, end }) {
+  const { rows } = await db.execute(sql`
+    WITH s AS (
+      SELECT document_id, session_id, min(created_at) AS first_at,
+             ${firstSeen('country')} AS country, ${firstSeen('city')} AS city
+      FROM analytics_events
+      WHERE org_id = ${orgId}
+        AND created_at >= ${iso(prevStart)}::timestamptz AND created_at < ${iso(end)}::timestamptz
+      GROUP BY document_id, session_id)
+    SELECT country, city, count(*)::int AS sessions
+    FROM s
+    WHERE first_at >= ${iso(start)}::timestamptz
+    GROUP BY 1, 2`);
+  return rows;
+}
+
+/**
+ * One page of the period's reading sessions, newest first. `cursor` is the { us, id } of the last row of
+ * the page before (start time in microseconds, then first event id), so sessions arriving meanwhile
+ * cannot make a row repeat or go missing.
+ */
+export async function listSessions(orgId, { prevStart, start, end }, { documentId = null, cursor = null, limit }) {
+  const { rows } = await db.execute(sql`
+    WITH s AS (
+      SELECT document_id, session_id,
+             (extract(epoch FROM min(created_at)) * 1000000)::bigint AS us,
+             min(id) AS first_id,
+             min(created_at) AS started_at,
+             coalesce(sum(duration) FILTER (WHERE type = 'page_view'), 0)::int AS seconds,
+             (count(DISTINCT page) FILTER (WHERE type = 'page_view'))::int AS pages_read,
+             coalesce(max(page) FILTER (WHERE type = 'page_view'), 0) AS max_page,
+             max(device) FILTER (WHERE type = 'session_start') AS device,
+             ${firstSeen('country')} AS country, ${firstSeen('city')} AS city
+      FROM analytics_events
+      WHERE org_id = ${orgId} ${documentId ? sql`AND document_id = ${documentId}` : sql``}
+        AND created_at >= ${iso(prevStart)}::timestamptz AND created_at < ${iso(end)}::timestamptz
+      GROUP BY document_id, session_id)
+    SELECT s.session_id AS "sessionId", s.document_id AS "documentId", d.title, d.num_pages AS "numPages",
+           s.started_at AS "startedAt", s.seconds, s.pages_read AS "pagesRead",
+           (d.num_pages > 0 AND s.max_page >= d.num_pages) AS completed,
+           s.device, s.country, s.city, s.us::text AS us, s.first_id::text AS "firstId"
+    FROM s JOIN documents d ON d.id = s.document_id
+    WHERE s.started_at >= ${iso(start)}::timestamptz
+      ${cursor ? sql`AND (s.us, s.first_id) < (${cursor.us}::bigint, ${cursor.id}::bigint)` : sql``}
+    ORDER BY s.us DESC, s.first_id DESC
+    LIMIT ${limit}`);
+  return rows;
+}
+
+/** Records that these viewers are open right now. Fields that are not known keep their last value. */
+export async function touchPresence(viewers) {
+  if (!viewers.length) return;
+  const keep = column => sql.raw(`coalesce(excluded.${column}, viewer_presence.${column})`);
+  await db
+    .insert(viewerPresence)
+    .values(viewers)
+    .onConflictDoUpdate({
+      target: [viewerPresence.documentId, viewerPresence.sessionId],
+      set: {
+        page: keep('page'),
+        device: keep('device'),
+        country: keep('country'),
+        city: keep('city'),
+        lastSeenAt: sql`now()`
+      }
+    });
+}
+
+export async function removePresence(viewers) {
+  if (!viewers.length) return;
+  await db
+    .delete(viewerPresence)
+    .where(
+      or(
+        ...viewers.map(v => and(eq(viewerPresence.documentId, v.documentId), eq(viewerPresence.sessionId, v.sessionId)))
+      )
+    );
+}
+
+/** Viewers heard from since `since`, the one reading longest first. */
+export async function livePresence(orgId, since, limit = 100) {
+  return db
+    .select({
+      sessionId: viewerPresence.sessionId,
+      documentId: viewerPresence.documentId,
+      title: documents.title,
+      numPages: documents.numPages,
+      page: viewerPresence.page,
+      device: viewerPresence.device,
+      country: viewerPresence.country,
+      city: viewerPresence.city,
+      startedAt: viewerPresence.startedAt,
+      lastSeenAt: viewerPresence.lastSeenAt
+    })
+    .from(viewerPresence)
+    .innerJoin(documents, eq(documents.id, viewerPresence.documentId))
+    .where(and(eq(viewerPresence.orgId, orgId), gte(viewerPresence.lastSeenAt, since)))
+    .orderBy(viewerPresence.startedAt)
+    .limit(limit);
+}
+
+export async function purgePresence(before) {
+  const rows = await db
+    .delete(viewerPresence)
+    .where(lt(viewerPresence.lastSeenAt, before))
+    .returning({ id: viewerPresence.sessionId });
+  return rows.length;
 }
 
 export async function orgDocuments(orgId) {

@@ -323,7 +323,8 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
         page: pages1[pIdx],
         duration: Math.round(durations1[pIdx] * (0.8 + Math.random() * 0.4)),
         device: Math.random() > 0.3 ? 'Desktop (Chrome/Mac)' : 'Mobile (Safari/iOS)',
-        location: ['San Francisco, US', 'London, UK', 'Tokyo, JP', 'Berlin, DE', 'Bengaluru, IN'][i % 5]
+        country: ['US', 'GB', 'JP', 'DE', 'IN'][i % 5],
+        city: ['San Francisco', 'London', 'Tokyo', 'Berlin', 'Bengaluru'][i % 5]
       });
     }
   }

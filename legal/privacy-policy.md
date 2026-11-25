@@ -27,7 +27,7 @@ If you are a Reader, the organization that shared the document is responsible fo
 **From readers (on behalf of the Customer)**
 
 - If a document asks for details before you continue: the name, email, company and role you enter, the page where you were asked, the time, and the fact that you agreed (with the version of this notice).
-- How you use the document: pages viewed, time on each page, search terms you type in the viewer, a device label (such as "Desktop"), a coarse location label, and a random session identifier that is not linked to your identity.
+- How you use the document: pages viewed, time on each page, search terms you type in the viewer, a device label (such as "Desktop"), an approximate location (country and city, estimated from your internet connection or your browser's time zone; your IP address is not stored with it), and a random session identifier that is not linked to your identity.
 
 **From everyone**
 

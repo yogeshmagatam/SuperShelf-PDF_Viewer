@@ -235,9 +235,39 @@ export const analyticsEvents = pgTable(
     url: text('url'),
     device: text('device'),
     location: text('location'),
+    /** Where the reader was: ISO country code and city, from services/geo.js. The IP address is never stored. */
+    country: text('country'),
+    city: text('city'),
     createdAt: createdAt()
   },
   t => [index('events_doc_idx').on(t.documentId, t.createdAt), index('events_org_idx').on(t.orgId, t.createdAt)]
+);
+
+/**
+ * Who has a document open right now: one row per viewer load, refreshed by every event and by a
+ * heartbeat. Only the "Live visitors" screen reads it; rows that stopped being refreshed are purged.
+ */
+export const viewerPresence = pgTable(
+  'viewer_presence',
+  {
+    documentId: text('document_id')
+      .notNull()
+      .references(() => documents.id, { onDelete: 'cascade' }),
+    sessionId: text('session_id').notNull(),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    page: integer('page'),
+    device: text('device'),
+    country: text('country'),
+    city: text('city'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  t => [
+    primaryKey({ columns: [t.documentId, t.sessionId] }),
+    index('viewer_presence_org_idx').on(t.orgId, t.lastSeenAt)
+  ]
 );
 
 /** Outgoing webhooks. The secret signs every delivery (HMAC-SHA256). */

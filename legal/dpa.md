@@ -100,7 +100,7 @@ This Addendum lasts as long as SuperShelf processes Personal Data for the Custom
 | **Duration** | The term of the Agreement, plus the deletion periods in section 11 |
 | **Nature and purpose** | Storage, delivery, display, analysis and transmission of data to provide the service the Customer has requested |
 | **Data Subjects** | The Customer's readers and leads; the Customer's staff who use the dashboard; people named in uploaded documents |
-| **Categories of data** | Name, email address, company and role that a reader submits; consent record; reader session identifier, pages viewed, time on page, search terms, device label, location label; the contents of uploaded documents, which may include any category the Customer chooses to upload |
+| **Categories of data** | Name, email address, company and role that a reader submits; consent record; reader session identifier, pages viewed, time on page, search terms, device label, approximate location (country and city); the contents of uploaded documents, which may include any category the Customer chooses to upload |
 | **Special categories** | None intended. The Customer must not collect special-category data through the lead form. |
 | **Frequency** | Continuous |
 

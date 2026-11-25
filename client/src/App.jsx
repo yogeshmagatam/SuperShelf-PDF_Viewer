@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import DocumentList from './components/Dashboard/DocumentList';
-import AnalyticsView from './components/Dashboard/AnalyticsView';
 import LeadsView from './components/Dashboard/LeadsView';
 import DeveloperHub from './components/Dashboard/DeveloperHub';
 import TeamView from './components/Dashboard/TeamView';
@@ -13,6 +12,9 @@ import LoginView from './components/Auth/LoginView';
 import LandingPage from './components/Landing/LandingPage';
 import { fetchDocuments, generateToken, logoutUser, fetchCurrentUser } from './lib/api';
 import { X, ExternalLink } from 'lucide-react';
+
+// Charts and the map are only for administrators, so readers' viewers do not download them.
+const AnalyticsView = lazy(() => import('./components/Dashboard/AnalyticsView'));
 
 // Signed-out visitors see the landing page at "/", and the sign-in or sign-up screen at these paths.
 const AUTH_PATHS = { '/login': 'login', '/signup': 'signup' };
@@ -219,7 +221,9 @@ export default function App() {
             )}
 
             {shownTab === 'analytics' && isAdmin && (
-              <AnalyticsView documents={documents} preselectedDocId={preselectedDocId} />
+              <Suspense fallback={<div className="py-24 text-center text-xs text-muted">Loading analytics…</div>}>
+                <AnalyticsView documents={documents} preselectedDocId={preselectedDocId} />
+              </Suspense>
             )}
 
             {shownTab === 'leads' && isAdmin && <LeadsView documents={documents} />}

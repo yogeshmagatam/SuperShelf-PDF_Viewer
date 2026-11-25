@@ -223,6 +223,9 @@ Settings:
   On `cdn.`, block everything but `GET` and `HEAD` to `/sdk/*`.
 - **Origin lock-down**: Render cannot restrict inbound IPs, so the `*.onrender.com` hostname stays
   reachable. On AWS, allow only Cloudflare's IP ranges on the load balancer.
+- **Reader locations**: `GEO_HEADERS=cloudflare`, and turn on Rules, Settings, Managed Transforms, *Add visitor location
+  headers* for the city (the country works without it). Behind Vercel use `GEO_HEADERS=vercel`. Only name the edge readers
+  really reach: anyone can send these headers.
 - **Proxies**: `TRUST_PROXY=2` (Cloudflare, then Render's load balancer), so rate limits and audit
   logs see the real client IP.
 

@@ -48,7 +48,7 @@ Vercel serves the dashboard and forwards `/api`, `/sdk`, `/legal`, `/demo` and `
 | **Client embed layer** | Universal `supershelf.js` SDK (`window.SuperShelf(config, el)`), `<iframe>` embed route, framework guides |
 | **Rendering engine** | HTML5 `<canvas>` rendering via Mozilla PDF.js; the raw PDF is never handed to the browser viewer |
 | **Security** | Private by default, HMAC-SHA256 signed viewing tokens with expiry, per-organization signing secrets, right-click and print/save shortcuts blocked, watermark overlay |
-| **Analytics** | Time on each page, reader drop-off, top searches, devices, an organization-wide overview, CSV export |
+| **Analytics** | Visits and reading time, top documents and cities, a world map of readers, a list of sessions, live visitors, time on each page, reader drop-off, top searches, devices, CSV export |
 | **Lead capture** | Upfront or after-page-N gate, configurable fields, consent recorded with every lead, CSV export |
 | **Team and access** | Admins and members, email and password sign-in, admins set and reset members' passwords, activity log |
 | **Developer API** | Scoped API keys (`documents:read`, `tokens:create`) with an access log, per-organization token-signing secrets, OpenAPI reference |

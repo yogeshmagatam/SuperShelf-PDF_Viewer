@@ -68,7 +68,7 @@ You can also embed with a plain `<iframe src="https://app.example.com/embed/doc_
 
 ## 4. See what readers do
 
-- **Analytics:** all your documents together over the last 7, 30 or 90 days, compared with the period before: reading sessions, average time per session, how many readers reach the last page, leads and conversion, a daily trend, a ranking of your documents, the lead form's results, the most searched terms, devices, and a short "Worth a look" list (for example, a document most readers abandon at page 3). Click a document for its time on each page and where readers drop off. A "session" is one opening of the viewer: SuperShelf does not identify readers, so it never counts "people".
+- **Analytics:** three tabs. **Live visitors** shows who has a document open right now, and on which page. **Sessions** lists every opening of the viewer with its location, device, pages and reading time. **Overview** covers all your documents together over the last 7, 30 or 90 days or 12 months, compared with the period before: visits, average and total reading time, your top documents and cities, a map of where readers are, how many readers reach the last page, leads and conversion, a daily trend, a ranking of your documents, the lead form's results, the most searched terms, devices, and a short "Worth a look" list (for example, a document most readers abandon at page 3). Click a document for its time on each page and where readers drop off. A "session" is one opening of the viewer: SuperShelf does not identify readers, so it never counts "people".
 - **Leads Capture:** everyone who filled in the gate, with the time and the page. **Export CSV** downloads them (cells that could be read as spreadsheet formulas are made safe).
 
 ## 5. Invite your team

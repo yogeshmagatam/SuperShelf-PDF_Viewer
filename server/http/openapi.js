@@ -276,6 +276,23 @@ export function buildOpenApi(serverUrl = '/') {
           responses: { 200: ok('Summary') }
         }
       },
+      '/api/v1/analytics/sessions': {
+        get: {
+          tags: ['Analytics'],
+          summary:
+            'Reading sessions, newest first, 25 a page (admins): `?days=7|30|90|365&documentId=&cursor=`. Pass `nextCursor` as `cursor` for the next page',
+          security: [{ Session: [] }],
+          responses: { 200: ok('`{ sessions, nextCursor }`'), ...errors([400, 'Unsupported days or cursor']) }
+        }
+      },
+      '/api/v1/analytics/live': {
+        get: {
+          tags: ['Analytics'],
+          summary: 'Who has a document open right now (admins)',
+          security: [{ Session: [] }],
+          responses: { 200: ok('`{ visitors }`') }
+        }
+      },
       '/api/v1/analytics/documents/{id}': {
         parameters: [idParam()],
         get: {

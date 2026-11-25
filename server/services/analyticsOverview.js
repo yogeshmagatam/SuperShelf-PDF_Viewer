@@ -3,7 +3,10 @@ import * as repo from '../repos/analytics.js';
 const DAY = 86_400_000;
 
 /** The periods the dashboard offers. */
-export const PERIODS = Object.freeze([7, 30, 90]);
+export const PERIODS = Object.freeze([7, 30, 90, 365]);
+
+/** How many cities the overview lists. Countries are all returned: the map draws every one. */
+const TOP_CITIES = 8;
 
 /** Don't call something a pattern from a handful of readers. */
 const MIN_SESSIONS_FOR_INSIGHT = 10;
@@ -35,13 +38,14 @@ const sum = (rows, key) => rows.reduce((n, r) => n + (r[key] || 0), 0);
  */
 export async function orgOverview(orgId, days, now = Date.now()) {
   const p = periodFor(days, now);
-  const [docs, sessionRows, leadRows, devices, searches, pages] = await Promise.all([
+  const [docs, sessionRows, leadRows, devices, searches, pages, places] = await Promise.all([
     repo.orgDocuments(orgId),
     repo.sessionAggregates(orgId, p),
     repo.leadAggregates(orgId, p),
     repo.deviceCounts(orgId, p),
     repo.searchTerms(orgId, p),
-    repo.pageReaders(orgId, p)
+    repo.pageReaders(orgId, p),
+    repo.sessionsByPlace(orgId, p)
   ]);
 
   const cur = sessionRows.filter(r => r.current);
@@ -52,10 +56,12 @@ export async function orgOverview(orgId, days, now = Date.now()) {
   const totalsOf = (sessionPart, leadPart) => {
     const sessions = sum(sessionPart, 'sessions');
     const leads = sum(leadPart, 'leads');
+    const totalSeconds = sum(sessionPart, 'seconds');
     return {
       sessions,
       leads,
-      avgSeconds: sessions > 0 ? Math.round(sum(sessionPart, 'seconds') / sessions) : null,
+      totalSeconds,
+      avgSeconds: sessions > 0 ? Math.round(totalSeconds / sessions) : null,
       completionRate: rate(sum(sessionPart, 'completed'), sessions),
       conversionRate: rate(leads, sessions)
     };
@@ -115,6 +121,7 @@ export async function orgOverview(orgId, days, now = Date.now()) {
     changes: {
       sessions: change(totals.sessions, previous.sessions),
       leads: change(totals.leads, previous.leads),
+      totalSeconds: change(totals.totalSeconds, previous.totalSeconds),
       avgSeconds:
         totals.avgSeconds != null && previous.avgSeconds != null
           ? change(totals.avgSeconds, previous.avgSeconds)
@@ -124,6 +131,7 @@ export async function orgOverview(orgId, days, now = Date.now()) {
     },
     daily,
     documents,
+    places: summarizePlaces(places),
     devices: ['Desktop', 'Mobile', 'Tablet'].map(name => ({
       device: name,
       sessions: devices.find(r => r.device === name)?.sessions || 0
@@ -131,6 +139,53 @@ export async function orgOverview(orgId, days, now = Date.now()) {
     topSearches: searches,
     leadGate,
     insights: buildInsights({ documents, pages, docs, days, startMs: p.start })
+  };
+}
+
+/** Countries and the busiest cities, plus how many sessions could not be placed. */
+export function summarizePlaces(rows) {
+  const byCountry = new Map();
+  let unknownCountry = 0;
+  let unknownCity = 0;
+  for (const r of rows) {
+    if (!r.country) unknownCountry += r.sessions;
+    else byCountry.set(r.country, (byCountry.get(r.country) || 0) + r.sessions);
+    if (!r.city) unknownCity += r.sessions;
+  }
+  const busiest = (a, b) => b.sessions - a.sessions;
+  return {
+    countries: [...byCountry]
+      .map(([country, sessions]) => ({ country, sessions }))
+      .sort((a, b) => busiest(a, b) || a.country.localeCompare(b.country)),
+    cities: rows
+      .filter(r => r.country && r.city)
+      .map(({ country, city, sessions }) => ({ country, city, sessions }))
+      .sort((a, b) => busiest(a, b) || a.city.localeCompare(b.city))
+      .slice(0, TOP_CITIES),
+    unknownCountry,
+    unknownCity
+  };
+}
+
+/** The viewer sends a heartbeat every 30 seconds; this tolerates one that is lost and one that is late. */
+export const LIVE_WINDOW_MS = 75_000;
+
+/** Who is reading right now. */
+export async function liveVisitors(orgId, now = Date.now()) {
+  const rows = await repo.livePresence(orgId, new Date(now - LIVE_WINDOW_MS));
+  return rows.map(r => ({ ...r, readingSeconds: Math.max(0, Math.round((now - r.startedAt.getTime()) / 1000)) }));
+}
+
+const SESSIONS_PER_PAGE = 25;
+
+/** A page of reading sessions and the cursor for the next one (null on the last page). */
+export async function sessionsPage(orgId, days, { documentId = null, cursor = null } = {}) {
+  const rows = await repo.listSessions(orgId, periodFor(days), { documentId, cursor, limit: SESSIONS_PER_PAGE + 1 });
+  const page = rows.slice(0, SESSIONS_PER_PAGE);
+  const last = page.at(-1);
+  return {
+    sessions: page.map(({ us: _us, firstId: _firstId, ...s }) => ({ ...s, startedAt: new Date(s.startedAt) })),
+    nextCursor: rows.length > SESSIONS_PER_PAGE ? `${last.us}_${last.firstId}` : null
   };
 }
 
