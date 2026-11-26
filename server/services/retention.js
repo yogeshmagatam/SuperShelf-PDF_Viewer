@@ -1,6 +1,7 @@
 import { lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { analyticsEvents, apiKeyRequests, auditLog, leads, webhookDeliveries, billingEvents } from '../db/schema.js';
+import { purgePresence } from '../repos/analytics.js';
 import { config } from '../config.js';
 import { logger } from '../http/logger.js';
 
@@ -43,6 +44,8 @@ export async function purgeExpiredData() {
       .returning({ id: apiKeyRequests.id });
     removed.apiKeyRequests = r.length;
   }
+  // "Reading right now" rows mean nothing once the reader has gone.
+  removed.viewerPresence = await purgePresence(daysAgo(1));
   // Operational records: delivery attempts carry lead payloads, so they do not stay forever.
   const deliveries = await db
     .delete(webhookDeliveries)

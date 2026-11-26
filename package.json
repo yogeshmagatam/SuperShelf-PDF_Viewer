@@ -9,7 +9,6 @@
     "server": "npm --prefix server start",
     "client": "npm --prefix client run dev",
     "build:client": "npm --prefix client run build",
-    "lms": "node lms/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

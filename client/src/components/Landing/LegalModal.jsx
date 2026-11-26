@@ -95,9 +95,9 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
                 <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                 <div className="text-xs text-body leading-relaxed">
                   <strong className="text-ink">Executive Summary:</strong> We protect and never sell your personal data.
-                  PDF documents viewed on SuperTeacher are rendered to protected canvases and never exposed as raw files.
-                  Reader metrics and lead consent are encrypted in transit and at rest in compliance with the Digital
-                  Personal Data Protection (DPDP) Act, 2023.
+                  PDF documents viewed on SuperTeacher are rendered to protected canvases and never exposed as raw
+                  files. Reader metrics and lead consent are encrypted in transit and at rest in compliance with the
+                  Digital Personal Data Protection (DPDP) Act, 2023.
                 </div>
               </div>
 
@@ -113,9 +113,9 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
                     encrypted password credentials, and organization name when administrators or educators register.
                   </li>
                   <li>
-                    <strong className="text-ink">Reader Engagement Data:</strong> Pages rendered, read duration,
-                    search queries within the viewer, and coarse device metadata (e.g. desktop vs mobile) collected to
-                    provide engagement insights without cross-site tracking.
+                    <strong className="text-ink">Reader Engagement Data:</strong> Pages rendered, read duration, search
+                    queries within the viewer, and coarse device metadata (e.g. desktop vs mobile) collected to provide
+                    engagement insights without cross-site tracking.
                   </li>
                   <li>
                     <strong className="text-ink">Lead Gate Submissions:</strong> Contact information submitted by
@@ -187,15 +187,23 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-body">
                       <Mail className="w-3.5 h-3.5 text-primary" />
-                      <span>Email: <a href="mailto:connect@superteacher.in" className="text-ink font-semibold underline">connect@superteacher.in</a></span>
+                      <span>
+                        Email:{' '}
+                        <a href="mailto:connect@superteacher.in" className="text-ink font-semibold underline">
+                          connect@superteacher.in
+                        </a>
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 text-body">
                       <Phone className="w-3.5 h-3.5 text-primary" />
-                      <span>Phone: <a href="tel:18001237765" className="text-ink font-semibold underline">18001237765</a></span>
+                      <span>
+                        Phone:{' '}
+                        <a href="tel:18001237765" className="text-ink font-semibold underline">
+                          18001237765
+                        </a>
+                      </span>
                     </div>
-                    <div className="text-[11px] text-muted pt-1">
-                      Grievance Officer: connect@superteacher.in
-                    </div>
+                    <div className="text-[11px] text-muted pt-1">Grievance Officer: connect@superteacher.in</div>
                   </div>
                 </div>
               </section>
@@ -216,8 +224,8 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
                 <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                 <div className="text-xs text-body leading-relaxed">
                   <strong className="text-ink">Welcome to SuperTeacher:</strong> By creating an account, uploading
-                  documents, or integrating the SuperTeacher viewer SDK, you agree to these Terms & Conditions. Please read
-                  them carefully.
+                  documents, or integrating the SuperTeacher viewer SDK, you agree to these Terms & Conditions. Please
+                  read them carefully.
                 </div>
               </div>
 
@@ -232,9 +240,8 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
               <section className="space-y-2">
                 <h2 className="text-base font-bold text-ink">2. Account & Security Responsibilities</h2>
                 <p>
-                  You are responsible for maintaining the confidentiality of your account credentials, API keys, and
-                  webhook signing secrets. Any activity conducted under your organization's credentials is your
-                  responsibility.
+                  You are responsible for maintaining the confidentiality of your account credentials and API keys. Any
+                  activity conducted under your organization's credentials is your responsibility.
                 </p>
               </section>
 
@@ -267,9 +274,9 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
               <section className="space-y-2">
                 <h2 className="text-base font-bold text-ink">5. Governing Law & Jurisdiction</h2>
                 <p>
-                  These terms are governed by and construed in accordance with the laws of India. Any disputes arising out
-                  of or relating to these terms shall be subject to the exclusive jurisdiction of the courts located in
-                  Secunderabad, Telangana.
+                  These terms are governed by and construed in accordance with the laws of India. Any disputes arising
+                  out of or relating to these terms shall be subject to the exclusive jurisdiction of the courts located
+                  in Secunderabad, Telangana.
                 </p>
               </section>
 
@@ -286,11 +293,21 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-body">
                       <Mail className="w-3.5 h-3.5 text-primary" />
-                      <span>Email: <a href="mailto:connect@superteacher.in" className="text-ink font-semibold underline">connect@superteacher.in</a></span>
+                      <span>
+                        Email:{' '}
+                        <a href="mailto:connect@superteacher.in" className="text-ink font-semibold underline">
+                          connect@superteacher.in
+                        </a>
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 text-body">
                       <Phone className="w-3.5 h-3.5 text-primary" />
-                      <span>Toll-Free: <a href="tel:18001237765" className="text-ink font-semibold underline">18001237765</a></span>
+                      <span>
+                        Toll-Free:{' '}
+                        <a href="tel:18001237765" className="text-ink font-semibold underline">
+                          18001237765
+                        </a>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -314,4 +331,3 @@ export default function LegalModal({ isOpen, onClose, activeDoc = 'privacy', onS
     </div>
   );
 }
-

@@ -104,7 +104,7 @@ Create two environments, `staging` and `production` (Settings, Environments), ea
 
 ## Launch settings
 
-Sign-up, legal pages, billing and retention are configured with environment variables (all listed in `server/.env.example`; `render.yaml` has the placeholders):
+Sign-up, legal pages, billing and retention are configured with environment variables (all listed in `server/.env.example`; `render.production.yaml` has the placeholders):
 
 | Setting | Staging | Production |
 | --- | --- | --- |
@@ -119,19 +119,83 @@ The new migrations (plans, consent, erasure log) run in the release step like an
 
 ## Hosting on Render (current setup)
 
-`render.yaml` is a Blueprint for both hosted environments.
+`render.production.yaml` is a Blueprint for both hosted environments (paid plans). The root
+`render.yaml` is the free-tier setup (next section), so Render opens that one by default.
 
-1. Replace `OWNER` in `render.yaml` with the GitHub owner, lowercase.
+1. Replace `OWNER` in `render.production.yaml` with the GitHub owner, lowercase.
 2. Push a first image: merge to `main` (or run "Deploy staging" by hand). Its deploy step fails
    the first time, because the services do not exist yet.
 3. In Render, add a registry credential named `ghcr`: a GitHub token with `read:packages`.
-4. New, then Blueprint, pick this repository. Fill in the `sync: false` values when prompted
-   (admin, Google client ID, R2 endpoint and keys, production `FRAME_ANCESTORS`).
+4. New, then Blueprint, pick this repository and set **Blueprint Path** to
+   `render.production.yaml`. Fill in the `sync: false` values when prompted
+   (admin, R2 endpoint and keys, production `FRAME_ANCESTORS`).
 5. Copy each service's deploy hook (Settings, Deploy Hook) into the GitHub environment secrets.
 6. Add the custom domains to the web services (next section).
 
 Production runs two instances. Rate limits are shared through Redis, background jobs are claimed
 with `FOR UPDATE SKIP LOCKED`, and files live in R2, so any number of instances is safe.
+
+## Free tier on Render
+
+`render.yaml` runs the API on Render's free plan: one Docker web service
+(`supershelf-pdf-api`) and a free Postgres, both in Singapore. The dashboard stays on Vercel.
+
+- **Limits.** The service sleeps after 15 idle minutes (the next request takes about a minute),
+  and the free database is deleted 30 days after it is created. Change `plan` in the file (and
+  export the data first) before relying on it.
+- **Storage.** Production refuses local disk, so PDFs go to Backblaze B2 (S3-compatible, 10 GB
+  free, no card needed to start). In B2: create a **private** bucket (the name must be unique
+  across B2, for example `supershelf-<something>`), note its S3 endpoint
+  (`s3.<region>.backblazeb2.com`), and create an application key limited to that bucket with
+  Read and Write access. B2 shows the key once. `S3_FORCE_PATH_STYLE=true` and the two
+  `AWS_*_CHECKSUM_*=WHEN_REQUIRED` settings keep the AWS SDK compatible with B2.
+- **Create it.** Render, New, Blueprint, pick this repository and the `main` branch, Blueprint
+  path `render.yaml`. Render links the database and generates `SUPERSHELF_SECRET_KEY` and
+  `METRICS_TOKEN`; it asks for `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters), `S3_BUCKET`,
+  `S3_ENDPOINT` (with `https://`), `S3_REGION` (the `<region>` part of the endpoint, for example
+  `us-east-005`), `S3_ACCESS_KEY_ID` (the key's keyID) and `S3_SECRET_ACCESS_KEY` (the key).
+- **Migrations** run when the server starts (`MIGRATE_ON_START=true`), because free services
+  have no pre-deploy step. Pushes to `main` redeploy it automatically.
+- **Check.** `https://supershelf-pdf-api.onrender.com/api/health` answers directly, and
+  `https://super-shelf-pdf-viewer.vercel.app/api/health` answers through Vercel. If Render gives
+  the service another address, update every rewrite in `client/vercel.json`.
+
+## Dashboard on Vercel, API on Render (optional)
+
+Vercel can host the dashboard while Render keeps running the server. Vercel only serves static
+files: it cannot run the API, the background jobs or the database, so Render stays required.
+`client/vercel.json` serves the built dashboard and forwards everything the server owns
+(`/api`, `/sdk`, `/legal`, `/demo`, `/runtime-config.js`) to Render. The browser only ever talks
+to the Vercel domain, so the session cookie stays first-party and no CORS is involved.
+
+1. **Render URL.** `client/vercel.json` forwards to `https://supershelf-pdf-api.onrender.com` (the free-tier service in `render.yaml`).
+   If the Render service has another URL (or a custom domain such as `api.`), replace it in every
+   rewrite there.
+2. **Vercel project.** Import the repository and set **Root Directory** to `client`. Framework,
+   install (`npm ci`), build and output (`dist`) come from `vercel.json`, which also turns off
+   Vercel's own Git builds (`git.deploymentEnabled: false`): pushes no longer build every branch,
+   Dependabot's included. Deploys come from GitHub Actions instead (next step).
+   **Automatic deploys.** `.github/workflows/deploy-vercel.yml` deploys to production every time CI
+   passes on `main`, and can be run by hand (Actions, Deploy Vercel, Run workflow). It needs these
+   repository settings (GitHub, Settings, Secrets and variables, Actions):
+   - secret `VERCEL_TOKEN`: create one in Vercel under Account Settings, Tokens, scoped to the team.
+   - secrets `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`: run `npx vercel link` in the repository root
+     and copy `orgId` and `projectId` from `.vercel/project.json` (do not commit that folder), or
+     read them in Vercel under Team Settings and Project Settings, General.
+   - variable `VERCEL_PRODUCTION_URL` (optional): the live domain. After each deploy the workflow
+     loads the dashboard and `/api/health` through it, and fails if either does not answer.
+3. **Render settings** for the web service, with your Vercel domain (for example
+   `https://supershelf.vercel.app`, or your custom domain):
+   - `APP_URL`: the Vercel domain. Billing return links and the legal pages use it.
+   - `CORS_ORIGINS`: include the Vercel domain. Through the proxy the server sees Render's host,
+     so without this every signed-in change (upload, settings, team) is refused as "Cross-site
+     request blocked".
+   - `TRUST_PROXY=2` (Vercel, then Render's load balancer), as already set in `render.production.yaml`, so rate
+     limits and the activity log see each visitor's IP instead of Vercel's.
+4. **Check after the first deploy**: sign in, upload a large PDF, open the Activity log and confirm
+   it shows your own IP, and open `/legal/privacy` and `/api/docs`. Vercel limits the size and
+   duration of proxied requests; if large uploads or the full data export fail through Vercel, point
+   integrations and those calls at the Render URL (or an `api.` domain) directly.
 
 ## Cloudflare: domains, TLS, CDN and WAF
 
@@ -159,6 +223,9 @@ Settings:
   On `cdn.`, block everything but `GET` and `HEAD` to `/sdk/*`.
 - **Origin lock-down**: Render cannot restrict inbound IPs, so the `*.onrender.com` hostname stays
   reachable. On AWS, allow only Cloudflare's IP ranges on the load balancer.
+- **Reader locations**: `GEO_HEADERS=cloudflare`, and turn on Rules, Settings, Managed Transforms, *Add visitor location
+  headers* for the city (the country works without it). Behind Vercel use `GEO_HEADERS=vercel`. Only name the edge readers
+  really reach: anyone can send these headers.
 - **Proxies**: `TRUST_PROXY=2` (Cloudflare, then Render's load balancer), so rate limits and audit
   logs see the real client IP.
 

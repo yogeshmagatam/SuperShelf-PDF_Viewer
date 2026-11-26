@@ -28,19 +28,15 @@ flowchart LR
   site[Customer's website]
   ss[SuperShelf]
   stripe[Stripe / Razorpay]
-  google[Google sign-in]
   sentry[Sentry]
   grafana[Grafana: metrics and logs]
-  hook[Customer's webhook endpoint]
 
   reader -->|opens page| site
   site -->|embeds viewer, SDK from cdn.| ss
   reader -->|reads document, lead form, telemetry| ss
   admin -->|dashboard| ss
   backend -->|API key: mint tokens, read documents| ss
-  ss -->|signed events: lead.captured, document.ready| hook
   ss <-->|checkout, subscription events| stripe
-  ss -->|ID token verification| google
   ss -->|errors| sentry
   ss -->|metrics, logs| grafana
 ```
@@ -82,12 +78,12 @@ flowchart TB
 | Embed SDK | `sdk/supershelf.js` | one script tag or `<iframe>` for customers; served from `cdn.` |
 | Database | PostgreSQL 17 through Drizzle ORM | SQL migrations in `server/db/migrations`; embedded PGlite in development and tests |
 | Files | `server/storage` | `local` disk (development), `s3` for AWS S3, Cloudflare R2, MinIO |
-| Jobs | `server/jobs` | a table in Postgres consumed with `FOR UPDATE SKIP LOCKED`: webhooks, document processing, cleanup, deletion, retention |
+| Jobs | `server/jobs` | a table in Postgres consumed with `FOR UPDATE SKIP LOCKED`: document processing, cleanup, deletion, retention |
 | Rate limits | `server/http/rateLimits.js` | in memory per instance, or shared through Redis when `REDIS_URL` is set |
 | Billing | `server/billing/` | plans and limits, Stripe and Razorpay adapters, webhook processing |
 | Legal | `legal/` and `server/routes/legal.js` | Terms, Privacy Policy, DPA and sub-processors, served at `/legal` |
 | Observability | `server/instrument.js`, `server/observability/` | Sentry, `/api/health`, Prometheus `/metrics` |
-| Other folders | `lms/`, `demo/` | an example customer site and an LMS that embed the viewer; not part of the product image |
+| Other folders | `demo/` | an example customer site that embeds the viewer; not part of the product image |
 
 The API is **stateless**: any number of instances can run behind a load balancer, because state is in Postgres, Redis and object storage.
 
@@ -135,16 +131,12 @@ sequenceDiagram
   participant R as Reader
   participant V as Viewer (lead gate)
   participant A as API
-  participant Q as Job queue
-  participant H as Customer webhook
 
   V->>R: show form and consent checkbox
   R->>V: details, ticks consent
   V->>A: POST /leads (consent: true)
   A->>A: store lead with consentAt and notice version
-  A->>Q: enqueue webhook.deliver
   A-->>V: 201
-  Q->>H: signed POST lead.captured (retries with backoff)
 ```
 
 A lead without consent is rejected. The organization can erase one person's leads by email (`DELETE /leads?email=`), which also updates counters and
@@ -188,7 +180,7 @@ flowchart LR
 Billing stops when deletion is requested. `erasure_log` keeps only an id, timestamps and counts, as proof that erasure happened.
 Retention jobs also delete old analytics events and audit entries on a schedule.
 
-**Analytics.** The viewer batches events (`session_start`, `page_view` with the seconds spent on the page the reader just left, `search`, `lead_gate_shown`) to `POST /analytics/event`. A *session* is one viewer load, identified by a random id; no reader identity is stored. `GET /analytics/overview?days=7|30|90` aggregates all of an organization's documents in SQL (sessions, reading time, completion = reached the last page, leads, devices, searches, a zero-filled daily series) and compares the period with the one before it; `GET /analytics/documents/:id?days=` gives the per-page view of one document. The "Worth a look" insights are plain rules with minimum-reader thresholds, in `server/services/analyticsOverview.js`.
+**Analytics.** The viewer batches events (`session_start`, `page_view` with the seconds spent on the page the reader just left, `search`, `lead_gate_shown`, `session_end`) to `POST /analytics/event`. A *session* is one viewer load, identified by a random id; no reader identity is stored. **Location** is a country and city worked out when events arrive (`server/services/geo.js`) from the headers of the edge named in `GEO_HEADERS` (`vercel` or `cloudflare`), or else the country of the browser's time zone; the IP address is never stored. **Live visitors** (`GET /analytics/live`) reads `viewer_presence`, one row per open viewer, refreshed by every event and by a `heartbeat` every 30 seconds (heartbeats are not kept as events), and forgotten after 75 seconds of silence. `GET /analytics/sessions` lists sessions, newest first, with a cursor. `GET /analytics/overview?days=7|30|90|365` aggregates all of an organization's documents in SQL (sessions, reading time, completion = reached the last page, leads, places, devices, searches, a zero-filled daily series) and compares the period with the one before it; `GET /analytics/documents/:id?days=` gives the per-page view of one document. The "Worth a look" insights are plain rules with minimum-reader thresholds, in `server/services/analyticsOverview.js`.
 
 ## 5. Data model
 
@@ -198,13 +190,11 @@ erDiagram
   users ||--o{ memberships : "belongs to"
   organizations ||--o{ documents : owns
   organizations ||--o{ api_keys : has
-  organizations ||--o{ webhooks : has
   organizations ||--o{ audit_log : records
   organizations ||--o{ leads : collects
   documents ||--o| document_texts : "extracted text"
   documents ||--o{ analytics_events : "viewed in"
   documents ||--o{ leads : "gates"
-  webhooks ||--o{ webhook_deliveries : sends
   users ||--o{ sessions : "signed in as"
   organizations ||--o{ sessions : "scoped to"
   organizations {
@@ -233,7 +223,7 @@ erDiagram
   }
 ```
 
-Other tables: `api_key_requests` (the per-key access log), `org_signing_secrets` (encrypted per-organization token-signing secrets), `jobs` (the queue), `billing_events` (processed webhook ids), `erasure_log` (proof of erasure, no personal data).
+Other tables: `api_key_requests` (the per-key access log), `org_signing_secrets` (encrypted per-organization token-signing secrets), `jobs` (the queue), `billing_events` (processed payment-provider webhook ids), `erasure_log` (proof of erasure, no personal data). `webhooks` and `webhook_deliveries` are left over from the removed outgoing-webhooks feature: nothing writes to them, and they are kept only so existing rows are not deleted.
 Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes organization deletion complete and safe.
 
 ## 6. Security, privacy and tenancy
@@ -244,7 +234,6 @@ Every tenant table has an `org_id` with `ON DELETE CASCADE`, which is what makes
   scoped keys (`documents:read`, `tokens:create`), one per client, stored as hashes. Only an administrator session can create a key, change its permissions or revoke it; a key itself is refused on those routes. Every request made with a key is logged (time, method, path without query string, status, IP, user agent) in `api_key_requests` and shown per client in the dashboard (connected clients, connections, refused requests); the log is purged after `API_KEY_LOG_RETENTION_DAYS` (90). Viewer: signed, expiring tokens.
 - **Secrets.** Platform secrets only in environment variables, never in the image or the repository; viewer-token keys can be rotated without breaking tokens in circulation.
   Organization signing secrets are generated from the dashboard and stored encrypted (section 4.1).
-- **Outgoing calls.** Webhooks only go to public `https` hosts in production (blocks access to internal networks), are signed, and retried.
 - **Uploads.** PDF signature check, 50 MB limit, files stored under generated keys (no user-controlled paths).
 - **CSV and exports.** Cells that start with `=`, `+`, `-` or `@` are neutralised.
 - **Transport and edge.** TLS and WAF at Cloudflare; strict security headers; per-document `frame-ancestors`.
@@ -273,7 +262,7 @@ Ordered by what to do first. The first three matter before a large customer or b
 
 ## 8. Deployment topologies
 
-**Today (launch): Render and Cloudflare R2.** `render.yaml` defines staging and production: a web service from the container image, managed Postgres and Redis, cron
+**Today (launch): Render and Cloudflare R2.** `render.production.yaml` defines staging and production: a web service from the container image, managed Postgres and Redis, cron
 jobs for backups, R2 buckets, Cloudflare in front. CI builds one image per commit, staging deploys it on every merge, and production promotes the same image from a `vX.Y.Z` tag.
 
 **Target (scale): AWS.** The same image runs unchanged.

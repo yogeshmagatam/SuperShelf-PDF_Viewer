@@ -26,7 +26,7 @@ function bool(value, fallback) {
   return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
 }
 
-const DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4000', 'http://localhost:5000'];
+const DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:4000'];
 
 export const config = Object.freeze({
   nodeEnv: NODE_ENV,
@@ -42,12 +42,6 @@ export const config = Object.freeze({
    * tokens have expired (docs/runbooks/rotating-secrets.md).
    */
   previousViewerTokenSecrets: list(process.env.SUPERSHELF_SECRET_KEY_PREVIOUS),
-
-  /** Google OAuth client ID. Google sign-in is disabled when unset. */
-  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
-
-  /** Email domains whose Google users may self-register as members. Empty = invite only. */
-  allowedSignupDomains: list(process.env.ALLOWED_SIGNUP_DOMAINS).map(d => d.toLowerCase()),
 
   /** Bootstrap administrator, created or updated at startup when both are set. */
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -65,6 +59,12 @@ export const config = Object.freeze({
 
   /** Express "trust proxy" setting, needed behind a load balancer for correct client IPs. */
   trustProxy: process.env.TRUST_PROXY || (isProduction ? '1' : 'loopback'),
+
+  /**
+   * Whose location headers to read for reader analytics: 'vercel', 'cloudflare', or 'none'.
+   * Must match the edge readers actually reach, because anyone can send these headers.
+   */
+  geoHeaders: (process.env.GEO_HEADERS || 'none').toLowerCase(),
 
   /** Seed demo documents into an empty database (default: on outside production). */
   // Sample documents are opt-in: set SEED_DEMO_DATA=true for a database that should come with them.
@@ -96,20 +96,19 @@ export const config = Object.freeze({
   /** File storage: "local" (DATA_DIR/uploads) or "s3" (AWS S3, Cloudflare R2, MinIO, ...). */
   storage: Object.freeze({
     driver: (process.env.STORAGE_DRIVER || 'local').toLowerCase(),
-    bucket: process.env.S3_BUCKET || '',
-    region: process.env.S3_REGION || 'auto',
-    endpoint: process.env.S3_ENDPOINT || '',
-    accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+    // Trimmed: values pasted into hosting dashboards often carry a trailing newline or space,
+    // which storage providers reject as a malformed key or a bad signature.
+    bucket: (process.env.S3_BUCKET || '').trim(),
+    region: (process.env.S3_REGION || '').trim() || 'auto',
+    endpoint: (process.env.S3_ENDPOINT || '').trim(),
+    accessKeyId: (process.env.S3_ACCESS_KEY_ID || '').trim(),
+    secretAccessKey: (process.env.S3_SECRET_ACCESS_KEY || '').trim(),
     forcePathStyle: bool(process.env.S3_FORCE_PATH_STYLE, false),
     prefix: process.env.S3_PREFIX || 'documents/'
   }),
 
   /** Run the background job worker inside the API process (default on). */
   runWorker: bool(process.env.RUN_WORKER, true),
-
-  /** Allow webhooks to target localhost / private networks (development only). */
-  allowPrivateWebhookTargets: bool(process.env.ALLOW_PRIVATE_WEBHOOK_TARGETS, !isProduction),
 
   /** Release identifier (git SHA, baked into the image). */
   release: process.env.RELEASE || 'dev',
@@ -167,7 +166,7 @@ export const config = Object.freeze({
 
   /** Who the legal pages in /legal name. Filled into the templates at request time. */
   legal: Object.freeze({
-    version: process.env.LEGAL_VERSION || '2026-11-12',
+    version: process.env.LEGAL_VERSION || '2026-11-19',
     /** Set LEGAL_REVIEWED=true once a lawyer has approved the texts in /legal; until then pages say DRAFT. */
     reviewed: bool(process.env.LEGAL_REVIEWED, false),
     companyName: process.env.LEGAL_COMPANY_NAME || '',

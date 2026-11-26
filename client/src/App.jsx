@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import DocumentList from './components/Dashboard/DocumentList';
-import AnalyticsView from './components/Dashboard/AnalyticsView';
 import LeadsView from './components/Dashboard/LeadsView';
 import DeveloperHub from './components/Dashboard/DeveloperHub';
 import TeamView from './components/Dashboard/TeamView';
-import AccountView from './components/Dashboard/AccountView';
 import DocumentUploadModal from './components/Dashboard/DocumentUploadModal';
 import DocumentSettingsModal from './components/Dashboard/DocumentSettingsModal';
 import SuperShelfViewer from './components/Viewer/SuperShelfViewer';
@@ -14,6 +12,9 @@ import LoginView from './components/Auth/LoginView';
 import LandingPage from './components/Landing/LandingPage';
 import { fetchDocuments, generateToken, logoutUser, fetchCurrentUser } from './lib/api';
 import { X, ExternalLink } from 'lucide-react';
+
+// Charts and the map are only for administrators, so readers' viewers do not download them.
+const AnalyticsView = lazy(() => import('./components/Dashboard/AnalyticsView'));
 
 // Signed-out visitors see the landing page at "/", and the sign-in or sign-up screen at these paths.
 const AUTH_PATHS = { '/login': 'login', '/signup': 'signup' };
@@ -124,7 +125,6 @@ export default function App() {
       return (
         <LandingPage
           onSignIn={() => openAuth('login')}
-          onGetStarted={() => openAuth('signup')}
           initialLegalDoc={legalDocFromPath()}
           initialContactOpen={isContactFromPath()}
         />
@@ -174,6 +174,10 @@ export default function App() {
     setDocuments(prev => prev.filter(d => d.id !== id));
   };
 
+  // Members only ever see Documents, even if an admin-only tab was open when their role changed.
+  const isAdmin = user?.role === 'admin';
+  const shownTab = isAdmin ? activeTab : 'documents';
+
   const navigateToAnalytics = docId => {
     setPreselectedDocId(docId);
     setActiveTab('analytics');
@@ -183,7 +187,7 @@ export default function App() {
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans selection:bg-primary selection:text-on-primary">
       {/* Top Navbar */}
       <Navbar
-        activeTab={activeTab}
+        activeTab={shownTab}
         setActiveTab={setActiveTab}
         user={user}
         onLogout={handleLogout}
@@ -204,7 +208,7 @@ export default function App() {
           </div>
         ) : (
           <>
-            {activeTab === 'documents' && (
+            {shownTab === 'documents' && (
               <DocumentList
                 documents={documents}
                 user={user}
@@ -216,15 +220,17 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'analytics' && <AnalyticsView documents={documents} preselectedDocId={preselectedDocId} />}
+            {shownTab === 'analytics' && isAdmin && (
+              <Suspense fallback={<div className="py-24 text-center text-xs text-muted">Loading analytics…</div>}>
+                <AnalyticsView documents={documents} preselectedDocId={preselectedDocId} />
+              </Suspense>
+            )}
 
-            {activeTab === 'leads' && <LeadsView documents={documents} />}
+            {shownTab === 'leads' && isAdmin && <LeadsView documents={documents} />}
 
-            {activeTab === 'team' && user?.role === 'admin' && <TeamView user={user} />}
+            {shownTab === 'team' && isAdmin && <TeamView user={user} />}
 
-            {activeTab === 'account' && user?.role === 'admin' && <AccountView user={user} />}
-
-            {activeTab === 'developer' && <DeveloperHub user={user} />}
+            {shownTab === 'developer' && isAdmin && <DeveloperHub user={user} />}
           </>
         )}
       </main>

@@ -12,7 +12,6 @@ import { audit } from '../services/audit.js';
 import { config } from '../config.js';
 import { sha256 } from '../db/ids.js';
 import { insertEvents } from '../repos/analytics.js';
-import { emit } from '../services/webhookService.js';
 
 const router = express.Router();
 
@@ -67,17 +66,6 @@ router.post('/', leadLimiter, validateBody(leadSchema), async (req, res, next) =
         page
       }
     ]);
-
-    await emit(doc.orgId, 'lead.captured', {
-      leadId: lead.id,
-      documentId,
-      documentTitle: doc.title,
-      name: lead.name,
-      email,
-      company,
-      role,
-      page
-    });
 
     // The viewer only needs to know it worked; lead data stays with the organization.
     res.status(201).json({ success: true, lead: { id: lead.id, email } });

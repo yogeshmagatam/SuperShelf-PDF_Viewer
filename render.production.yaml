@@ -1,0 +1,329 @@
+# Render Blueprint: staging and production, each with its own Postgres, Redis (Key Value)
+# and secrets. Development runs locally with docker-compose.yml.
+#
+# Both services run the image that CI pushes to GitHub Container Registry; Render never
+# builds from source, so production runs the exact image that was tested on staging.
+# CI triggers deploys through each service's deploy hook (see .github/workflows/deploy.yml).
+#
+# Before syncing: replace OWNER below, add a registry credential named "ghcr" in Render
+# (a GitHub token with read:packages), and fill in the "sync: false" secrets when prompted.
+# Full steps: docs/DEPLOYMENT.md.
+
+envVarGroups:
+  - name: supershelf-staging-secrets
+    envVars:
+      - key: SUPERSHELF_SECRET_KEY
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: S3_BUCKET
+        value: supershelf-staging
+      - key: S3_ENDPOINT
+        sync: false # https://<account-id>.r2.cloudflarestorage.com
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - name: supershelf-production-secrets
+    envVars:
+      - key: SUPERSHELF_SECRET_KEY
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: S3_BUCKET
+        value: supershelf-production
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+  # The names and contact points the Terms, Privacy Policy and DPA print. Shared by both environments.
+  - name: supershelf-legal
+    envVars:
+      - key: LEGAL_COMPANY_NAME
+        sync: false
+      - key: LEGAL_COMPANY_ADDRESS
+        sync: false
+      - key: LEGAL_CONTACT_EMAIL
+        sync: false
+      - key: LEGAL_GRIEVANCE_OFFICER_NAME
+        sync: false
+      - key: LEGAL_GRIEVANCE_OFFICER_EMAIL
+        sync: false
+      - key: LEGAL_JURISDICTION_CITY
+        sync: false
+      - key: LEGAL_REVIEWED
+        value: 'false' # set to true only after a lawyer has approved the texts in legal/
+
+  # Shared by the backup jobs: a separate R2 bucket and an R2 token scoped to it only.
+  - name: supershelf-backup-secrets
+    envVars:
+      - key: BACKUP_S3_BUCKET
+        value: supershelf-backups
+      - key: BACKUP_S3_ENDPOINT
+        sync: false
+      - key: BACKUP_S3_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: BACKUP_ALERT_WEBHOOK_URL
+        sync: false
+
+services:
+  # ---------------------------------------------------------------- staging
+  - type: web
+    name: supershelf-staging
+    runtime: image
+    image:
+      url: ghcr.io/OWNER/supershelf:staging
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    plan: starter
+    region: oregon
+    numInstances: 1
+    healthCheckPath: /api/health
+    # Release step: runs in the new image before it receives traffic. A failure stops the deploy.
+    preDeployCommand: node scripts/migrate.js
+    autoDeploy: false
+    envVars:
+      - fromGroup: supershelf-staging-secrets
+      - key: NODE_ENV
+        value: production
+      - key: MIGRATE_ON_START
+        value: 'false'
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_REGION
+        value: auto
+      - key: CORS_ORIGINS
+        value: https://app.staging.supershelf.example
+      - key: FRAME_ANCESTORS
+        value: https://*.staging.supershelf.example
+      # Cloudflare -> Render load balancer -> app
+      - key: TRUST_PROXY
+        value: '2'
+      # The city needs Cloudflare's "Add visitor location headers" managed transform
+      - key: GEO_HEADERS
+        value: cloudflare
+      - key: SEED_DEMO_DATA
+        value: 'true'
+      - key: LOG_LEVEL
+        value: debug
+      - key: SENTRY_ENVIRONMENT
+        value: staging
+      - key: APP_URL
+        value: https://app.staging.supershelf.example
+      - key: SELF_SIGNUP_ENABLED
+        value: 'true'
+      - key: BILLING_PROVIDER
+        value: stripe # use Stripe TEST keys and prices on staging
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_STARTER
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS
+        sync: false
+      - fromGroup: supershelf-legal
+      - key: SENTRY_DSN
+        sync: false # Sentry project "supershelf-api"
+      - key: CLIENT_SENTRY_DSN
+        sync: false # Sentry project "supershelf-web"
+      - key: METRICS_TOKEN
+        generateValue: true # also configure it in the metrics scraper (docs/MONITORING.md)
+      - key: DATABASE_URL
+        fromDatabase:
+          name: supershelf-staging-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: supershelf-staging-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: supershelf-staging-redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # private network only
+
+  # ------------------------------------------------------------- production
+  - type: web
+    name: supershelf-production
+    runtime: image
+    image:
+      url: ghcr.io/OWNER/supershelf:production
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    plan: standard
+    region: oregon
+    numInstances: 2
+    healthCheckPath: /api/health
+    preDeployCommand: node scripts/migrate.js
+    autoDeploy: false
+    envVars:
+      - fromGroup: supershelf-production-secrets
+      - key: NODE_ENV
+        value: production
+      - key: MIGRATE_ON_START
+        value: 'false'
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_REGION
+        value: auto
+      - key: CORS_ORIGINS
+        value: https://app.supershelf.example
+      - key: FRAME_ANCESTORS
+        sync: false # partner sites allowed to embed the viewer
+      - key: TRUST_PROXY
+        value: '2'
+      # The city needs Cloudflare's "Add visitor location headers" managed transform
+      - key: GEO_HEADERS
+        value: cloudflare
+      - key: SEED_DEMO_DATA
+        value: 'false'
+      - key: LOG_LEVEL
+        value: info
+      - key: SENTRY_ENVIRONMENT
+        value: production
+      - key: APP_URL
+        value: https://app.supershelf.example
+      - key: SELF_SIGNUP_ENABLED
+        value: 'false' # turn on at launch, once docs/LAUNCH-CHECKLIST.md is complete
+      - key: BILLING_PROVIDER
+        value: stripe # or razorpay: set the matching keys instead
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_STARTER
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS
+        sync: false
+      - fromGroup: supershelf-legal
+      - key: SENTRY_DSN
+        sync: false
+      - key: CLIENT_SENTRY_DSN
+        sync: false
+      - key: METRICS_TOKEN
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: supershelf-production-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: supershelf-production-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: supershelf-production-redis
+    plan: starter
+    region: oregon
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+  # ---------------------------------------------------------------- backups
+  # Daily pg_dump to the backup bucket (on top of Render's own Postgres snapshots / PITR),
+  # and a weekly restore of the newest production dump into a scratch database.
+  - type: cron
+    name: supershelf-production-backup
+    runtime: image
+    image:
+      url: ghcr.io/OWNER/supershelf:production
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    schedule: '15 3 * * *' # 03:15 UTC daily
+    dockerCommand: node scripts/backup.js
+    region: oregon
+    envVars:
+      - fromGroup: supershelf-backup-secrets
+      - key: BACKUP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: supershelf-production-db
+          property: connectionString
+
+  - type: cron
+    name: supershelf-staging-backup
+    runtime: image
+    image:
+      url: ghcr.io/OWNER/supershelf:staging
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    schedule: '45 3 * * *'
+    dockerCommand: node scripts/backup.js
+    region: oregon
+    envVars:
+      - fromGroup: supershelf-backup-secrets
+      - key: BACKUP_ENV
+        value: staging
+      - key: DATABASE_URL
+        fromDatabase:
+          name: supershelf-staging-db
+          property: connectionString
+
+  - type: cron
+    name: supershelf-production-restore-test
+    runtime: image
+    image:
+      url: ghcr.io/OWNER/supershelf:production
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    schedule: '0 6 * * 1' # Mondays 06:00 UTC
+    dockerCommand: node scripts/restore-test.js
+    region: oregon
+    envVars:
+      - fromGroup: supershelf-backup-secrets
+      - key: BACKUP_ENV
+        value: production
+      - key: RESTORE_TEST_DATABASE_URL
+        fromDatabase:
+          name: supershelf-restore-test-db
+          property: connectionString
+
+databases:
+  # Scratch database the weekly restore test overwrites. Never point the app at it.
+  - name: supershelf-restore-test-db
+    databaseName: restore_test
+    user: restore_test
+    plan: basic-1gb
+    region: oregon
+    postgresMajorVersion: '17'
+    ipAllowList: []
+
+  - name: supershelf-staging-db
+    databaseName: supershelf
+    user: supershelf
+    plan: basic-256mb
+    region: oregon
+    postgresMajorVersion: '17'
+    ipAllowList: [] # private network only; backups connect from CI via the external URL allowlist
+
+  - name: supershelf-production-db
+    databaseName: supershelf
+    user: supershelf
+    plan: pro-4gb
+    region: oregon
+    postgresMajorVersion: '17'
+    ipAllowList: []

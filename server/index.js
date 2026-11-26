@@ -25,7 +25,6 @@ import leadsRouter from './routes/leads.js';
 import apikeysRouter from './routes/apikeys.js';
 import signingSecretsRouter from './routes/signingSecrets.js';
 import orgRouter from './routes/org.js';
-import webhooksRouter from './routes/webhooks.js';
 import auditRouter from './routes/audit.js';
 import billingRouter, { webhookRouter as billingWebhookRouter } from './routes/billing.js';
 import legalRouter from './routes/legal.js';
@@ -129,10 +128,25 @@ if (!config.isProduction) {
   app.use('/demo', express.static(path.join(__dirname, '..', 'demo')));
 }
 
+// Liveness: the process is up and serving requests. Cheap, no dependencies, for platform
+// health checks that only need to know the server started (e.g. Render's free tier).
+app.get('/api/health/live', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ status: 'ok' });
+});
+
 // Readiness for uptime monitors and the load balancer: checks the database and file storage
 // (503 when either fails) and reports Redis and job queue state. Never cached.
+// Probes are not request-logged, so a change between ready and not ready is logged here,
+// with each failing check's error, once per change rather than on every probe.
+let lastReady = null;
 app.get('/api/health', async (req, res) => {
   const { ok, body } = await runHealthChecks();
+  if (ok !== lastReady) {
+    lastReady = ok;
+    if (ok) logger.info({ checks: body.checks }, 'health: ready');
+    else logger.warn({ checks: body.checks, details: body.details }, 'health: NOT ready');
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.status(ok ? 200 : 503).json(body);
 });
@@ -173,7 +187,6 @@ app.use('/api/v1/leads', leadsRouter);
 app.use('/api/v1/apikeys', apikeysRouter);
 app.use('/api/v1/signing-secrets', signingSecretsRouter);
 app.use('/api/v1/org', orgRouter);
-app.use('/api/v1/webhooks', webhooksRouter);
 app.use('/api/v1/audit', auditRouter);
 app.use('/api/v1/billing', billingRouter);
 app.use('/api/v1/auth', authRouter);
@@ -273,6 +286,32 @@ if (config.nodeEnv !== 'test') {
     logger.info(
       `SuperShelf API listening on http://localhost:${config.port} (${config.nodeEnv}, db: ${dbDriver()}, storage: ${storage.name})`
     );
+    if (config.storage.driver === 's3') {
+      // Where files go, and the shape of the credentials (lengths only, never the values),
+      // so a pasted-in wrong field is visible in the logs.
+      const s = config.storage;
+      logger.info(
+        {
+          bucket: s.bucket,
+          endpoint: s.endpoint || '(AWS default)',
+          region: s.region,
+          accessKeyIdLength: s.accessKeyId.length,
+          secretAccessKeyLength: s.secretAccessKey.length
+        },
+        'storage: s3 settings'
+      );
+    }
+  });
+
+  server.on('error', err => {
+    if (err.code === 'EADDRINUSE') {
+      logger.error(
+        `Port ${config.port} is already in use by another process. Run: Stop-Process -Id (Get-NetTCPConnection -LocalPort ${config.port}).OwningProcess -Force`
+      );
+    } else {
+      logger.error({ err }, 'Server listen error');
+    }
+    process.exit(1);
   });
 
   // Graceful shutdown: stop taking requests, let in-flight ones finish, then close the database.

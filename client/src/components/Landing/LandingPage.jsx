@@ -1,20 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  Check,
-  Code2,
-  Eye,
-  FileText,
-  Globe,
-  KeyRound,
-  Lock,
-  Menu,
-  ShieldCheck,
-  UserCheck,
-  Webhook,
-  X
-} from 'lucide-react';
-import { fetchAuthConfig } from '../../lib/api';
+import React, { useState } from 'react';
+import { Check, Code2, Eye, FileText, Globe, KeyRound, Lock, Menu, ShieldCheck, UserCheck, X } from 'lucide-react';
 import ContactModal from './ContactModal';
 import LegalModal from './LegalModal';
 
@@ -46,14 +31,14 @@ const FEATURES = [
     text: 'One script tag or an iframe puts the viewer on your site, your LMS or your CMS. Snippets for HTML, React, Vue and more.'
   },
   {
-    icon: Webhook,
-    title: 'API and webhooks',
-    text: 'Mint short-lived viewing tokens from your backend and get signed webhooks when a lead arrives or a document is ready.'
+    icon: KeyRound,
+    title: 'Developer API',
+    text: 'Mint short-lived viewing tokens from your backend and manage documents, leads and analytics with scoped API keys.'
   },
   {
     icon: ShieldCheck,
     title: 'Privacy built in',
-    text: 'Export all of an organization’s data, erase a reader on request, and rely on retention limits and an activity log.'
+    text: 'Every lead keeps the consent it was given under, old data is deleted on a schedule, and an activity log records who did what.'
   }
 ];
 
@@ -117,9 +102,7 @@ function ProductMockup() {
                   <div className={`h-full rounded-full bg-cerulean ${d.bar}`} />
                 </div>
               </div>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-ink">
-                {d.tag}
-              </span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-malibu/25 text-ink">{d.tag}</span>
               <span className="text-xs text-body w-12 text-right tabular-nums">{d.views.toLocaleString()}</span>
             </div>
           ))}
@@ -146,29 +129,10 @@ function ProductMockup() {
   );
 }
 
-export default function LandingPage({
-  onSignIn,
-  onGetStarted,
-  initialLegalDoc = null,
-  initialContactOpen = false
-}) {
+export default function LandingPage({ onSignIn, initialLegalDoc = null, initialContactOpen = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [selfSignup, setSelfSignup] = useState(false);
   const [contactOpen, setContactOpen] = useState(initialContactOpen);
   const [legalDoc, setLegalDoc] = useState(initialLegalDoc);
-
-  useEffect(() => {
-    let live = true;
-    fetchAuthConfig()
-      .then(c => live && setSelfSignup(Boolean(c.selfSignup)))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const start = selfSignup ? onGetStarted : onSignIn;
-  const startLabel = selfSignup ? 'Get started free' : 'Sign in to your account';
 
   return (
     <div className="min-h-screen bg-white text-ink font-sans">
@@ -178,11 +142,7 @@ export default function LandingPage({
           <Logo />
           <nav className="hidden lg:flex items-center gap-8" aria-label="Main">
             {NAV.map(n => (
-              <a
-                key={n.href}
-                href={n.href}
-                className="text-sm font-semibold text-ink hover:text-body transition"
-              >
+              <a key={n.href} href={n.href} className="text-sm font-semibold text-ink hover:text-body transition">
                 {n.label}
               </a>
             ))}
@@ -202,20 +162,9 @@ export default function LandingPage({
             >
               Contact Us
             </button>
-            <button
-              onClick={onSignIn}
-              className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2"
-            >
+            <button onClick={onSignIn} className="hidden sm:block text-sm font-semibold text-ink hover:text-body px-2">
               Sign in
             </button>
-            {selfSignup && (
-              <button
-                onClick={onGetStarted}
-                className="hidden sm:block px-5 py-2.5 rounded bg-cerise hover:bg-cerise/90 text-white text-sm font-semibold transition"
-              >
-                Get started
-              </button>
-            )}
             <button
               className="lg:hidden p-2 rounded text-ink hover:bg-raised"
               onClick={() => setMenuOpen(o => !o)}
@@ -280,12 +229,6 @@ export default function LandingPage({
               and understand exactly how people engage with your content.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <button
-                onClick={start}
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded bg-cerise hover:bg-cerise/90 text-white font-semibold transition shadow-sm"
-              >
-                {startLabel} <ArrowRight className="w-4 h-4" />
-              </button>
               <a
                 href="#how"
                 className="inline-flex items-center px-7 py-3.5 rounded border-2 border-line-strong text-ink font-semibold hover:bg-raised transition"
@@ -294,11 +237,13 @@ export default function LandingPage({
               </a>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-body">
-              {['Expiring signed links', 'Consent recorded with every lead', 'Export or erase your data'].map(t => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-ink" /> {t}
-                </li>
-              ))}
+              {['Expiring signed links', 'Consent recorded with every lead', 'Old data deleted automatically'].map(
+                t => (
+                  <li key={t} className="flex items-center gap-1.5">
+                    <Check className="w-4 h-4 text-ink" /> {t}
+                  </li>
+                )
+              )}
             </ul>
           </div>
           <div className="lg:pl-8 pb-8">
@@ -323,7 +268,7 @@ export default function LandingPage({
               key={f.title}
               className="rounded-xl border border-line bg-white p-6 hover:shadow-lg hover:border-line-strong transition"
             >
-              <span className="w-11 h-11 rounded-lg bg-ink text-white flex items-center justify-center">
+              <span className="w-11 h-11 rounded-lg bg-cerulean text-black flex items-center justify-center">
                 <f.icon className="w-5 h-5" />
               </span>
               <h3 className="mt-5 text-lg font-bold text-ink">{f.title}</h3>
@@ -359,8 +304,8 @@ export default function LandingPage({
               Respect for your readers’ data
             </h2>
             <p className="mt-4 text-lg text-body leading-relaxed">
-              Leads are personal data. SuperShelf records consent with each one, lets you export everything an
-              organization holds, erases a reader on request, and deletes old analytics automatically.
+              Leads are personal data. SuperShelf records consent with each one, keeps documents private by default, and
+              deletes old analytics and leads automatically.
             </p>
             <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
               <button
@@ -381,9 +326,9 @@ export default function LandingPage({
           </div>
           <div className="grid grid-cols-2 gap-4">
             {[
-              { icon: Globe, t: 'GDPR and DPDP ready', d: 'Consent, access, erasure' },
+              { icon: Globe, t: 'Consent on every lead', d: 'Stored with the lead itself' },
               { icon: Lock, t: 'Private by default', d: 'Documents need a token' },
-              { icon: FileText, t: 'Full data export', d: 'One ZIP per organization' },
+              { icon: FileText, t: 'Retention limits', d: 'Old data deleted on a schedule' },
               { icon: ShieldCheck, t: 'Activity log', d: 'Who did what, and when' }
             ].map(i => (
               <div key={i.t} className="rounded-xl bg-canvas border border-line p-5">
@@ -401,12 +346,6 @@ export default function LandingPage({
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
           <h2 className="text-3xl font-extrabold tracking-tight text-ink">Ready to share your first document?</h2>
           <p className="mt-3 text-lg text-body">Upload a PDF, embed the viewer, and watch the first reader arrive.</p>
-          <button
-            onClick={start}
-            className="mt-8 inline-flex items-center gap-2 px-8 py-3.5 rounded bg-cerise hover:bg-cerise/90 text-white font-semibold transition"
-          >
-            {startLabel} <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
       </section>
 
@@ -414,7 +353,10 @@ export default function LandingPage({
       <footer className="bg-white border-t border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <Logo />
-          <nav className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-sm text-body" aria-label="Footer">
+          <nav
+            className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 text-sm text-body"
+            aria-label="Footer"
+          >
             <button
               type="button"
               onClick={() => setLegalDoc('privacy')}
@@ -432,7 +374,7 @@ export default function LandingPage({
             <button
               type="button"
               onClick={() => setContactOpen(true)}
-              className="text-ink hover:text-body font-semibold transition cursor-pointer"
+              className="hover:text-ink transition cursor-pointer"
             >
               Contact Us
             </button>

@@ -64,7 +64,6 @@ If there is no response:
 | `ECONNREFUSED`, `timeout`, `too many clients` | database down or out of connections | [Database](#database-problems) |
 | `AccessDenied`, `NoSuchBucket`, `SignatureDoesNotMatch` | R2 token rotated or revoked | [Storage](#storage-problems) |
 | only upload or document view fails | storage, or a corrupt PDF | check the Sentry issue and request id |
-| only Google sign-in fails | Google client ID or the allowed origins changed | check `GOOGLE_CLIENT_ID` and the Google console |
 
 ## High latency
 
@@ -107,15 +106,14 @@ If there is no response:
 
 ## Jobs backlog or failures
 
-**Alerts:** `SuperShelfJobsBacklog`, `SuperShelfJobsFailing`. Jobs do background work: webhook deliveries, document
-processing and session cleanup.
+**Alerts:** `SuperShelfJobsBacklog`, `SuperShelfJobsFailing`. Jobs do background work: document
+processing, cleanup, retention and organization deletion.
 
 1. `/api/health` shows `jobs.failed` and `jobs.stuck` (pending for more than ten minutes).
 2. Backlog with no failures usually means the worker is not running. Check that `RUN_WORKER` is not `false` and that
    at least one instance is up. Workers are safe to run on several instances at once.
 3. Failures: Loki `msg="job failed"` shows the job type and the error, and Sentry has the final failure with a
-   `jobType` tag. Webhook deliveries failing means the customer's endpoint is down, which is not our incident:
-   deliveries retry with backoff.
+   `jobType` tag. Failed jobs retry with backoff.
 4. To retry jobs that exhausted their attempts, once the cause is fixed:
 
    ```sql

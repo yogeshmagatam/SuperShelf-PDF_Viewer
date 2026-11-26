@@ -19,7 +19,6 @@ blob-report
 .vscode
 .idea
 tests
-lms
 demo
 backups
 *.log

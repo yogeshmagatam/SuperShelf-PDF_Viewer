@@ -1,14 +1,10 @@
-import http from 'http';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import app from '../../server/index.js';
 import { drain } from '../../server/jobs/queue.js';
 import * as orgs from '../../server/repos/orgs.js';
 import * as usersRepo from '../../server/repos/users.js';
-import * as hooksRepo from '../../server/repos/webhooks.js';
 import { sessions } from '../../server/services/container.js';
-import { isPrivateAddress } from '../../server/services/netGuard.js';
-import { sign } from '../../server/services/webhookService.js';
-import { call } from '../helpers/http.js';
+import { call, login } from '../helpers/http.js';
 
 const SEC_DOC = 'doc_sec_arch_2026';
 let org, admin, adminToken, member, memberToken;
@@ -29,143 +25,6 @@ beforeAll(async () => {
   await orgs.setMembership(org.id, member.id, 'member');
   memberToken = (await sessions.create(member.id, org.id)).token;
   await drain(); // process the seeded documents
-});
-
-describe('webhooks', () => {
-  const received = [];
-  let receiverStatus = 200;
-  let receiver, receiverUrl, hook;
-
-  beforeAll(async () => {
-    receiver = http.createServer((req, res) => {
-      let data = '';
-      req.on('data', c => {
-        data += c;
-      });
-      req.on('end', () => {
-        received.push({ headers: req.headers, body: data });
-        res.writeHead(receiverStatus);
-        res.end('ok');
-      });
-    });
-    await new Promise(r => receiver.listen(0, '127.0.0.1', r));
-    receiverUrl = `http://127.0.0.1:${receiver.address().port}/hook`;
-  });
-
-  afterAll(() => new Promise(r => receiver.close(r)));
-
-  it('returns the secret once and never lists it again; members cannot manage them', async () => {
-    const res = await call(app, 'POST', '/api/v1/webhooks', {
-      token: adminToken,
-      body: { url: receiverUrl, events: ['lead.captured', 'document.ready'] }
-    });
-    expect(res.status).toBe(201);
-    hook = res.body.webhook;
-    expect(hook.secret.startsWith('whsec_')).toBe(true);
-    const listed = (await call(app, 'GET', '/api/v1/webhooks', { token: adminToken })).body;
-    expect(listed.webhooks).toHaveLength(1);
-    expect(listed.webhooks[0].secret).toBeUndefined();
-    expect((await call(app, 'GET', '/api/v1/webhooks', { token: memberToken })).status).toBe(403);
-  });
-
-  it('rejects invalid URLs and event names', async () => {
-    for (const body of [
-      { url: 'not a url' },
-      { url: 'ftp://example.com/x' },
-      { url: receiverUrl, events: ['made.up'] }
-    ]) {
-      expect((await call(app, 'POST', '/api/v1/webhooks', { token: adminToken, body })).status).toBe(400);
-    }
-  });
-
-  it('delivers a captured lead, signed', async () => {
-    const lead = await call(app, 'POST', '/api/v1/leads', {
-      body: { documentId: SEC_DOC, email: 'hook.lead@example.com', name: 'Hook Lead', company: 'Acme', consent: true }
-    });
-    expect(lead.status).toBe(201);
-    await drain();
-    expect(received).toHaveLength(1);
-    const { headers, body } = received[0];
-    const [t, v1] = headers['x-supershelf-signature'].split(',').map(p => p.split('=')[1]);
-    expect(v1).toBe(sign(hook.secret, t, body));
-    expect(Math.abs(Date.now() / 1000 - Number(t))).toBeLessThan(30);
-    const payload = JSON.parse(body);
-    expect(payload.event).toBe('lead.captured');
-    expect(payload.data.email).toBe('hook.lead@example.com');
-    expect(headers['x-supershelf-event']).toBe('lead.captured');
-    const deliveries = (await call(app, 'GET', `/api/v1/webhooks/${hook.id}/deliveries`, { token: adminToken })).body;
-    expect(deliveries.deliveries[0].status).toBe('delivered');
-  });
-
-  it('records failures and schedules a retry', async () => {
-    receiverStatus = 500;
-    received.length = 0;
-    await call(app, 'POST', '/api/v1/leads', {
-      body: { documentId: SEC_DOC, email: 'hook.lead2@example.com', consent: true }
-    });
-    await drain();
-    expect(received).toHaveLength(1);
-    const latest = (await call(app, 'GET', `/api/v1/webhooks/${hook.id}/deliveries`, { token: adminToken })).body
-      .deliveries[0];
-    expect(latest).toMatchObject({ status: 'retrying', responseStatus: 500 });
-    expect(latest.lastError).toMatch(/HTTP 500/);
-    receiverStatus = 200;
-  });
-
-  it('sends test events, and disabled webhooks receive nothing', async () => {
-    received.length = 0;
-    expect((await call(app, 'POST', `/api/v1/webhooks/${hook.id}/test`, { token: adminToken })).status).toBe(202);
-    await drain();
-    expect(received.some(r => JSON.parse(r.body).event === 'webhook.test')).toBe(true);
-
-    await call(app, 'PATCH', `/api/v1/webhooks/${hook.id}`, { token: adminToken, body: { active: false } });
-    received.length = 0;
-    await call(app, 'POST', '/api/v1/leads', {
-      body: { documentId: SEC_DOC, email: 'hook.lead3@example.com', consent: true }
-    });
-    await drain();
-    expect(received).toHaveLength(0);
-  });
-
-  it('keeps webhooks private to their organization', async () => {
-    const otherToken = await otherOrgAdmin('Webhook Other Corp', 'wh.other@example.com');
-    expect((await call(app, 'GET', '/api/v1/webhooks', { token: otherToken })).body.webhooks).toEqual([]);
-    expect((await call(app, 'DELETE', `/api/v1/webhooks/${hook.id}`, { token: otherToken })).status).toBe(404);
-  });
-
-  it('recognises private and internal addresses (SSRF guard)', () => {
-    for (const ip of [
-      '127.0.0.1',
-      '10.1.2.3',
-      '192.168.0.9',
-      '172.16.0.1',
-      '169.254.169.254',
-      '100.64.0.1',
-      '0.0.0.0',
-      '::1',
-      'fd00::1',
-      'fe80::1',
-      '::ffff:127.0.0.1',
-      'not-an-ip'
-    ]) {
-      expect(isPrivateAddress(ip), ip).toBe(true);
-    }
-    for (const ip of ['8.8.8.8', '1.1.1.1', '93.184.216.34', '2606:4700:4700::1111']) {
-      expect(isPrivateAddress(ip), ip).toBe(false);
-    }
-  });
-
-  it('cancels pending deliveries when a webhook is deleted', async () => {
-    await call(app, 'PATCH', `/api/v1/webhooks/${hook.id}`, { token: adminToken, body: { active: true } });
-    await call(app, 'POST', '/api/v1/leads', {
-      body: { documentId: SEC_DOC, email: 'hook.lead4@example.com', consent: true }
-    });
-    expect((await call(app, 'DELETE', `/api/v1/webhooks/${hook.id}`, { token: adminToken })).status).toBe(200);
-    received.length = 0;
-    await drain();
-    expect(received).toHaveLength(0);
-    expect(await hooksRepo.listWebhooks(org.id)).toHaveLength(0);
-  });
 });
 
 describe('API key scopes', () => {
@@ -234,7 +93,7 @@ describe('team management and audit log', () => {
     expect(res.status).toBe(200);
     const { entries } = res.body;
     const actions = new Set(entries.map(e => e.action));
-    for (const a of ['apikey.create', 'webhook.create', 'webhook.update', 'webhook.delete', 'member.role_change']) {
+    for (const a of ['apikey.create', 'member.role_change']) {
       expect(actions.has(a), a).toBe(true);
     }
     const created = entries.find(e => e.action === 'apikey.create');
@@ -256,13 +115,88 @@ describe('team management and audit log', () => {
   });
 });
 
+describe('member passwords', () => {
+  const PASSWORD = 'correct-horse-battery-1';
+
+  it('refuses to create a new account without an initial password', async () => {
+    const res = await call(app, 'POST', '/api/v1/org/members', {
+      token: adminToken,
+      body: { email: 'no.password@example.com', role: 'member' }
+    });
+    expect(res.status).toBe(400);
+    expect(await usersRepo.getUserByEmail('no.password@example.com')).toBeNull();
+  });
+
+  it('a member without a password cannot sign in until an admin sets one', async () => {
+    const legacy = await usersRepo.createUser({ email: 'no.pw.yet@example.com' });
+    const added = await call(app, 'POST', '/api/v1/org/members', {
+      token: adminToken,
+      body: { email: 'no.pw.yet@example.com', role: 'member' }
+    });
+    expect(added.status).toBe(201);
+    const id = added.body.member.id;
+    expect(id).toBe(legacy.id);
+    const listed = () => call(app, 'GET', '/api/v1/org/members', { token: adminToken });
+    expect((await listed()).body.members.find(m => m.id === id).hasPassword).toBe(false);
+    expect((await login(app, 'no.pw.yet@example.com', PASSWORD)).res.status).toBe(401);
+
+    const oldSession = (await sessions.create(id, org.id)).token;
+    const set = await call(app, 'PUT', `/api/v1/org/members/${id}/password`, {
+      token: adminToken,
+      body: { password: PASSWORD }
+    });
+    expect(set.status).toBe(200);
+    expect(await sessions.verify(oldSession)).toBeFalsy(); // signed out everywhere
+
+    expect((await login(app, 'no.pw.yet@example.com', PASSWORD)).res.status).toBe(200);
+    const members = (await listed()).body.members;
+    expect(members.find(m => m.id === id).hasPassword).toBe(true);
+    expect(JSON.stringify(members)).not.toMatch(/passwordHash|:[0-9a-f]{64}/);
+
+    const audit = (await call(app, 'GET', '/api/v1/audit?limit=10', { token: adminToken })).body.entries;
+    const entry = audit.find(e => e.action === 'member.password_set' && e.targetId === id);
+    expect(entry).toBeTruthy();
+    expect(JSON.stringify(entry)).not.toContain(PASSWORD);
+  });
+
+  it('an admin can set a password when adding someone', async () => {
+    const added = await call(app, 'POST', '/api/v1/org/members', {
+      token: adminToken,
+      body: { email: 'with.password@example.com', role: 'member', password: PASSWORD }
+    });
+    expect(added.status).toBe(201);
+    expect((await login(app, 'with.password@example.com', PASSWORD)).res.status).toBe(200);
+  });
+
+  it('refuses members, short passwords, yourself, non-members and people in another organization', async () => {
+    const put = (id, token, password = PASSWORD) =>
+      call(app, 'PUT', `/api/v1/org/members/${id}/password`, { token, body: { password } });
+
+    expect((await put(admin.id, memberToken)).status).toBe(403);
+    expect((await put(member.id, adminToken, 'short')).status).toBe(400);
+    expect((await put(admin.id, adminToken)).status).toBe(400);
+
+    const outsider = await usersRepo.createUser({ email: 'outsider@example.com' });
+    expect((await put(outsider.id, adminToken)).status).toBe(404);
+
+    // Shared with another organization: an admin here must not be able to take the account over.
+    const otherToken = await otherOrgAdmin('Password Other Corp', 'pw.other@example.com');
+    const otherOrgId = (await sessions.verify(otherToken)).orgId;
+    const shared = await usersRepo.createUser({ email: 'shared.person@example.com' });
+    await orgs.setMembership(org.id, shared.id, 'member');
+    await orgs.setMembership(otherOrgId, shared.id, 'member');
+    expect((await put(shared.id, adminToken)).status).toBe(409);
+    expect((await login(app, 'shared.person@example.com', PASSWORD)).res.status).toBe(401);
+  });
+});
+
 describe('OpenAPI documentation', () => {
   it('serves a public 3.1 spec describing the main endpoints', async () => {
     const res = await call(app, 'GET', '/api/v1/openapi.json');
     expect(res.status).toBe(200);
     const spec = res.body;
     expect(spec.openapi).toBe('3.1.0');
-    for (const p of ['/api/v1/documents', '/api/v1/tokens/generate', '/api/v1/webhooks', '/api/v1/audit']) {
+    for (const p of ['/api/v1/documents', '/api/v1/tokens/generate', '/api/v1/audit']) {
       expect(spec.paths[p], p).toBeTruthy();
     }
     expect(Object.keys(spec.paths).some(p => p.startsWith('/api/v1/chat'))).toBe(false);

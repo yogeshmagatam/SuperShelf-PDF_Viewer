@@ -68,10 +68,8 @@ You can also embed with a plain `<iframe src="https://app.example.com/embed/doc_
 
 ## 4. See what readers do
 
-- **Analytics:** all your documents together over the last 7, 30 or 90 days, compared with the period before: reading sessions, average time per session, how many readers reach the last page, leads and conversion, a daily trend, a ranking of your documents, the lead form's results, the most searched terms, devices, and a short "Worth a look" list (for example, a document most readers abandon at page 3). Click a document for its time on each page and where readers drop off. A "session" is one opening of the viewer: SuperShelf does not identify readers, so it never counts "people".
+- **Analytics:** three tabs. **Live visitors** shows who has a document open right now, and on which page. **Sessions** lists every opening of the viewer with its location, device, pages and reading time. **Overview** covers all your documents together over the last 7, 30 or 90 days or 12 months, compared with the period before: visits, average and total reading time, your top documents and cities, a map of where readers are, how many readers reach the last page, leads and conversion, a daily trend, a ranking of your documents, the lead form's results, the most searched terms, devices, and a short "Worth a look" list (for example, a document most readers abandon at page 3). Click a document for its time on each page and where readers drop off. A "session" is one opening of the viewer: SuperShelf does not identify readers, so it never counts "people".
 - **Leads Capture:** everyone who filled in the gate, with the time and the page. **Export CSV** downloads them (cells that could be read as spreadsheet formulas are made safe).
-- **Webhooks (Team):** get a signed message the moment a lead arrives (`lead.captured`) or a document is ready (`document.ready`), and send it to your CRM. Verify the
-  `X-SuperShelf-Signature` header as described in the API docs.
 
 ## 5. Invite your team
 
@@ -79,7 +77,7 @@ You can also embed with a plain `<iframe src="https://app.example.com/embed/doc_
 
 ## 6. Plans and billing
 
-**Billing & Data** shows your plan, usage against each limit, and the plans you can switch to.
+To see or change your plan, contact us.
 
 | Plan | Price | Documents | Storage | Team |
 | --- | --- | --- | --- | --- |
@@ -96,8 +94,8 @@ Cancel any time from the same page.
 Leads are **personal data**, and **you** decide why you collect them, so:
 
 - The lead form asks the reader to agree before sending, and records that agreement. Add your own privacy notice to the page that holds the viewer if the law where your readers live requires it.
-- If a reader asks you to delete their data: **Billing & Data, Erase a reader's data**, enter their email. It takes seconds and covers all your documents.
-- **Export everything** at any time (**Billing & Data, Export all data**): documents, leads, analytics, members and the activity log, as a ZIP.
+- If a reader asks you to delete their data, contact us with their email. We remove their leads from all your documents.
+- **Export everything** on request: contact us for a ZIP of your documents, leads, analytics, members and the activity log.
 - **Delete your whole organization** from the same page. There is a grace period (14 days) to change your mind; billing stops immediately.
 - We process readers' data for you under the [Data Processing Addendum](/legal/dpa) (GDPR and India's DPDP Act). Our [Privacy Policy](/legal/privacy) and
   [list of sub-processors](/legal/subprocessors) are public.
@@ -108,7 +106,6 @@ Leads are **personal data**, and **you** decide why you collect them, so:
 - [ ] **Allowed domains** lists only your production sites
 - [ ] API keys have the smallest scope they need and live only on your server
 - [ ] Lead form wording and your own privacy notice are in place
-- [ ] A webhook (optional) delivers a test event to your CRM
 - [ ] A second admin is added, so access never depends on one person
 
 ## 9. Getting help

@@ -20,10 +20,10 @@ Never paste a secret into chat, a ticket, or a commit.
 | Render deploy hooks | GitHub Actions | every 12 months | none | [below](#deploy-and-ci-credentials) |
 | Cloudflare API token | CDN purge | every 90 days | none | [below](#deploy-and-ci-credentials) |
 | GHCR token (`ghcr` in Render) | Render pulling the image | every 90 days | none | [below](#deploy-and-ci-credentials) |
-| Customer API keys, webhook secrets, sessions | customers and users | on request | see section | [below](#customer-facing-credentials) |
+| Customer API keys, sessions | customers and users | on request | see section | [below](#customer-facing-credentials) |
 
-A DSN (`SENTRY_DSN`, `CLIENT_SENTRY_DSN`) and `GOOGLE_CLIENT_ID` are identifiers that are public by design (the
-browser receives them), not secrets, and need no rotation.
+A DSN (`SENTRY_DSN`, `CLIENT_SENTRY_DSN`) is an identifier that is public by design (the
+browser receives it), not a secret, and needs no rotation.
 
 ## After every rotation
 
@@ -82,7 +82,7 @@ accounts for people, and keep this account for emergencies.
 
 ## Database
 
-If Render's database page offers to reset the credentials, use it. `DATABASE_URL` in `render.yaml` is read from
+If Render's database page offers to reset the credentials, use it. `DATABASE_URL` in `render.production.yaml` is read from
 the database, so the web service and the backup jobs follow it, and a restart picks up the change (a few seconds of
 errors; do it in a quiet hour). Check that the next backup run succeeds.
 
@@ -130,8 +130,6 @@ Old and new tokens work at the same time, so this needs no downtime.
 - **API keys**: a customer creates a new key (Dashboard, Developers, API keys), switches over, then revokes the old one.
   Only a hash is stored, so a key cannot be recovered or shown again. Prefer keys scoped to `documents:read` or
   `tokens:create`.
-- **Webhook secrets**: the secret is shown only when the webhook is created. To rotate, create a new webhook with the
-  same URL, update the receiver to verify with the new secret, and delete the old webhook.
 - **All sessions** (after a suspected account compromise): every user must sign in again.
 
   ```sql
@@ -151,12 +149,12 @@ waiting. Containment matters more than convenience.
      tokens. That is the intended trade.
 2. Revoke the old credential at its source (Cloudflare, Render, GitHub, Sentry) rather than just replacing it.
 3. If a database or admin credential was exposed, also delete all sessions (above) and review the audit log
-   (Dashboard, Team, Activity) and the Render logs for the exposure window: unknown admins, API keys, webhooks,
+   (Dashboard, Team, Activity) and the Render logs for the exposure window: unknown admins, API keys,
    or downloads.
 4. If the leak was a commit, rotating is what protects you. Deleting the commit does not, because clones and CI logs keep
    it.
 5. Follow the [security incident steps](incident-response.md#suspected-security-incident) and write it up.
 
 `client_secret_*.json` files from the Google console, if any are lying around in a working copy, are not used by this
-app, which only verifies Google ID tokens with the public client ID. They are git-ignored. Delete them, and reset the
-client secret in the Google console if one ever left your machine.
+app, which has no Google sign-in. They are git-ignored. Delete them, and reset the client secret in the Google console
+if one ever left your machine.

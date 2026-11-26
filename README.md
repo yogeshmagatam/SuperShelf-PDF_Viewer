@@ -1,6 +1,21 @@
 # 🚀 SuperShelf — Hosted PDF Cloud, Secure Viewer & Analytics Platform
 
-> **SuperShelf** is a production-grade platform providing secure PDF cloud storage, hardware-accelerated canvas viewing, cryptographic token access control, telemetry analytics, and built-in lead generation magnets.
+> **SuperShelf** is a platform for secure PDF hosting: a canvas-rendered viewer you can embed anywhere, signed viewing tokens, reading analytics, and lead capture with consent.
+
+---
+
+## 🌐 Live deployment
+
+| Part | Where | Plan |
+| :--- | :--- | :--- |
+| **Dashboard and landing page** | Vercel: <https://super-shelf-pdf-viewer.vercel.app> | Hobby (free) |
+| **API** (Express, Docker) | Render web service `supershelf-pdf-api` | Free |
+| **Database** | Render Postgres `supershelf-free-db` (Singapore) | Free, deleted 30 days after creation |
+| **PDF storage** | Backblaze B2 bucket (S3-compatible, private, encrypted) | Free up to 10 GB |
+
+Vercel serves the dashboard and forwards `/api`, `/sdk`, `/legal`, `/demo` and `/runtime-config.js` to Render (`client/vercel.json`), so the browser only ever talks to the Vercel domain.
+
+**Deploys are automatic.** Every merge to `main` runs CI; when it passes, `.github/workflows/deploy-vercel.yml` deploys the dashboard to Vercel and checks the live site, and Render redeploys the API from `render.yaml`. Free-tier limits: the API sleeps after 15 idle minutes (the next request takes about a minute), and the free database must be replaced before it expires. Setup and limits are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#free-tier-on-render).
 
 ---
 
@@ -15,171 +30,160 @@
  ┌──────────────────────┐             ┌─────────────────────┐        ┌───────────────────────┐
  │  Customer Website    │   HTTP GET  │  Your Backend API   │        │ SuperShelf Viewer     │
  │  (HTML, React, Vue,  │ ──────────> │  Node.js / Python   │        │  (Canvas Rendered)    │
- │   Wix, Squarespace)  │             │  SDK Signer         │        └───────────┬───────────┘
+ │   Wix, Squarespace)  │             │  Token request      │        └───────────┬───────────┘
  └──────────┬───────────┘             └──────────┬──────────┘                    │
             │ <script src=".../sdk.js">          │ HMAC-SHA256 Token             │ Telemetry & Events
             │                                    ▼                               │ (Dwell time, Search)
             │                         ┌─────────────────────┐                    ▼
-            │                         │ SuperShelf Edge CDN │ <──────────────────┤
+            │                         │   SuperShelf API    │ <──────────────────┤
             └───────────────────────> │  • Token Validation │
-                     Embed            │  • Vector Streaming │
-                                      │  • Anti-Scraping DRM│
+                     Embed            │  • Page Streaming   │
+                                      │  • Anti-Scraping    │
                                       └─────────────────────┘
 ```
 
-| Feature | Implementation | Status |
-| :--- | :--- | :--- |
-| **Storage & Delivery** | Encrypted local & CDN-ready file storage, unique `documentId`, streaming endpoint `/api/v1/documents/:id/view` | ✅ Fully Implemented |
-| **Client Embed Layer** | Universal `supershelf.js` SDK (`window.SuperShelf(config, el)`), `<iframe>` embed route, framework guides | ✅ Fully Implemented |
-| **Rendering Engine** | Hardware-accelerated HTML5 `<canvas>` rendering via Mozilla PDF.js (raw PDF binary never exposed to browser viewer) | ✅ Fully Implemented |
-| **Security & DRM** | Private by default, HMAC-SHA256 signed micro-tokens with expiry, right-click disabled, print/save shortcuts intercepted (`Ctrl+P`, `Ctrl+S`), forensic watermark overlay | ✅ Fully Implemented |
-| **Analytics Engine** | Telemetry ingestion: dwell time per page (seconds), reader drop-off retention funnel, top search terms, device breakdown, CSV export | ✅ Fully Implemented |
-| **Lead Generation Gate** | Upfront gate (before page 1) or preview teaser gate (after page N), configurable fields, real-time lead capture table, CSV export | ✅ Fully Implemented |
-| **Developer Tools** | API Keys, per-organization token-signing secrets, embed SDK and token API (see docs/ONBOARDING.md) | ✅ Fully Implemented |
+| Feature | Implementation |
+| :--- | :--- |
+| **Storage & delivery** | Postgres for data, S3-compatible object storage for PDFs (Backblaze B2 live; AWS S3, Cloudflare R2, MinIO also work), streaming endpoint `/api/v1/documents/:id/view` |
+| **Client embed layer** | Universal `supershelf.js` SDK (`window.SuperShelf(config, el)`), `<iframe>` embed route, framework guides |
+| **Rendering engine** | HTML5 `<canvas>` rendering via Mozilla PDF.js; the raw PDF is never handed to the browser viewer |
+| **Security** | Private by default, HMAC-SHA256 signed viewing tokens with expiry, per-organization signing secrets, right-click and print/save shortcuts blocked, watermark overlay |
+| **Analytics** | Visits and reading time, top documents and cities, a world map of readers, a list of sessions, live visitors, time on each page, reader drop-off, top searches, devices, CSV export |
+| **Lead capture** | Upfront or after-page-N gate, configurable fields, consent recorded with every lead, CSV export |
+| **Team and access** | Admins and members, email and password sign-in, admins set and reset members' passwords, activity log |
+| **Developer API** | Scoped API keys (`documents:read`, `tokens:create`) with an access log, per-organization token-signing secrets, OpenAPI reference |
+| **Data protection** | Retention limits delete old analytics, leads and logs on a schedule; data export, a reader's erasure and organization deletion through the API |
+
+### 👥 Roles
+
+| | Admin | Member |
+| :--- | :---: | :---: |
+| Documents: list, search, open in the viewer | ✅ | ✅ |
+| Upload, document settings, delete | ✅ | — |
+| Analytics, Leads Capture, API & Keys | ✅ | — |
+| Team: add people, change roles, set passwords, activity log | ✅ | — |
+
+Members see only the **Documents** tab.
+
+**Giving someone access.** On **Team**, enter their email, a password (12+ characters, needed unless they already have a SuperShelf account), and a role. To change a password later, use **Set password** (or **Reset password**) next to their name: it signs them out everywhere and is recorded in the activity log. Admins cannot set their own password here, or the password of someone who also belongs to another organization.
 
 ---
 
 ## 📦 Directory Structure
 
 ```
-C:\Users\hi\.gemini\antigravity\scratch\supershelf
-├── package.json               # Root scripts
-├── sdk/
-│   └── supershelf.js          # Universal embeddable client SDK
-├── demo/
-│   └── index.html             # External website demo embedding SuperShelf
+supershelf/
+├── package.json               # Root scripts (tests, lint, setup)
+├── render.yaml                # Render Blueprint: free API + Postgres (live)
+├── render.production.yaml     # Render Blueprint: paid staging + production
+├── Dockerfile                 # Production image (API + built dashboard)
+├── sdk/supershelf.js          # Universal embeddable client SDK
+├── demo/index.html            # External website demo embedding SuperShelf
 ├── server/
-│   ├── index.js               # Express API and static app server (Port 4000)
-│   ├── routes/
-│   │   ├── documents.js       # Document upload, streaming & CRUD
-│   │   ├── tokens.js          # Cryptographic HMAC token generator
-│   │   ├── analytics.js       # Dwell time & retention analytics
-│   │   ├── leads.js           # Lead capture gate ingest & CSV export
-│   │   └── apikeys.js         # API Key management
-│   ├── services/
-│   │   ├── db.js              # Resilient JSON database
-│   │   ├── tokenService.js    # HMAC-SHA256 signing & validation
-│   │   ├── pdfService.js      # PDF parsing & binary streaming
-│   │   └── seedData.js        # Realistic seed documents & telemetry
-│   └── data/
-│       ├── db.json            # Persistent documents & analytics database
-│       └── uploads/           # Stored PDF binaries
+│   ├── index.js               # Express app: API, SDK, health, legal pages
+│   ├── config.js              # Environment settings and startup checks
+│   ├── db/                    # Drizzle schema, migrations, Postgres / PGlite client
+│   ├── repos/                 # Database access per table
+│   ├── routes/                # documents, tokens, analytics, leads, apikeys,
+│   │                          # signingSecrets, org (team, passwords), audit, auth,
+│   │                          # billing, legal, docs (OpenAPI)
+│   ├── services/              # tokens, sessions, auth, retention, export, deletion, ...
+│   ├── storage/               # Local disk or S3-compatible storage
+│   ├── jobs/                  # Postgres-backed background job queue
+│   └── observability/         # Health checks, metrics
 ├── client/
-│   ├── index.html
-│   ├── vite.config.js
-│   ├── src/
-│   │   ├── App.jsx            # Main app router & layout
-│   │   ├── components/
-│   │   │   ├── Navbar.jsx
-│   │   │   ├── Viewer/        # SuperShelf Canvas Viewer, Toolbar, Watermark, Lead Gate
-│   │   │   ├── Dashboard/     # DocumentList, AnalyticsView, LeadsView, DeveloperHub, UploadModal
-│   │   │   └── Embed/         # StandaloneViewerPage
-│   │   └── styles/index.css   # Tailwind directives & DRM CSS classes
+│   ├── vercel.json            # Vercel build and forwarding to the API
+│   └── src/
+│       ├── App.jsx            # App shell, tabs by role
+│       └── components/
+│           ├── Landing/       # Landing page, legal and contact dialogs
+│           ├── Auth/          # Sign-in and sign-up
+│           ├── Dashboard/     # Documents, Analytics, Leads, API & Keys, Team
+│           ├── Viewer/        # Canvas viewer, toolbar, watermark, lead gate
+│           └── Embed/         # Standalone embed page
+├── docs/                      # Guides, deployment, runbooks, security
+├── legal/                     # Terms, privacy policy, DPA, sub-processors
+├── .github/workflows/         # CI, Vercel deploy, staging/production deploys, checks
 └── tests/
-    ├── unit/                  # Pure service tests (hashing, sessions, auth, CSV, email)
+    ├── unit/                  # Pure service tests
     ├── api/                   # Vitest + Supertest against the real Express app
-    ├── security/              # Regression tests for the Phase 1 security fixes
-    └── e2e/                   # Playwright: login → upload → embed → view → lead capture
+    ├── security/              # Security regression tests
+    └── e2e/                   # Playwright: sign in → upload → embed → view → lead capture
 ```
 
 ---
 
-## ⚡ Quickstart
+## ⚡ Quickstart (local)
 
 ### 1. Configure secrets (first run only)
 ```bash
 npm run setup
 ```
-This creates `server/.env` with a random `SUPERSHELF_SECRET_KEY` and `ADMIN_PASSWORD`. Set `ADMIN_EMAIL` in that file. The server refuses to start without a secret; there are no built-in default credentials. See `server/.env.example` for every option (Google sign-in, CORS origins, embed domains, and so on).
+This creates `server/.env` with a random `SUPERSHELF_SECRET_KEY` and `ADMIN_PASSWORD`. Set `ADMIN_EMAIL` in that file. The server refuses to start without a secret; there are no built-in default credentials. See `server/.env.example` for every option (CORS origins, embed domains, storage, and so on).
 
 ### 2. Start the SuperShelf Server (API + Viewer + Dashboard)
 ```bash
 cd server
 npm start
 ```
-The server boots on `http://localhost:4000`, applies database migrations, creates the administrator from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, seeds demo documents (outside production), starts the background job worker, and serves the dashboard, API, and SDK.
+The server boots on `http://localhost:4000`, applies database migrations, creates the administrator from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, starts the background job worker, and serves the dashboard, API and SDK. Sample documents are added only with `SEED_DEMO_DATA=true`.
 
-**Database and storage.** Data lives in Postgres. Locally, with no `DATABASE_URL`, an embedded Postgres (PGlite) is kept in `server/data/pglite`, so no database server is needed. In production set `DATABASE_URL` and `STORAGE_DRIVER=s3` (AWS S3, Cloudflare R2, MinIO). See `server/.env.example`.
+**Database and storage.** Data lives in Postgres. Locally, with no `DATABASE_URL`, an embedded Postgres (PGlite) is kept in `server/data/pglite`, so no database server is needed. Stop the server with Ctrl+C before copying or editing that folder. In production set `DATABASE_URL` and `STORAGE_DRIVER=s3` with the `S3_*` settings. See `server/.env.example`.
 
-**Upgrading from the JSON database.** On first start with an empty database, an existing `server/data/db.json` is imported automatically (users, organization roles, API keys, documents, leads, analytics) and renamed to `db.json.imported-<timestamp>`. To import into an existing database instead, run `npm run db:import -- path/to/db.json` in `server/`.
+**Upgrading from the JSON database.** On first start with an empty database, an existing `server/data/db.json` is imported automatically and renamed to `db.json.imported-<timestamp>`. To import into an existing database instead, run `npm run db:import -- path/to/db.json` in `server/`.
 
-**Database commands** (in `server/`): `npm run db:migrate` applies migrations (run before starting a new release); `npm run db:generate` creates a migration after editing `db/schema.js`.
+**Database commands** (in `server/`): `npm run db:migrate` applies migrations; `npm run db:generate` creates a migration after editing `db/schema.js`.
 
-### 3. Available Endpoints & Pages
-- **SuperShelf Web Dashboard**: `http://localhost:4000`
-- **Client Embed SDK**: `http://localhost:4000/sdk/supershelf.js`
-- **External Partner Website Demo**: `http://localhost:4000/demo/index.html`
-- **Standalone Embed Viewer Route**: `http://localhost:4000/embed/:documentId`
-- **API Health**: `http://localhost:4000/api/health`
+### 3. Endpoints & pages
+- **Dashboard**: `http://localhost:4000`
+- **Client embed SDK**: `http://localhost:4000/sdk/supershelf.js`
+- **External website demo**: `http://localhost:4000/demo/index.html`
+- **Standalone embed viewer**: `http://localhost:4000/embed/:documentId`
+- **Health**: `/api/health` (database and storage, 503 when not ready) and `/api/health/live` (the process is up)
 - **API reference** (OpenAPI): `http://localhost:4000/api/docs`, spec at `/api/v1/openapi.json`
 
-#### Webhooks, API key scopes and team (Phase 3)
-- **Webhooks** (Team tab, or `/api/v1/webhooks`): `lead.captured` and `document.ready`. Each delivery is signed with `X-SuperShelf-Signature: t=<unix>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `"<t>.<raw body>"` with the webhook secret. Failed deliveries retry with increasing delays (6 attempts). In production, targets must be public https URLs.
-- **API key scopes**: `documents:read` and `tokens:create`. Create keys with only what an integration needs.
-- **Team and activity** (admin only): add people, change roles, and review an audit log of sensitive actions.
-
-### 4. Start the Separate LMS Application (EduSphere LMS)
-The LMS is an independent third-party application running on Port 5000, communicating with SuperShelf solely via the API key:
-```bash
-npm run lms
-```
-- **EduSphere LMS Application**: `http://localhost:5000`
-- Configured with `SUPERSHELF_API_KEY=<a key created in the SuperShelf dashboard>` in `lms/.env`
-- Demonstrates e-books catalog retrieval and secure viewer embedding with allocated permissions.
-
-### 5. Tests and code quality
-Install the root tooling once with `npm run install:all` (root, `server/` and `client/`).
+### 4. Tests and code quality
+Install everything once with `npm run install:all` (root, `server/` and `client/`).
 
 | Command | What it runs |
 | --- | --- |
 | `npm test` | Unit, API (Vitest + Supertest) and security tests |
-| `npm run test:security` | Only the Phase 1 security regressions (forged admin tokens, private documents, cross-organization IDOR) |
+| `npm run test:security` | Only the security regressions (forged admin tokens, private documents, cross-organization access) |
 | `npm run test:coverage` | The same with a coverage report in `coverage/` |
 | `npm run build:client && npm run test:e2e` | Playwright end-to-end flow (first time: `npx playwright install chromium`) |
 | `npm run lint` / `npm run format:check` | ESLint and Prettier (`npm run lint:fix`, `npm run format` to fix) |
 
-Each test file gets its own in-memory Postgres (PGlite), throwaway data directory and random secrets, so tests never touch your real data. The end-to-end server (`tests/e2e/server.js`) does the same on port 4100. To point the server itself at a different data location, set `SUPERSHELF_DATA_DIR`.
+Each test file gets its own in-memory Postgres (PGlite), throwaway data directory and random secrets, so tests never touch your real data.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, format check, tests on Node 22 and 24, the client build, the Playwright flow and `npm audit` (high/critical fails the build) on every pull request. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for each package and for the workflow actions.
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, format check, tests on Node 22 and 24, the client build, the Playwright flow and `npm audit` on every pull request and on `main`. Dependabot opens weekly update PRs and upgrades `vite` and `@vitejs/*` together.
 
-### 6. Docker and deployment
+---
+
+## 🚢 Deployment
+
+| Setup | Files | Notes |
+| :--- | :--- | :--- |
+| **Free (live)** | `render.yaml`, `client/vercel.json`, `.github/workflows/deploy-vercel.yml` | Dashboard on Vercel, API and Postgres on Render's free plan, PDFs in Backblaze B2. No card needed. |
+| **Paid staging + production** | `render.production.yaml`, `deploy-staging.yml`, `deploy-production.yml` | Staging on every merge to `main`, production from `vX.Y.Z` tags, Redis, managed backups. Set Blueprint Path to `render.production.yaml`. |
 
 ```bash
 docker compose up -d                      # Postgres, Redis and MinIO for local development
 docker compose --profile app up --build   # the production image on http://localhost:8080
 ```
 
-Staging deploys on every merge to `main`; production deploys from `vX.Y.Z` tags, and migrations run as a release step before new instances start. Hosting (Render + Cloudflare R2, or AWS), Cloudflare domains, backups and restores are covered in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Step-by-step setup (Render Blueprint, Backblaze B2 keys, Vercel secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`), domains, backups and restores: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-### 7. Monitoring and operations
+**Monitoring.** Sentry (API and browser), health checks, Prometheus `/metrics`, a Grafana dashboard and alert rules: [docs/MONITORING.md](docs/MONITORING.md). Runbooks: [incident response](docs/runbooks/incident-response.md), [rotating secrets](docs/runbooks/rotating-secrets.md), [restoring backups](docs/runbooks/restoring-backups.md), [data requests](docs/runbooks/data-requests.md).
 
-Sentry (API and browser), `/api/health` readiness checks, Prometheus `/metrics`, a Grafana dashboard and alert rules are set up in [docs/MONITORING.md](docs/MONITORING.md). Runbooks: [incident response](docs/runbooks/incident-response.md), [rotating secrets](docs/runbooks/rotating-secrets.md) and [restoring backups](docs/runbooks/restoring-backups.md).
+**Launch.** Terms and DPA acceptance at sign-up (off by default: `SELF_SIGNUP_ENABLED=false`), consent on lead forms, retention limits, plan limits and Stripe or Razorpay billing on the server, k6 load tests and ZAP scans. Data export (`GET /api/v1/org/export`), a reader's erasure (`DELETE /api/v1/leads?email=`) and organization deletion (`POST /api/v1/org/deletion`) are available through the API for an admin session.
 
-### 8. Launch: legal, billing, load and security tests
-
-Sign-up with Terms and DPA acceptance, consent on lead forms, per-organization data export and deletion, retention limits, plans with limits and Stripe or Razorpay billing, k6 load tests and ZAP scans.
-**Start with the [documentation index](docs/README.md)**: [getting started](docs/GETTING-STARTED.md), [architecture](docs/ARCHITECTURE.md), [costing (AWS and domain)](docs/COSTING.md),
-[launch checklist](docs/LAUNCH-CHECKLIST.md), [customer onboarding](docs/ONBOARDING.md).
+**Start with the [documentation index](docs/README.md)**: [getting started](docs/GETTING-STARTED.md), [architecture](docs/ARCHITECTURE.md), [costing](docs/COSTING.md), [launch checklist](docs/LAUNCH-CHECKLIST.md), [customer onboarding](docs/ONBOARDING.md).
 
 ---
 
-## 🔐 How Token Security Works
+## 📝 Recent changes
 
-1. **Private by Default**: Documents marked private reject requests missing a valid token (`401 Unauthorized`).
-2. **Backend Signing**: Your server signs an HMAC token specifying permissions and expiration:
-   ```javascript
-   import crypto from 'crypto';
-
-   const payload = Buffer.from(JSON.stringify({
-     docId: 'doc_sec_arch_2026',
-     exp: Math.floor(Date.now() / 1000) + 3600, // 1 hour
-     dl: false, // Disallow download
-     email: 'prospect@acme.com',
-     wm: 'RESTRICTED'
-   })).toString('base64url');
-
-   const signature = crypto.createHmac('sha256', process.env.SUPERSHELF_SECRET).update(payload).digest('base64url');
-   const token = `${payload}.${signature}`;
-   ```
-3. **Viewer Authentication**: Pass this token to `SuperShelf({ documentId, token }, '#viewer')`. SuperShelf validates the signature and streams encrypted page vectors to the canvas!
-
+- **Hosting**: dashboard on Vercel, API and Postgres on Render's free plan, PDFs in Backblaze B2, deploys automatic on every merge to `main`. Health now has a liveness check (`/api/health/live`) and logs why readiness fails; storage settings are trimmed and their shape logged at startup.
+- **Team**: admins can set a password when adding someone and set or reset members' passwords later. Members see only the Documents tab.
+- **Removed**: customer webhooks (payment webhooks are unchanged; old webhook data is kept), the **Billing & Data** tab with its plan cards (billing, export, erasure and deletion remain on the server and API), and the landing page's Get started buttons.
+- **Landing page**: feature icons in brand green, "Developer API" instead of "API and webhooks", privacy claims that match what the product does, a plainer footer "Contact Us".

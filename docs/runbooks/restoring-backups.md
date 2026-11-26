@@ -36,7 +36,7 @@ only background jobs are doing the damage. Do not repair data in place before ke
 
 1. Render, the database, Recovery. Choose the time just before the incident (check it in UTC against the Sentry or Loki timeline).
 2. Render restores into a **new** database instance. Leave the old one untouched.
-3. Point the service at the new database (update `DATABASE_URL`, or the database reference in `render.yaml`), keeping the web
+3. Point the service at the new database (update `DATABASE_URL`, or the database reference in `render.production.yaml`), keeping the web
    service scaled to 0.
 4. [Bring the application back](#bring-the-application-back).
 
@@ -99,8 +99,7 @@ Restore into a scratch database and copy only what you need, so you do not lose 
 ## Bring the application back
 
 1. Pause background work so nothing is replayed before you have checked: set `RUN_WORKER=false`.
-   The restored `jobs` table can contain webhook deliveries that already happened, and re-running them would send customers
-   duplicates (each delivery carries a signed timestamp, and receivers should ignore repeats, but not all do).
+   The restored `jobs` table can contain work that already ran, such as an organization deletion.
 2. Set `DATABASE_URL` to the new database. If the dump is older than the current code, run the migrations as the release
    step, as a one-off job in the new image:
 
@@ -110,11 +109,10 @@ Restore into a scratch database and copy only what you need, so you do not lose 
 
    The application refuses to start on a database that is behind, so this is not optional.
 3. Scale the web service back up. Check `/api/health` (database `ok`, the right `release`), sign in, and open a few documents.
-4. Look at the `jobs` table. Remove deliveries you know were already sent:
+4. Look at the `jobs` table and remove any pending job you know already ran:
 
    ```sql
    SELECT type, status, count(*) FROM jobs GROUP BY 1, 2;
-   DELETE FROM jobs WHERE status IN ('pending', 'running') AND type = 'webhook.deliver';  -- if they are stale
    ```
 
    Then set `RUN_WORKER=true` again.

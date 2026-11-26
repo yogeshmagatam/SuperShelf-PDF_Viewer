@@ -1,0 +1,610 @@
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+<meta charset="utf-8">
+<title>SuperShelf: Technical Documentation Report</title>
+<!--[if gte mso 9]>
+<xml>
+<w:WordDocument>
+<w:View>Print</w:View>
+<w:Zoom>100</w:Zoom>
+<w:DoNotOptimizeForBrowser/>
+</w:WordDocument>
+</xml>
+<![endif]-->
+<style>
+@page Section1 {
+  size: 8.5in 11.0in;
+  margin: 1.0in 1.0in 1.0in 1.0in;
+  mso-header-margin: 0.5in;
+  mso-footer-margin: 0.5in;
+  mso-paper-source: 0;
+}
+div.Section1 {
+  page: Section1;
+}
+body {
+  font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+  font-size: 11pt;
+  line-height: 1.5;
+  color: #1e293b;
+}
+h1, h2, h3, h4 {
+  font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+}
+table {
+  mso-displayed-decimal-separator: ".";
+  mso-displayed-thousand-separator: ",";
+}
+</style>
+</head>
+<body lang=EN-US>
+<div class="Section1">
+<h1 style="font-family: 'Calibri', sans-serif; font-size: 22pt; font-weight: bold; color: #0f4c81; margin-top: 24pt; margin-bottom: 8pt; border-bottom: 2pt solid #0f4c81; padding-bottom: 4pt; page-break-after: avoid;">SuperShelf: Technical Documentation Report</h1>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><b>Project Title:</b> SuperShelf — Hosted PDF Cloud, Secure Viewer &amp; Analytics Platform</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><b>Architecture Paradigm:</b> Zero-Trust Document Delivery, Multi-Tenant Cloud Architecture, Vector-to-Canvas Streaming</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><b>Document Version:</b> 1.0.0</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><b>Date:</b> November 2026</p>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">Executive Summary</h2>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><b>SuperShelf</b> is an enterprise-grade, multi-tenant Software-as-a-Service (SaaS) platform engineered for secure digital document distribution, zero-trust digital rights management (DRM), reading engagement telemetry, and consent-driven lead generation. Traditional document sharing exposes organizations to intellectual property theft, unauthorized file redistribution, and zero visibility into reader engagement. SuperShelf resolves this by streaming document vectors directly into an HTML5 <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">&lt;canvas&gt;</code> using Mozilla PDF.js, protected by cryptographic HMAC-SHA256 micro-tokens, anti-screen capture countermeasures, dynamic forensic watermarking, and domain-locked embedding.</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">This report provides a formal, comprehensive documentation of SuperShelf across seven structured dimensions: <b>Introduction</b>, <b>Existing System</b>, <b>Proposed System</b>, <b>System Architecture</b>, <b>Implementation Details</b>, <b>Conclusion</b>, and <b>Future Scope</b>.</p>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">1. INTRODUCTION</h2>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">1.1 Project Overview</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">In modern digital commerce, research, and corporate operations, Portable Document Format (PDF) files represent the standard carrier for high-value intellectual property—including financial prospectuses, technical whitepapers, proprietary training curricula, academic publications, legal contracts, and sales collateral. However, the standard distribution model for PDFs relies on static file transfer: once a client browser receives a <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">.pdf</code> file, custody is permanently relinquished.</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><b>SuperShelf</b> re-engineers digital document delivery from first principles. Rather than distributing static binary files, SuperShelf operates as a hosted PDF cloud and streaming engine. Documents are stored in encrypted object storage and rendered dynamically on the client via vector-to-canvas rendering. Every viewing session is cryptographically authorized, bounded by time and permission constraints, and monitored through granular telemetry.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">1.2 Problem Statement</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Publishers, educators, and enterprise organizations face three critical failure modes when distributing digital documents today:</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">1.</span><b>Uncontrolled Redistribution &amp; Piracy:</b> Once downloaded or opened in standard browser viewers, documents can be cloned, saved, forwarded, printed, or re-uploaded without authorization.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">2.</span><b>Engagement Black Hole:</b> Senders have no insight into whether a recipient opened the document, which sections or pages they scrutinized, where they abandoned reading, or what queries they searched.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">3.</span><b>Friction in Lead Generation:</b> Traditional lead gating requires visitors to surrender contact details upfront before seeing any content, producing high bounce rates; conversely, ungated distribution captures zero reader attribution.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">1.3 Project Objectives</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">SuperShelf was engineered to fulfill the following objectives:</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Zero-Trust File Protection:</b> Guarantee that raw PDF binaries are never directly exposed to the reader&#x27;s browser or DOM, preventing direct file saving, unauthorized printing, and automated scraping.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Active Anti-Capture Defense:</b> Provide automated deterrents against screen recording and operating system screenshot utilities (e.g., Windows Snipping Tool, PrintScreen) through hardware-accelerated canvas blurring and clipboard sanitization.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Granular Cryptographic Authorization:</b> Implement short-lived, verifiable HMAC-SHA256 viewing tokens that encode granular access policies (expiration, download permissions, reader identity, custom watermarks).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Embedded Telemetry &amp; Analytics:</b> Capture real-time reader engagement metrics, including dwell time per page (in seconds), retention drop-off funnels, and reader search interactions.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Consent-Driven Lead Capture:</b> Provide configurable upfront or mid-document lead gates that enforce GDPR/DPDP-compliant affirmative consent capture before granting document access.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Multi-Tenant Enterprise Isolation:</b> Ensure mathematical data isolation across organizations with scoped API keys, per-tenant token-signing secrets, role-based access control (RBAC), and verifiable audit and erasure workflows.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">1.4 Target Audience and Stakeholder Roles</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">SuperShelf defines four distinct stakeholder personas:</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Customer Administrator:</b> Signs up, provisions organizations, uploads documents, configures DRM settings and lead gates, inspects analytics, manages team permissions, creates API keys, and manages subscription billing.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Customer Backend / Developers:</b> Integrates with the SuperShelf REST API via scoped API keys or uses per-organization signing secrets to autonomously mint viewing tokens without API round-trips.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Document Reader (End-User):</b> Accesses protected documents embedded on the customer’s website or via standalone viewer URLs. Readers do not require user accounts and authenticate purely via ephemeral cryptographic tokens.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Platform Operator:</b> Deploys, scales, monitors infrastructure metrics, handles backups and recovery drills, and oversees regulatory compliance workflows.</p>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">2. EXISTING SYSTEM</h2>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">2.1 Overview of Current Document Sharing Paradigms</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Current document sharing relies primarily on three conventional mechanisms:</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">1.</span><b>Direct File Downloads &amp; Static Links:</b> Serving static <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">.pdf</code> files over HTTP/HTTPS from static web servers or public cloud buckets (AWS S3, Google Cloud Storage, Dropbox, Box).</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">2.</span><b>Native Browser PDF Viewers:</b> Leveraging built-in browser plugins (Chrome PDF Viewer, Acrobat plugin) using standard <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">&lt;embed&gt;</code> or <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">&lt;object&gt;</code> tags.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">3.</span><b>Public Cloud Storage Viewers:</b> Embedding read-only preview links from platforms like Google Drive or OneDrive.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">2.2 Shortcomings and Vulnerabilities</h3>
+<table style="width: 100%; border-collapse: collapse; margin: 12pt 0; font-family: 'Calibri', sans-serif; font-size: 10pt;">
+<tr style="background-color: #0f4c81; color: #ffffff;">
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Vulnerability / Limitation</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Existing System Behavior</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Security / Business Impact</th>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>File Custody Loss</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Browser downloads the full binary to disk/cache.</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Reader acquires permanent ownership; document can be leaked or re-distributed freely.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Print &amp; Save Exploitation</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Native browser toolbars include &quot;Download&quot; and &quot;Print&quot; (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+P</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+S</code>).</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">DRM protections cannot be enforced; confidential files are easily extracted.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Operating System Screen Capture</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Screen capture utilities (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Win+Shift+S</code>, PrintScreen) grab document content uninhibited.</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Sensitive documents can be captured frame-by-frame with zero friction.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Absence of Forensic Attribution</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Documents are anonymous; no viewer identity is embedded.</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Leaks cannot be traced back to the specific offending recipient.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Zero Reader Telemetry</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Server logs only record the initial HTTP GET request for the file.</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">No data on reading completion, dwell time per page, or drop-off points.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>All-or-Nothing Gating</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Documents are either 100% gated behind a web form or completely open.</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Severe reader drop-off before value is demonstrated; no progressive disclosure.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Absence of Domain Sandboxing</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Any third-party site can hotlink or embed the document URL in an <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">&lt;iframe&gt;</code>.</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Bandwidth theft and unauthorized document syndication.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Tenant Cross-Contamination Risk</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Custom-built internal portals frequently share database tables without strict isolation.</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">High vulnerability to Broken Object Level Authorization (BOLA/IDOR) exploits.</td>
+</tr>
+</table>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">3. PROPOSED SYSTEM</h2>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">3.1 Paradigm Shift: The SuperShelf Approach</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">SuperShelf fundamentally alters the document delivery pipeline by treating PDFs as <b>protected vector streams</b> rather than downloadable files. The platform unifies zero-trust security, real-time analytics, and lead generation into a single multi-tenant cloud application.</p>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">Conventional Delivery:
+[Server] ── (Raw .pdf Binary) ──&gt; [Browser Cache &amp; Local Disk] ──&gt; Reader Owns File
+
+SuperShelf Delivery:
+[Object Storage] ──&gt; [SuperShelf API] ── (Verified Stream) ──&gt; [HTML5 Canvas / PDF.js] ──&gt; Temporary Pixels Only
+                            ▲
+                 [HMAC-SHA256 Token Check]
+                 [Allowed Domain Match]
+                 [Anti-Capture Lock &amp; Blur]</pre>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">3.2 Key Capabilities and Innovations</h3>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">1.</span><b>Vector-to-Canvas Streaming Engine:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Using Mozilla PDF.js compiled into a React frontend, SuperShelf renders pages directly into HTML5 <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">&lt;canvas&gt;</code> elements. The raw PDF binary is never exposed to the DOM or disk cache (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Cache-Control: private, no-store</code>).</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">2.</span><b>Cryptographic Micro-Token Security:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Document access is governed by signed HMAC-SHA256 tokens (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">payload.signature</code>). Tokens are bound to a specific <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">docId</code>, contain strict UNIX expiration timestamps (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">exp</code>), enforce download flags (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">dl: false</code>), and embed reader identity (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">email</code>) for forensic attribution.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">3.</span><b>Per-Organization Signing Secrets:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">In addition to platform-level signing, organizations can generate and rotate their own cryptographic signing secrets (stored with AES-256-GCM encryption). This enables customer backends to generate tokens locally with zero latency, while mathematically guaranteeing that one customer&#x27;s secret can never decrypt or access another tenant&#x27;s documents.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">4.</span><b>Active Anti-Screen Capture Countermeasures:</b></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Keyboard Interception:</b> Actively suppresses <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+P</code> (Print), <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+S</code> (Save), <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+A</code> (Select All), and right-click context menus.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>0ms Hardware Blur on Snipping Tools:</b> Intercepts <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Win + Shift + S</code> and <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Meta + Shift + S</code>, applying an instantaneous 60px hardware-accelerated CSS blur (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">.drm-instant-blur</code>) to the document canvas while maintaining clear warning text.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Capture Lock State:</b> When the operating system triggers a window defocus during an active screenshot sequence, the viewer locks the blur until the reader explicitly clicks &quot;Resume Reading&quot; or hits <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Escape</code>.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Clipboard Sanitization:</b> On <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">PrintScreen</code> or defocus events, clipboard contents are continuously overwritten with security notices.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">5.</span><b>Dynamic Forensic Watermarking:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Renders user-identifiable metadata (reader email, organization name, IP/timestamp) across the document canvas at customizable diagonal angles. This deters readers from taking photographs of the screen with external mobile cameras.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">6.</span><b>Interactive Lead Capture with Audited Consent:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Enables administrators to lock document access upfront or after <span style="font-family: \'Cambria Math\', serif; font-style: italic; color: #1e3a8a;">N</span> pages. The lead gate mandates explicit acceptance of privacy terms (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">consent: true</code>), capturing the timestamp and notice version into an auditable database record.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">7.</span><b>Reading Telemetry &amp; Drop-Off Funnels:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The viewer batches telemetry events (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">session_start</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">page_view</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">search</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">dwell_time</code>) back to the API. Administrators gain visibility into average reading time per page, document completion rates, reader drop-off funnels, and search queries.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">8.</span><b>Enterprise Governance &amp; Multi-Tenancy:</b></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span>Scoped API keys (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">documents:read</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">tokens:create</code>) with an immutable 90-day access log.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span>Role-Based Access Control distinguishing <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">admin</code> (full management) and <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">member</code> (view documents only).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span>Automated retention schedules for analytics events and audit logs.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span>Compliant data export (ZIP containing all documents, metadata, leads, and logs) and 14-day grace period organization deletion.</p>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">4. SYSTEM ARCHITECTURE</h2>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">4.1 System Context Architecture (C4 Level 1)</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The following context diagram illustrates the operational boundary of SuperShelf and its external interfaces:</p>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">flowchart LR
+  reader([Reader&#x27;s Browser])
+  admin([Customer Admin])
+  backend([Customer Backend])
+  site[Customer Website]
+  ss[SuperShelf Platform]
+  pay[Stripe / Razorpay]
+  sentry[Sentry Error Tracking]
+  grafana[Grafana &amp; Prometheus]
+
+  reader --&gt;|Opens Page| site
+  site --&gt;|Embeds Viewer via SDK| ss
+  reader --&gt;|Streams Pages, Submits Leads, Emits Telemetry| ss
+  admin --&gt;|Manages Documents, Teams, Analytics| ss
+  backend --&gt;|REST API: Mints Tokens, Reads Docs| ss
+  ss &lt;--&gt;|Webhooks: Subscriptions &amp; Invoicing| pay
+  ss --&gt;|Crash Reports| sentry
+  ss --&gt;|Metrics &amp; Logs| grafana</pre>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">4.2 Application Component Architecture (C4 Level 2)</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">SuperShelf is packaged as a unified, highly optimized container image designed for stateless scalability:</p>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">flowchart TB
+  subgraph Edge[Edge &amp; Security Layer - Cloudflare]
+    dns[DNS &amp; Anycast Routing]
+    waf[Web Application Firewall &amp; DDoS Protection]
+    tls[TLS Termination &amp; CDN Caching]
+  end
+
+  subgraph Container[SuperShelf Unified Container]
+    api[Express API Engine&lt;br/&gt;server/index.js]
+    spa[React SPA Dashboard &amp; Viewer&lt;br/&gt;client/dist]
+    sdk[Universal Embed SDK&lt;br/&gt;sdk/supershelf.js]
+    worker[Postgres Job Queue Worker&lt;br/&gt;server/jobs/]
+    
+    api --- spa
+    api --- sdk
+    api --- worker
+  end
+
+  subgraph Persistence[Persistence &amp; Storage Layer]
+    pg[(PostgreSQL 17 Database&lt;br/&gt;Drizzle ORM)]
+    redis[(Redis 7 Cache&lt;br/&gt;Shared Rate Limiting)]
+    storage[(S3-Compatible Object Store&lt;br/&gt;Backblaze B2 / AWS S3 / Cloudflare R2)]
+  end
+
+  Edge --&gt; Container
+  api --&gt; pg
+  api --&gt; redis
+  api --&gt; storage
+  worker --&gt; pg
+  worker --&gt; storage</pre>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">4.3 Component Breakdown</h3>
+<table style="width: 100%; border-collapse: collapse; margin: 12pt 0; font-family: 'Calibri', sans-serif; font-size: 10pt;">
+<tr style="background-color: #0f4c81; color: #ffffff;">
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Module</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Location</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Technology</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Responsibilities</th>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>REST API Server</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Node.js 22, Express 4</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Request routing, auth middleware, token verification, streaming controller.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Dashboard &amp; Viewer SPA</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">client/</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">React 18, Vite, Tailwind CSS, PDF.js</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Admin dashboard, interactive document catalog, canvas viewer, DRM blur overlays.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Universal Embed SDK</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">sdk/supershelf.js</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Vanilla JavaScript (ES6)</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Client-side embedding harness (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">window.SuperShelf(config, el)</code>) and iframe generator.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>ORM &amp; Data Access</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/repos/</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/db/</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Drizzle ORM, PGlite / PostgreSQL</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Type-safe SQL querying, schema definitions, tenant scoping, SQL migrations.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Job Queue Engine</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/jobs/</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">PostgreSQL <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">SKIP LOCKED</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Asynchronous PDF text extraction, scheduled audit/analytics retention, organization erasure sweeps.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Storage Driver</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/storage/</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">AWS S3 Client SDK / Local FS</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">File upload, encrypted S3 streaming, multi-part processing, safe deletions.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Rate Limiting Engine</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/http/rateLimits.js</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Redis / Memory Token Bucket</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Tiered IP and API-key rate limits with graceful fail-open mechanisms.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Observability System</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/observability/</code></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Prometheus <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">prom-client</code>, Sentry</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Liveness/readiness probes (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">/api/health</code>), request metrics, error tracking.</td>
+</tr>
+</table>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">4.4 Interaction &amp; Sequence Workflows</h3>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">4.4.1 Protected Document Viewing Sequence</h4>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The lifecycle of a secure document request from reader initiation to vector streaming:</p>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">sequenceDiagram
+  autonumber
+  participant R as Reader Browser
+  participant S as Customer Site
+  participant B as Customer Backend
+  participant API as SuperShelf API
+  participant Store as S3 / Backblaze Storage
+
+  R-&gt;&gt;S: Visits document page
+  S-&gt;&gt;B: Requests viewing token
+  alt API-Minted Token
+    B-&gt;&gt;API: POST /api/v1/tokens/generate (API Key, DocID, Config)
+    API--&gt;&gt;B: Signed HMAC-SHA256 Token
+  else Locally-Minted Token
+    B-&gt;&gt;B: Signs payload with Org Signing Secret (HMAC-SHA256)
+  end
+  B--&gt;&gt;S: Injects embed code &amp; token
+  S-&gt;&gt;R: Loads SDK (sdk/supershelf.js)
+  R-&gt;&gt;API: GET /api/v1/documents/:id/view?token=...
+  API-&gt;&gt;API: 1. Validate signature &amp; expiration
+  API-&gt;&gt;API: 2. Check document active status
+  API-&gt;&gt;API: 3. Verify Origin / Referer against allowed domains
+  API-&gt;&gt;Store: Stream document stream
+  Store--&gt;&gt;API: Binary vector stream
+  API--&gt;&gt;R: Pipe stream (Cache-Control: private, no-store)
+  R-&gt;&gt;R: PDF.js renders vectors directly into HTML5 Canvas
+  loop Engagement Telemetry
+    R-&gt;&gt;API: POST /api/v1/analytics/event (Batched dwell time, page view, search)
+  end</pre>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">4.4.2 Lead Gate Capture &amp; Verification Sequence</h4>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">sequenceDiagram
+  autonumber
+  participant R as Reader
+  participant V as SuperShelf Viewer
+  participant API as SuperShelf API
+  participant DB as PostgreSQL Database
+
+  V-&gt;&gt;V: Reader reaches gated page (e.g., page 3)
+  V-&gt;&gt;R: Displays LeadCaptureGate Modal (Form + Consent Checkbox)
+  R-&gt;&gt;V: Enters Name, Email, Company &amp; Ticks Consent Checkbox
+  V-&gt;&gt;API: POST /api/v1/leads {docId, email, consent: true, consentVersion}
+  alt Missing Affirmative Consent
+    API--&gt;&gt;V: HTTP 400 Bad Request (&quot;Consent required&quot;)
+  else Consent Validated
+    API-&gt;&gt;DB: INSERT into leads (org_id, doc_id, email, consent_at, consent_version)
+    API-&gt;&gt;DB: Increment document lead_count
+    API--&gt;&gt;V: HTTP 201 Created
+    V-&gt;&gt;V: Dismisses gate, renders page 3 on Canvas
+  end</pre>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">4.5 Data Architecture &amp; Entity-Relationship Model</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">SuperShelf enforces strict tenant isolation at the database layer. All tenant-scoped entities feature an <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">org_id</code> column with foreign key constraints configured for <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">ON DELETE CASCADE</code>.</p>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">erDiagram
+  organizations ||--o{ users : &quot;memberships&quot;
+  organizations ||--o{ documents : &quot;owns&quot;
+  organizations ||--o{ api_keys : &quot;provisions&quot;
+  organizations ||--o{ org_signing_secrets : &quot;maintains&quot;
+  organizations ||--o{ audit_log : &quot;records&quot;
+  organizations ||--o{ leads : &quot;collects&quot;
+  organizations ||--o{ analytics_events : &quot;tracks&quot;
+  documents ||--o| document_texts : &quot;extracted text&quot;
+  documents ||--o{ leads : &quot;gates&quot;
+  documents ||--o{ analytics_events : &quot;generates&quot;
+  users ||--o{ sessions : &quot;authenticates&quot;
+  api_keys ||--o{ api_key_requests : &quot;logs usage&quot;
+
+  organizations {
+    text id PK
+    text name
+    text plan
+    text billing_status
+    text terms_version
+    timestamptz terms_accepted_at
+    timestamptz deletion_scheduled_for
+    timestamptz created_at
+  }
+
+  documents {
+    text id PK
+    text org_id FK
+    text title
+    text storage_key
+    int file_size
+    int num_pages
+    boolean is_public
+    text theme
+    text accent_color
+    jsonb settings
+    text status
+    int view_count
+    int lead_count
+    timestamptz created_at
+  }
+
+  leads {
+    text id PK
+    text org_id FK
+    text document_id FK
+    text name
+    text email
+    text company
+    int captured_at_page
+    timestamptz consent_at
+    text consent_version
+  }
+
+  analytics_events {
+    bigserial id PK
+    text org_id FK
+    text document_id FK
+    text session_id
+    text type
+    int page
+    int duration
+    text query
+    text device
+    timestamptz created_at
+  }
+
+  api_keys {
+    text id PK
+    text org_id FK
+    text name
+    text key_prefix
+    text key_hash
+    jsonb scopes
+    timestamptz last_used_at
+  }
+
+  org_signing_secrets {
+    text id PK
+    text org_id FK
+    text key_prefix
+    text secret_enc
+    text status
+    timestamptz created_at
+    timestamptz retired_at
+  }</pre>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">5. IMPLEMENTATION</h2>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">5.1 Technology Stack Matrix</h3>
+<table style="width: 100%; border-collapse: collapse; margin: 12pt 0; font-family: 'Calibri', sans-serif; font-size: 10pt;">
+<tr style="background-color: #0f4c81; color: #ffffff;">
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Tier</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Technology</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Version</th>
+<th style="border: 1pt solid #0f4c81; padding: 7pt 10pt; text-align: left; font-weight: bold;">Purpose</th>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Backend Runtime</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Node.js</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v22.x LTS</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Server runtime environment.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Web Framework</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Express</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v4.x</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">REST API routing and middleware pipeline.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Database &amp; ORM</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">PostgreSQL / Drizzle ORM</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Postgres 17 / Drizzle 0.38+</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Relational persistence, schema migrations, and type-safe query generation.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Embedded DB</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">@electric-sql/pglite</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v0.2+</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">In-process embedded Postgres for local zero-dependency development and test suites.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Caching / Rate Limit</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Redis / ioredis</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v7.x / v5.x</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Distributed rate-limiting sliding windows.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Object Storage</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">S3 API / @aws-sdk/client-s3</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v3.x</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Binary file storage (compatible with AWS S3, Backblaze B2, Cloudflare R2, MinIO).</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Frontend Framework</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">React</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v18.3+</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Component-driven UI for dashboard and viewer.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Build Tooling</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Vite</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v6.x</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Optimized ES module bundler and frontend development server.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Styling</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Tailwind CSS</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v3.4+</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Utility-first styling with custom hardware-accelerated DRM filters.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>PDF Rendering</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Mozilla PDF.js</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">v4.x</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Pure vector-to-canvas PDF parsing and rendering engine.</td>
+</tr>
+<tr style="background-color: #ffffff;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Testing Harness</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Vitest, Supertest, Playwright</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Latest</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Unit testing, HTTP integration testing, and cross-browser end-to-end automation.</td>
+</tr>
+<tr style="background-color: #f1f5f9;">
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;"><b>Observability</b></td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">prom-client, @sentry/node</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Latest</td>
+<td style="border: 1pt solid #cbd5e1; padding: 6pt 10pt; vertical-align: top; color: #1e293b;">Prometheus <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">/metrics</code> scraping and real-time exception tracking.</td>
+</tr>
+</table>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">5.2 Core Module Implementation Details</h3>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">5.2.1 Cryptographic Micro-Token Engine (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/services/tokenService.js</code>)</h4>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Viewing tokens are structured as compact, URL-safe two-part tokens:</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><span style="font-family: \'Cambria Math\', serif; font-style: italic; color: #1e3a8a;"></span>\text{Token} = \text{Base64Url}(\text{Payload}) \,\|\, \text{&quot;.&quot;} \,\|\, \text{Base64Url}(\text{HMAC-SHA256}(\text{Secret}, \text{Base64Url}(\text{Payload})))<span style="font-family: \'Cambria Math\', serif; font-style: italic; color: #1e3a8a;"></span></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The payload incorporates strict cryptographic constraints:</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">typ</code>: Fixed token type string (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">&quot;ss.view&quot;</code>).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">docId</code>: Unique identifier of the target document.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">exp</code>: UNIX expiration timestamp (enforcing a maximum life of 30 days).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">iat</code>: Timestamp of token issuance.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">dl</code>: Boolean controlling download permissions.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">pr</code>: Boolean controlling print permissions.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">email</code>: Attributed reader email (used for watermarking and audit logging).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">wm</code>: Watermark text override.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">nonce</code>: Cryptographic random string preventing replay attacks.</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Token verification compares the computed HMAC against the provided signature using constant-time string comparison (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">crypto.timingSafeEqual</code>) to prevent timing side-channel attacks.</p>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">5.2.2 Anti-Screen Capture DRM Implementation (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">client/src/components/Viewer/SuperShelfViewer.jsx</code>)</h4>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The anti-capture engine deploys a defense-in-depth model across multiple browser event subsystems:</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">1.</span><b>Shortcut Interception:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Listeners on <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">keydown</code> evaluate event key combinations. When <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+P</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+S</code>, <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Ctrl+U</code>, or <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">PrintScreen</code> are detected, the event is immediately suppressed via <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">preventDefault()</code> and <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">stopPropagation()</code>.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">2.</span><b>Snipping Tool Trap:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The combination of <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Meta/Win + Shift + S</code> triggers synchronous application of the <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">.drm-instant-blur</code> CSS class:</p>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">   .drm-instant-blur {
+     filter: blur(60px) grayscale(100%) !important;
+     transition: none !important;
+     transform: scale(0.98);
+     pointer-events: none;
+   }</pre>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Simultaneously, a persistent React state flag (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">isCaptureLocked = true</code>) is engaged.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">3.</span><b>Defocus Lock:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">Operating system screenshot tools cause the browser window to lose focus (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">window.onblur</code>). The viewer checks if a capture shortcut was initiated; if so, it maintains the blur state permanently until the reader actively refocuses the window and presses <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Escape</code> or clicks <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">Resume Reading</code>.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">4.</span><b>Clipboard Cleansing:</b></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">A micro-interval fires upon capture detection, invoking <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">navigator.clipboard.writeText(&quot;Protected by SuperShelf DRM.&quot;)</code> to flush any stolen pixel data or text fragments from the operating system clipboard buffer.</p>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">5.2.3 Forensic Watermarking Overlay (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">client/src/components/Viewer/WatermarkOverlay.jsx</code>)</h4>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The watermark overlay is rendered as an absolute pointer-events-free SVG/Canvas layer directly over the PDF canvas. It renders a 45-degree tiled grid repeating:</p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;"><span style="font-family: \'Cambria Math\', serif; font-style: italic; color: #1e3a8a;"></span>\text{Watermark Text} = \text{reader.email} \,\|\, \text{&quot; • &quot;} \,\|\, \text{organization.name} \,\|\, \text{&quot; • &quot;} \,\|\, \text{timestamp}<span style="font-family: \'Cambria Math\', serif; font-style: italic; color: #1e3a8a;"></span></p>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The opacity is balanced (12–18%) to ensure readability of the underlying content while guaranteeing that any photographic capture of the screen unmistakably fingerprints the source.</p>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">5.2.4 Asynchronous Background Job Processing (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/jobs/</code>)</h4>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">SuperShelf avoids external queue dependencies (such as Celery or RabbitMQ) by leveraging PostgreSQL row-level locks via <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">SELECT ... FOR UPDATE SKIP LOCKED</code>:</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">1.</span>The API enqueues tasks (PDF text extraction, audit retention purges, S3 file cleanup) into the <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">jobs</code> table.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">2.</span>The internal job runner queries for pending tasks with:</p>
+<pre style="font-family: 'Consolas', 'Courier New', monospace; font-size: 9.5pt; background-color: #f8fafc; border: 1pt solid #cbd5e1; border-left: 3.5pt solid #0f4c81; padding: 8pt 12pt; margin: 10pt 0; white-space: pre-wrap; word-break: break-word; line-height: 1.35; color: #0f172a;">   SELECT id, type, payload FROM jobs
+   WHERE status = &#x27;pending&#x27; AND run_at &lt;= NOW()
+   ORDER BY run_at ASC
+   LIMIT 1
+   FOR UPDATE SKIP LOCKED;</pre>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">3.</span>This guarantees that multiple API worker processes can consume jobs concurrently without race conditions or duplicate execution.</p>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">5.2.5 Data Privacy, Export, and Erasure Pipeline (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">server/services/deletionService.js</code>)</h4>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">In compliance with GDPR and India&#x27;s Digital Personal Data Protection (DPDP) Act:</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Tenant Export:</b> Administrators can trigger <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">GET /api/v1/org/export</code>. The service streams an encrypted ZIP file containing organization metadata, membership rosters, all uploaded PDF binaries, lead records, analytics events, and audit logs with constant memory usage.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Cascading Deletion:</b> When an administrator deletes an organization (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">POST /api/v1/org/deletion</code>), a 14-day cancellable grace period initiates. Upon expiration, a single database transaction deletes the organization record. All linked documents, memberships, API keys, leads, and analytics are wiped via <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">ON DELETE CASCADE</code>. Asynchronous jobs clean up S3 storage buckets, and an immutable record is logged in <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">erasure_log</code> containing timestamps and counts without storing personal data.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">5.3 Deployment and Operational Topologies</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">SuperShelf supports two distinct deployment configurations:</p>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">Topology A: Free-Tier Hybrid Cloud (Current Live Setup)</h4>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Frontend SPA &amp; Embed SDK:</b> Hosted on <b>Vercel</b> (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">https://super-shelf-pdf-viewer.vercel.app</code>). Rewrites <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">/api/<i></code> and <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">/sdk/</i></code> to the backend.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Backend API &amp; Job Worker:</b> Deployed on <b>Render</b> as a web service running the unified Docker container.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Relational Database:</b> Render Managed PostgreSQL (Singapore region).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Object Storage:</b> <b>Backblaze B2</b> S3-compatible encrypted cloud bucket.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Continuous Deployment:</b> GitHub Actions automatically tests, builds, and deploys frontend updates to Vercel and API updates to Render upon merging to <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">main</code>.</p>
+<h4 style="font-family: 'Calibri', sans-serif; font-size: 11pt; font-weight: bold; color: #334155; margin-top: 10pt; margin-bottom: 3pt; page-break-after: avoid;">Topology B: Production-Grade AWS Enterprise Deployment</h4>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">For high-availability enterprise environments, SuperShelf deploys natively onto AWS:</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Edge Routing &amp; Security:</b> AWS CloudFront CDN backed by AWS WAF rules and Cloudflare DNS.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Compute Layer:</b> AWS ECS Fargate running dual tasks distributed across multiple Availability Zones (AZ-a and AZ-b) behind an Application Load Balancer (ALB).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Database Layer:</b> Amazon RDS PostgreSQL 17 Multi-AZ deployment with automated snapshots and read replica capabilities.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Cache &amp; Rate Limiting:</b> Amazon ElastiCache Redis cluster (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">cache.t4g.micro</code>).</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Object Storage:</b> Versioned Amazon S3 bucket with lifecycle transition policies.</p>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">6. CONCLUSION</h2>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">6.1 Project Achievements and Milestones</h3>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">The SuperShelf platform successfully achieves the goals defined in its design specification:</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">1.</span><b>Flawless Zero-Trust Delivery:</b> Eliminated direct raw file exposure by establishing a secure vector-to-canvas streaming pipeline via Mozilla PDF.js.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">2.</span><b>Robust DRM Defense:</b> Implemented a multi-layered anti-screen capture framework combining 0ms hardware blur, keyboard suppression, clipboard wiping, and dynamic forensic watermarking.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">3.</span><b>High Security &amp; Tenant Isolation:</b> Passed 140+ automated security and API regression tests verifying strict organization scoping, token forgery prevention, and cross-tenant isolation.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">4.</span><b>Frictionless Developer Integration:</b> Provided an intuitive universal client SDK (<code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">sdk/supershelf.js</code>) and RESTful API allowing integration into any frontend or backend ecosystem within minutes.</p>
+<p style="margin: 3pt 0 3pt 22pt; text-indent: -16pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">5.</span><b>Regulatory Compliance:</b> Established auditable consent capture, automated retention limits, full ZIP data export, and 14-day verifiable organization erasure pipelines.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">6.2 Key Verification Metrics</h3>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Automated Test Suite:</b> 140+ unit, integration, and security tests executing across Node.js 22 and 24 environments.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Zero Memory Leaks:</b> Stream-based document delivery and ZIP export pipelines operating with constant <span style="font-family: \'Cambria Math\', serif; font-style: italic; color: #1e3a8a;">O(1)</span> memory footprints.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Deterministic Multi-Tenancy:</b> 100% of tenant queries scoped strictly to authenticated session contexts, preventing Broken Object Level Authorization (BOLA).</p>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">7. FUTURE SCOPE</h2>
+<p style="font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 5pt 0 6pt 0; text-align: justify;">To further enhance SuperShelf&#x27;s performance, enterprise reach, and operational scalability, the following roadmap items are planned:</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">7.1 Direct Signed-URL Delivery via CDN</h3>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Objective:</b> Relieve the Express API from piping binary data for large documents.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Design:</b> Upon verifying the HMAC viewing token, the API issues a temporary, short-lived signed URL directly to object storage (Cloudflare R2 or AWS CloudFront). Because Cloudflare R2 features zero data egress fees, this completely eliminates bandwidth costs while providing sub-50ms document delivery globally.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">7.2 Monthly View Quotas and Overage Metering</h3>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Objective:</b> Align subscription pricing with bandwidth consumption.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Design:</b> Introduce monthly view allowances per plan tier (e.g., Starter: 5,000 views; Pro: 50,000 views; Business: 500,000 views) tracked through Redis sliding counters, with automated Stripe/Razorpay overage invoicing.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">7.3 Enterprise Single Sign-On (SAML 2.0 &amp; OIDC)</h3>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Objective:</b> Enable frictionless corporate enterprise adoption.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Design:</b> Implement identity federation supporting Okta, Microsoft Entra ID (Azure AD), Google Workspace, and PingFederate with Just-In-Time (JIT) organization provisioning and SCIM user synchronization.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">7.4 Custom Vanity Domains</h3>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Objective:</b> White-label document delivery for premium customers.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Design:</b> Allow enterprise tenants to map custom domains (e.g., <code style="font-family: \'Consolas\', \'Courier New\', monospace; background-color: #f1f5f9; padding: 2px 5px; border-radius: 3px; font-size: 10pt; color: #b91c1c;">docs.customer.com</code>) via Cloudflare for SaaS or AWS CloudFront custom SSL certificates, rendering branded viewer instances.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">7.5 AI-Powered Document Intelligence</h3>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Objective:</b> Transform the viewer into an interactive knowledge hub.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Design:</b> Integrate retrieval-augmented generation (RAG) models allowing readers to ask natural-language questions, receive page-cited answers, and view executive summaries directly inside the viewer side-panel.</p>
+<h3 style="font-family: 'Calibri', sans-serif; font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 12pt; margin-bottom: 4pt; page-break-after: avoid;">7.6 Automated Malware Scanning and PDF Sanitization</h3>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Objective:</b> Prevent malicious PDF exploits and embedded macro attacks.</p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Design:</b> Integrate an automated ClamAV / AWS Lambda scanning hook into the upload pipeline that quarantines infected documents and strips malicious JavaScript objects before documents enter storage.</p>
+<hr style="border: none; border-top: 1.5pt solid #cbd5e1; margin: 16pt 0;" />
+<h2 style="font-family: 'Calibri', sans-serif; font-size: 15pt; font-weight: bold; color: #1e3a8a; margin-top: 18pt; margin-bottom: 6pt; border-bottom: 1pt solid #93c5fd; padding-bottom: 2pt; page-break-after: avoid;">Technical Appendix: Reference Links</h2>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Repository Root:</b> <a href="file:///d:/supershelf/README.md" style="color: #0284c7; text-decoration: underline;">README.md</a></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>System Architecture Deep Dive:</b> <a href="file:///d:/supershelf/docs/ARCHITECTURE.md" style="color: #0284c7; text-decoration: underline;">ARCHITECTURE.md</a></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Comprehensive Guide:</b> <a href="file:///d:/supershelf/docs/SUPERSHELF-GUIDE.md" style="color: #0284c7; text-decoration: underline;">SUPERSHELF-GUIDE.md</a></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Infrastructure Costing Analysis:</b> <a href="file:///d:/supershelf/docs/COSTING.md" style="color: #0284c7; text-decoration: underline;">COSTING.md</a></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Deployment Operations Manual:</b> <a href="file:///d:/supershelf/docs/DEPLOYMENT.md" style="color: #0284c7; text-decoration: underline;">DEPLOYMENT.md</a></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Monitoring &amp; Observability:</b> <a href="file:///d:/supershelf/docs/MONITORING.md" style="color: #0284c7; text-decoration: underline;">MONITORING.md</a></p>
+<p style="margin: 3pt 0 3pt 18pt; text-indent: -12pt; font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.45; color: #1e293b;"><span style="color: #0f4c81; font-weight: bold; margin-right: 6pt;">&#9642;</span><b>Customer Onboarding Guide:</b> <a href="file:///d:/supershelf/docs/ONBOARDING.md" style="color: #0284c7; text-decoration: underline;">ONBOARDING.md</a></p>
+</div>
+</body>
+</html>

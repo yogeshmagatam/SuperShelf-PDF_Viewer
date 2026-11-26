@@ -121,14 +121,14 @@ describe('plan limits', () => {
     const org = await newOrg(); // free plan: 1 member (the owner)
     const res = await call(app, 'POST', '/api/v1/org/members', {
       cookie: org.cookie,
-      body: { email: 'second@launch.test', role: 'member' }
+      body: { email: 'second@launch.test', role: 'member', password: 'initial-password-1' }
     });
     expect(res.status).toBe(402);
     expect(res.body.resource).toBe('members');
     await orgsRepo.updateOrg(org.orgId, { plan: 'starter' });
     const ok = await call(app, 'POST', '/api/v1/org/members', {
       cookie: org.cookie,
-      body: { email: 'second@launch.test', role: 'member' }
+      body: { email: 'second@launch.test', role: 'member', password: 'initial-password-1' }
     });
     expect(ok.status).toBe(201);
   });
@@ -345,10 +345,6 @@ describe('organization data export', () => {
       body: { documentId: doc.id, email: 'lead@x.test', name: '=HYPERLINK("evil")', consent: true }
     });
     await call(app, 'POST', '/api/v1/analytics/event', { body: { documentId: doc.id, type: 'page_view', page: 1 } });
-    await call(app, 'POST', '/api/v1/webhooks', {
-      cookie: org.cookie,
-      body: { url: 'https://example.com/hook', events: ['lead.captured'] }
-    });
     await call(app, 'POST', '/api/v1/apikeys', { cookie: org.cookie, body: { name: 'k' } });
 
     const res = await request(app)

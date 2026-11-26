@@ -10,7 +10,7 @@ collect contact details from readers. That means two groups of people appear in 
 
 | Who you are | What we hold | Our role |
 | --- | --- | --- |
-| **Dashboard user**: you work for a Customer and sign in to SuperShelf | name, email, password hash or Google profile, activity log | **We decide** why and how this is used (controller / Data Fiduciary) |
+| **Dashboard user**: you work for a Customer and sign in to SuperShelf | name, email, password hash, activity log | **We decide** why and how this is used (controller / Data Fiduciary) |
 | **Reader**: you open a document shared by a Customer, and may fill in a form | the details you submit, how you used the document | **The Customer decides**; we process on its behalf (processor / Data Processor) |
 
 If you are a Reader, the organization that shared the document is responsible for your data, and you should contact it first
@@ -20,14 +20,14 @@ If you are a Reader, the organization that shared the document is responsible fo
 
 **From dashboard users**
 
-- Name, work email, and a salted hash of your password (never the password), or your Google profile name, email and picture if you sign in with Google.
+- Name, work email, and a salted hash of your password (never the password).
 - Your role in the organization, sign-in times, and an activity log (for example "uploaded a document") with the IP address the request came from.
 - Billing details are handled by our payment provider ({{billingProviderNote}}). We keep the plan, status and the provider's customer reference, **not** card numbers.
 
 **From readers (on behalf of the Customer)**
 
 - If a document asks for details before you continue: the name, email, company and role you enter, the page where you were asked, the time, and the fact that you agreed (with the version of this notice).
-- How you use the document: pages viewed, time on each page, search terms you type in the viewer, a device label (such as "Desktop"), a coarse location label, and a random session identifier that is not linked to your identity.
+- How you use the document: pages viewed, time on each page, search terms you type in the viewer, a device label (such as "Desktop"), an approximate location (country and city, estimated from your internet connection or your browser's time zone; your IP address is not stored with it), and a random session identifier that is not linked to your identity.
 
 **From everyone**
 
@@ -83,7 +83,7 @@ Customer may also set a shorter retention for leads.
 ## 5A. Cookies
 
 The dashboard sets one cookie, `ss_session`, to keep you signed in. It is `HttpOnly`, `SameSite=Strict`, and strictly necessary, so
-no consent banner is needed. The viewer and SDK set no cookies on readers. Google sign-in, if you choose it, is governed by Google's policy.
+no consent banner is needed. The viewer and SDK set no cookies on readers.
 
 ## 6. Security
 

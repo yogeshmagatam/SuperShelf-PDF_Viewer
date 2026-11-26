@@ -1,20 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-  ArrowLeft,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  X
-} from 'lucide-react';
-import { loginUser, loginWithGoogle, fetchAuthConfig } from '../../lib/api';
+import { Lock, Mail, Eye, EyeOff, ArrowLeft, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { loginUser, fetchAuthConfig } from '../../lib/api';
 import SignupView from './SignupView';
-
-const GOOGLE_CLIENT_ID = '691765905759-t4cvf8fn5p0o1ukasn4gbuu5n9e77qfr.apps.googleusercontent.com';
 
 export default function LoginView({ onLoginSuccess, initialMode = 'login', onBack = null }) {
   // Form Fields
@@ -37,85 +24,6 @@ export default function LoginView({ onLoginSuccess, initialMode = 'login', onBac
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-
-  // Google OAuth State
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [customClientId, setCustomClientId] = useState(() => {
-    try {
-      return (
-        localStorage.getItem('supershelf_google_client_id') ||
-        import.meta.env?.VITE_GOOGLE_CLIENT_ID ||
-        GOOGLE_CLIENT_ID
-      );
-    } catch (_) {
-      return GOOGLE_CLIENT_ID;
-    }
-  });
-
-  // Preload Google Identity Services (GIS) SDK dynamically if not already in document
-  useEffect(() => {
-    if (!document.getElementById('google-gsi-script')) {
-      const script = document.createElement('script');
-      script.id = 'google-gsi-script';
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      document.body.appendChild(script);
-    }
-  }, []);
-
-  // Google OAuth 2.0 Flow Trigger for the "Sign in with Google Account" Button
-  const handleGoogleSignIn = () => {
-    setError('');
-    const effectiveClientId = customClientId.trim() || import.meta.env?.VITE_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID;
-
-    if (typeof window !== 'undefined' && window.google?.accounts?.id) {
-      try {
-        setLoading(true);
-
-        window.google.accounts.id.initialize({
-          client_id: effectiveClientId,
-          callback: async response => {
-            if (!response.credential) {
-              setLoading(false);
-              setError('No Google credential returned.');
-              return;
-            }
-
-            try {
-              const res = await loginWithGoogle({ credential: response.credential, rememberMe });
-              if (res.success && res.user) {
-                setSuccessMsg(`Signed in as ${res.user.email}! Redirecting...`);
-                setTimeout(() => {
-                  onLoginSuccess(res.user);
-                }, 400);
-              } else {
-                throw new Error(res.error || 'Google sign-in could not be completed.');
-              }
-            } catch (authErr) {
-              setError(authErr.message || 'Google sign-in failed');
-            } finally {
-              setLoading(false);
-            }
-          }
-        });
-
-        window.google.accounts.id.prompt(notification => {
-          if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-            setLoading(false);
-            setShowGoogleModal(true);
-          }
-        });
-        return;
-      } catch (err) {
-        setLoading(false);
-        console.warn('Google OAuth initialization notice:', err);
-        setShowGoogleModal(true);
-      }
-    } else {
-      setShowGoogleModal(true);
-    }
-  };
 
   // Submit Handler: Sign In
   const handleSubmit = async e => {
@@ -185,43 +93,6 @@ export default function LoginView({ onLoginSuccess, initialMode = 'login', onBac
               <div className="leading-relaxed">{successMsg}</div>
             </div>
           )}
-
-          {/* Google Sign In OAuth Button */}
-          <div className="mb-4">
-            <button
-              type="button"
-              id="btn-google-oauth-signin"
-              onClick={handleGoogleSignIn}
-              disabled={loading}
-              className="w-full py-2 px-3 rounded-lg border border-line-strong bg-raised hover:bg-line text-ink text-xs font-medium flex items-center justify-center gap-2.5 transition duration-150 disabled:opacity-50 cursor-pointer"
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <span>Continue with Google</span>
-            </button>
-          </div>
-
-          <div className="relative flex items-center justify-center my-4">
-            <div className="border-t border-line w-full" />
-            <span className="bg-panel px-2.5 text-[10px] font-medium text-muted uppercase tracking-wider">or</span>
-            <div className="border-t border-line w-full" />
-          </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -323,113 +194,6 @@ export default function LoginView({ onLoginSuccess, initialMode = 'login', onBac
           <span>SuperShelf Encrypted Session</span>
         </div>
       </div>
-
-      {/* Google OAuth Configuration & Guidance Modal */}
-      {showGoogleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fade-in">
-          <div className="relative w-full max-w-md bg-panel border border-line rounded-xl shadow-2xl p-6 text-ink">
-            <div className="flex items-center justify-between pb-3 border-b border-line mb-4">
-              <div className="flex items-center gap-2.5">
-                <svg className="w-5 h-5" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                  />
-                </svg>
-                <h3 className="font-semibold text-sm text-ink">Google Sign-In Setup</h3>
-              </div>
-              <button
-                onClick={() => setShowGoogleModal(false)}
-                className="p-1 rounded-lg text-body hover:text-ink hover:bg-raised transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-body mb-4 leading-relaxed">
-              To use verified Google Sign-In, ensure your Google Cloud OAuth Client ID is registered with your current
-              origin.
-            </p>
-
-            {/* Origin Helper Alert */}
-            <div className="p-3 mb-4 rounded-lg bg-sunken border border-line text-body text-xs text-left">
-              <div className="font-medium flex items-center gap-1.5 mb-1 text-ink">
-                <span>Authorized JavaScript Origin</span>
-              </div>
-              <p className="text-[11px] text-body leading-relaxed mb-2">
-                Add this URI to <strong className="text-ink">Authorized JavaScript origins</strong> in your Google Cloud
-                Console:
-              </p>
-              <div className="flex items-center justify-between gap-2 p-1.5 bg-canvas rounded-lg border border-line font-mono text-[11px] text-ink select-all">
-                <span className="truncate">
-                  {typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (navigator.clipboard) {
-                      navigator.clipboard.writeText(window.location.origin);
-                      alert(`Copied "${window.location.origin}" to clipboard!`);
-                    }
-                  }}
-                  className="px-2 py-0.5 bg-raised hover:bg-line border border-line-strong text-[10px] rounded text-ink shrink-0"
-                >
-                  Copy URI
-                </button>
-              </div>
-            </div>
-
-            {/* Configure Client ID */}
-            <div className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-medium text-body mb-1.5">Google OAuth Client ID:</label>
-                <input
-                  type="text"
-                  placeholder="xxxx.apps.googleusercontent.com"
-                  value={customClientId}
-                  onChange={e => setCustomClientId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-raised border border-line-strong rounded-lg text-xs text-ink placeholder-muted focus:outline-none focus:border-cerulean"
-                />
-              </div>
-
-              <div className="flex gap-2 justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowGoogleModal(false)}
-                  className="px-3 py-1.5 text-xs text-body hover:text-ink"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.setItem('supershelf_google_client_id', customClientId.trim());
-                      alert('Google Client ID saved to local settings.');
-                      setShowGoogleModal(false);
-                    } catch (_) {}
-                  }}
-                  className="px-4 py-2 bg-primary hover:bg-primary-hover text-on-primary text-xs font-medium rounded-lg transition"
-                >
-                  Save Settings
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

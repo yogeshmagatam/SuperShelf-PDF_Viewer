@@ -83,7 +83,7 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
           '## Gating Modes',
           '* Upfront Gate: Demands work email and company name before page 1 is rendered.',
           '* Preview / Teaser Gate: Allows reading pages 1-2 before blurring subsequent pages.',
-          '* Webhook Dispatch: Sends captured contact details directly to HubSpot or Salesforce.'
+          '* Lead Export: Download captured contact details as CSV from the dashboard.'
         ]
       },
       {
@@ -258,12 +258,12 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
         ]
       },
       {
-        heading: '3. Webhook Events & Real-Time Sync',
+        heading: '3. Leads & Analytics in the Dashboard',
         body: [
-          'Listen for reader events directly in your webhook receiver:',
-          '* document.viewed: Triggered when reader opens the document.',
-          '* lead.captured: Triggered when a prospect submits their contact info.',
-          '* document.completed: Triggered when reader finishes the last page.'
+          'Follow what readers do from the SuperShelf dashboard:',
+          '* Analytics: reading sessions, time on each page and where readers stop.',
+          '* Leads Capture: every submitted form with its consent, exportable as CSV.',
+          '* Activity: who in your team did what, and when.'
         ]
       }
     ]
@@ -323,7 +323,8 @@ export async function initSeedData({ orgId = null, log = console } = {}) {
         page: pages1[pIdx],
         duration: Math.round(durations1[pIdx] * (0.8 + Math.random() * 0.4)),
         device: Math.random() > 0.3 ? 'Desktop (Chrome/Mac)' : 'Mobile (Safari/iOS)',
-        location: ['San Francisco, US', 'London, UK', 'Tokyo, JP', 'Berlin, DE', 'Bengaluru, IN'][i % 5]
+        country: ['US', 'GB', 'JP', 'DE', 'IN'][i % 5],
+        city: ['San Francisco', 'London', 'Tokyo', 'Berlin', 'Bengaluru'][i % 5]
       });
     }
   }

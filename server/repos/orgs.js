@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { organizations, memberships, users } from '../db/schema.js';
 import { newId } from '../db/ids.js';
@@ -108,7 +108,9 @@ export async function listMembers(orgId) {
       email: users.email,
       name: users.name,
       role: memberships.role,
-      disabled: users.disabled
+      disabled: users.disabled,
+      // Whether the person has a password to sign in with. Never the hash itself.
+      hasPassword: sql`${users.passwordHash} is not null`.mapWith(Boolean)
     })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))

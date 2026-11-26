@@ -6,6 +6,9 @@ import LeadCaptureGate from './LeadCaptureGate';
 import { fetchDocument, getViewUrl, getDownloadUrl, reportAnalyticsEvent, flushAnalyticsNow } from '../../lib/api';
 import { Lock, FileText, Shield } from 'lucide-react';
 
+/** How often an open viewer says it is still open (the server forgets it after 75 seconds of silence). */
+const HEARTBEAT_MS = 30_000;
+
 function SuperShelfViewerInner({
   documentId,
   token = null,
@@ -51,6 +54,10 @@ function SuperShelfViewerInner({
   const pageContainerRef = useRef(null);
   const renderTaskRef = useRef(null);
   const sessionIdRef = useRef('sess_' + Math.random().toString(36).substring(2, 9));
+  // True between reporting session_start and session_end.
+  const sessionOpenRef = useRef(false);
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
   const isCaptureLockedRef = useRef(false);
   const lockTimestampRef = useRef(0);
   const focusReturnTimeRef = useRef(0);
@@ -79,7 +86,7 @@ function SuperShelfViewerInner({
   const hasTokenWatermark = Boolean(tokenPayload?.wm && tokenPayload.wm.trim());
 
   // When a signed token is present, its allocated watermark setting takes priority.
-  // In the LMS, tokens have wm: '' and userEmail: '', completely disabling watermarks in LMS only.
+  // A token with an empty wm turns the watermark off for that viewer.
   const isWatermarkEnabled = isExplicitlyDisabled
     ? false
     : hasToken
@@ -149,10 +156,12 @@ function SuperShelfViewerInner({
         setLoading(false);
 
         // Report session start event
+        sessionOpenRef.current = true;
         reportAnalyticsEvent({
           documentId,
           sessionId: sessionIdRef.current,
           type: 'session_start',
+          page: currentPageRef.current,
           device: navigator.userAgent.includes('Mobile') ? 'Mobile' : 'Desktop'
         });
       } catch (err) {
@@ -804,12 +813,29 @@ function SuperShelfViewerInner({
     }
   }, [documentId]);
 
+  // Telemetry: "still here, on this page", for the dashboard's Live visitors. Silent while the tab is hidden.
+  const reportHeartbeat = useCallback(() => {
+    if (!sessionOpenRef.current || document.visibilityState === 'hidden') return;
+    reportAnalyticsEvent({
+      documentId,
+      sessionId: sessionIdRef.current,
+      type: 'heartbeat',
+      page: currentPageRef.current
+    });
+  }, [documentId]);
+
   const docReady = Boolean(docMeta);
   useEffect(() => {
     if (!docReady) return;
     reportDwell(); // the page being left (nothing yet on the first call)
     dwellRef.current = { page: currentPage, since: Date.now() };
-  }, [currentPage, docReady, reportDwell]);
+    reportHeartbeat(); // after the dwell, which names the page that was left
+  }, [currentPage, docReady, reportDwell, reportHeartbeat]);
+
+  useEffect(() => {
+    const timer = setInterval(reportHeartbeat, HEARTBEAT_MS);
+    return () => clearInterval(timer);
+  }, [reportHeartbeat]);
 
   useEffect(() => {
     const pause = () => {
@@ -817,19 +843,30 @@ function SuperShelfViewerInner({
       dwellRef.current.since = null;
       flushAnalyticsNow();
     };
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') pause();
-      else if (dwellRef.current.page) dwellRef.current.since = Date.now();
+    const endSession = () => {
+      reportDwell();
+      dwellRef.current.since = null;
+      if (!sessionOpenRef.current) return;
+      reportAnalyticsEvent({ documentId, sessionId: sessionIdRef.current, type: 'session_end' });
     };
-    window.addEventListener('pagehide', pause);
+    const onPageHide = () => {
+      endSession();
+      flushAnalyticsNow();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') return pause();
+      if (dwellRef.current.page) dwellRef.current.since = Date.now();
+      reportHeartbeat();
+    };
+    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('pagehide', pause);
+      window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibility);
-      reportDwell(); // the viewer was closed inside the dashboard
-      dwellRef.current.since = null;
+      endSession(); // the viewer was closed inside the dashboard
+      sessionOpenRef.current = false;
     };
-  }, [reportDwell]);
+  }, [documentId, reportDwell, reportHeartbeat]);
 
   // Telemetry: the lead form appeared for this reader (once per session), so the funnel can be measured.
   const gateActive = isGated();

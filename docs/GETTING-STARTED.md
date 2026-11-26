@@ -55,7 +55,7 @@ npm run build:client && npm run test:e2e    # browser test: upload, embed, read,
 2. Copy the document's ID from its card, put it in the embed code from [ONBOARDING.md](ONBOARDING.md#3-put-it-on-your-website), and paste it into `demo/index.html` or any web page.
 3. Open the page, fill in the lead form (tick the consent box), and read a few pages.
 4. Back in the dashboard: **Analytics** shows the session, **Leads Capture** shows the lead.
-5. **Team** has members, webhooks and the activity log. **Billing & Data** has the plan, export and deletion.
+5. **Team** has members and the activity log. Plan, export and deletion have no dashboard page; they are API-only (see [data-requests.md](runbooks/data-requests.md)).
 
 ### Where things are
 
@@ -68,7 +68,7 @@ npm run build:client && npm run test:e2e    # browser test: upload, embed, read,
 | Plans and limits | `server/billing/plans.js` (and the matching prices in Stripe or Razorpay) |
 | Legal texts | `legal/*.md` (served at `/legal`) |
 | All settings | `server/config.js`, documented in `server/.env.example` |
-| Deployment | `Dockerfile`, `docker-compose.yml`, `render.yaml`, `.github/workflows/` |
+| Deployment | `Dockerfile`, `docker-compose.yml`, `render.production.yaml`, `.github/workflows/` |
 | Alerts and dashboards | `ops/` |
 
 ## B. The daily workflow
@@ -108,7 +108,7 @@ Do these in order. Times assume no surprises.
 | --- | --- | --- | --- |
 | 1 | **Register the domain** (about $10 a year) and put its DNS on Cloudflare | Cloudflare Registrar | 30 min |
 | 2 | **Create accounts:** GitHub (this repository), Render (or AWS), Cloudflare R2, Sentry, Grafana Cloud, an uptime monitor, Stripe and/or Razorpay | each site | 2 hours |
-| 3 | **Fill in the placeholders:** `OWNER` in `render.yaml`, the GitHub environments `staging` and `production` with their secrets | repo, GitHub | 1 hour |
+| 3 | **Fill in the placeholders:** `OWNER` in `render.production.yaml`, the GitHub environments `staging` and `production` with their secrets | repo, GitHub | 1 hour |
 | 4 | **Deploy staging:** merge to `main`, create the Render Blueprint, add the custom domains | [DEPLOYMENT.md](DEPLOYMENT.md) | 2 hours |
 | 5 | **Set up monitoring:** Sentry DSNs, uptime checks, Grafana dashboard and alerts | [MONITORING.md](MONITORING.md) | 3 hours |
 | 6 | **Set up billing on staging:** Stripe test mode (or Razorpay test mode), create three prices, add the webhook, buy a plan with a test card | [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md#billing) | 3 hours |

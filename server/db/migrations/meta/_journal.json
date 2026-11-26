@@ -78,6 +78,13 @@
       "when": 1794482620625,
       "tag": "0010_remove_dummy_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795597865939,
+      "tag": "0011_reader_location_and_presence",
+      "breakpoints": true
     }
   ]
 }

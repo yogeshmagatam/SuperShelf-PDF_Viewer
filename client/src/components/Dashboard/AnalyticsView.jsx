@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -14,15 +14,15 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
   ChevronLeft,
   Clock,
   Eye,
+  FileText,
   Globe,
+  Hourglass,
   Lightbulb,
   Lock,
-  Minus,
+  MapPin,
   Monitor,
   Search,
   Smartphone,
@@ -32,8 +32,34 @@ import {
   Users
 } from 'lucide-react';
 import { fetchAnalyticsOverview, fetchDocumentAnalytics } from '../../lib/api';
+import LiveTab from './analytics/LiveTab';
+import SessionsTab from './analytics/SessionsTab';
+import WorldMap from './analytics/WorldMap';
+import {
+  Card,
+  Delta,
+  Empty,
+  ErrorNote,
+  Kpi,
+  PERIODS,
+  RankList,
+  countryName,
+  formatSeconds,
+  num,
+  pct,
+  periodOf,
+  placeName,
+  visits
+} from './analytics/shared';
 
-const PERIODS = [7, 30, 90];
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'sessions', label: 'Sessions' },
+  { id: 'live', label: 'Live visitors' }
+];
+
+/** How many documents the short ranking lists; the table further down has them all. */
+const TOP_DOCUMENTS = 5;
 
 const GRID = 'rgb(var(--c-line))';
 const AXIS = 'rgb(var(--c-muted))';
@@ -47,70 +73,8 @@ const tooltipStyle = {
   itemStyle: { color: 'rgb(var(--c-ink))' }
 };
 
-/** 75 -> "1m 15s", 45 -> "45s", null -> "No data". */
-function formatSeconds(s) {
-  if (s == null) return 'No data';
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return r ? `${m}m ${String(r).padStart(2, '0')}s` : `${m}m`;
-}
-const pct = v => (v == null ? 'No data' : `${v}%`);
-const num = v => (v == null ? '0' : Number(v).toLocaleString());
 const shortDate = iso =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-
-/** How this period compares with the one before it. `null` means there is nothing earlier to compare to. */
-function Delta({ value, unit = '%', days }) {
-  if (value == null) return <span className="text-[11px] text-muted">No earlier data to compare</span>;
-  const tone = value === 0 ? 'text-muted' : value > 0 ? 'text-link' : 'text-danger';
-  const Icon = value === 0 ? Minus : value > 0 ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span className={`text-[11px] font-medium inline-flex items-center gap-0.5 ${tone}`}>
-      <Icon className="w-3 h-3" />
-      {value > 0 ? '+' : ''}
-      {value}
-      {unit === 'pts' ? ' pts' : '%'} <span className="text-muted font-normal">vs previous {days} days</span>
-    </span>
-  );
-}
-
-function Kpi({ label, value, icon: Icon, children }) {
-  return (
-    <div className="bg-panel p-4 rounded-xl border border-line shadow-sm">
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-body font-medium">{label}</span>
-        <div className="p-1.5 rounded-md bg-raised text-body border border-line-strong">
-          <Icon className="w-3.5 h-3.5" />
-        </div>
-      </div>
-      <div className="text-2xl font-bold text-ink mt-2 tabular-nums">{value}</div>
-      <div className="mt-1 min-h-[16px]">{children}</div>
-    </div>
-  );
-}
-
-function Card({ title, subtitle, icon: Icon, right, children, className = '' }) {
-  return (
-    <div className={`bg-panel p-5 rounded-xl border border-line shadow-sm space-y-4 ${className}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold text-sm text-ink flex items-center gap-2">
-            {Icon && <Icon className="w-4 h-4 text-body" />}
-            {title}
-          </h3>
-          {subtitle && <p className="text-[11px] text-body mt-0.5">{subtitle}</p>}
-        </div>
-        {right}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Empty({ children }) {
-  return <div className="text-xs text-muted py-6 text-center">{children}</div>;
-}
 
 /** Everything about one document over the period: the drill-down from the overview. */
 function DocumentDetail({ doc, days, onBack }) {
@@ -144,20 +108,18 @@ function DocumentDetail({ doc, days, onBack }) {
         <p className="text-[11px] text-muted font-mono">{doc.id}</p>
       </div>
 
-      {error && (
-        <div className="text-xs text-danger bg-cerise/10 border border-cerise/30 rounded-lg px-3 py-2">{error}</div>
-      )}
+      {error && <ErrorNote>{error}</ErrorNote>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Kpi label="Reading sessions" value={data ? num(data.sessions) : '…'} icon={Eye} />
+        <Kpi label="Visits" value={data ? num(data.sessions) : '…'} icon={Eye} />
         <Kpi
-          label="Avg time per session"
+          label="Average reading time"
           value={data ? formatSeconds(data.sessions ? data.avgSecondsPerSession : null) : '…'}
           icon={Clock}
         />
         <Kpi label="Reach the last page" value={data ? pct(data.completionRate) : '…'} icon={TrendingDown} />
         <Kpi label="Leads captured" value={data ? num(data.leadsInPeriod) : '…'} icon={Users}>
-          <span className="text-[11px] text-body">{data ? `${pct(conversion)} of sessions` : ''}</span>
+          <span className="text-[11px] text-body">{data ? `${pct(conversion)} of visits` : ''}</span>
         </Kpi>
       </div>
 
@@ -239,9 +201,81 @@ function DocumentDetail({ doc, days, onBack }) {
   );
 }
 
+/** "3 visits without a known city", or null when every one has it. */
+const unplaced = (n, what) => (n > 0 ? `${visits(n)} without a known ${what}` : null);
+
+/** Where readers are: the busiest documents and cities, then the map with its list of countries. */
+function Places({ overview, days, onOpenDocument }) {
+  const { past } = periodOf(days);
+  // An API from before this screen sends no places; show that nothing is known rather than fail.
+  const places = overview.places || { countries: [], cities: [], unknownCountry: 0, unknownCity: 0 };
+  const top = overview.documents.filter(d => d.sessions > 0).slice(0, TOP_DOCUMENTS);
+  const noCity = unplaced(places.unknownCity, 'city');
+  const noCountry = unplaced(places.unknownCountry, 'country');
+
+  return (
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card title="Top documents" subtitle={past} icon={FileText}>
+          {top.length === 0 ? (
+            <Empty>No visits in this period.</Empty>
+          ) : (
+            <RankList
+              items={top.map(d => ({
+                key: d.id,
+                label: d.title,
+                sessions: d.sessions,
+                onClick: () => onOpenDocument(d.id)
+              }))}
+            />
+          )}
+        </Card>
+        <Card title="Top cities" subtitle={past} icon={MapPin}>
+          {places.cities.length === 0 ? (
+            <Empty>No visits with a known city in this period.</Empty>
+          ) : (
+            <RankList
+              items={places.cities.map(c => ({
+                key: `${c.country}/${c.city}`,
+                label: placeName(c),
+                sessions: c.sessions,
+                flag: c.country
+              }))}
+            />
+          )}
+          {noCity && <p className="text-[11px] text-muted">{noCity}</p>}
+        </Card>
+      </div>
+
+      <Card title="Where readers are" subtitle={past} icon={Globe}>
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+          <div className="lg:col-span-3 min-w-0">
+            <WorldMap countries={places.countries} />
+          </div>
+          <div className="lg:border-l lg:border-line lg:pl-5 space-y-3 lg:max-h-[26rem] lg:overflow-y-auto">
+            {places.countries.length === 0 ? (
+              <Empty>No visits with a known country in this period.</Empty>
+            ) : (
+              <RankList
+                items={places.countries.map(c => ({
+                  key: c.country,
+                  label: countryName(c.country),
+                  sessions: c.sessions,
+                  flag: c.country
+                }))}
+              />
+            )}
+            {noCountry && <p className="text-[11px] text-muted">{noCountry}</p>}
+          </div>
+        </div>
+      </Card>
+    </>
+  );
+}
+
 const COLUMNS = [
   { key: 'title', label: 'Document', align: 'left' },
-  { key: 'sessions', label: 'Sessions', align: 'right' },
+  { key: 'sessions', label: 'Visits', align: 'right' },
   { key: 'avgSeconds', label: 'Avg time', align: 'right' },
   { key: 'completionRate', label: 'Reach last page', align: 'left' },
   { key: 'leads', label: 'Leads', align: 'right' },
@@ -249,25 +283,27 @@ const COLUMNS = [
 ];
 
 export default function AnalyticsView({ documents, preselectedDocId = null }) {
-  const [days, setDays] = useState(30);
+  const [tab, setTab] = useState('overview');
+  const [days, setDays] = useState(7);
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(preselectedDocId); // null: all documents
   const [sort, setSort] = useState({ key: 'sessions', dir: 'desc' });
 
-  const load = useCallback(async () => {
-    try {
-      setOverview(await fetchAnalyticsOverview(days));
-      setError('');
-    } catch (err) {
-      setError(err.message || 'Could not load analytics.');
-    }
-  }, [days]);
-
+  // Loaded on opening the Overview, and again on returning to it. Changing the period quickly must not
+  // let a slower, older answer replace the newer one.
   useEffect(() => {
+    if (tab !== 'overview') return;
+    let live = true;
     setOverview(null);
-    load();
-  }, [load]);
+    setError('');
+    fetchAnalyticsOverview(days)
+      .then(o => live && setOverview(o))
+      .catch(err => live && setError(err.message || 'Could not load analytics.'));
+    return () => {
+      live = false;
+    };
+  }, [days, tab]);
 
   const rows = useMemo(() => {
     if (!overview) return [];
@@ -301,12 +337,15 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
         <div>
           <h1 className="text-xl font-bold text-ink tracking-tight">Analytics</h1>
           <p className="text-xs text-body mt-0.5">
-            {selectedDoc ? 'One document' : 'All your documents together'}
-            {overview && ` · ${shortDate(overview.range.from)} to ${shortDate(overview.range.to)}`}
+            {tab === 'live' || !selectedDoc ? 'All your documents together' : 'One document'}
+            {tab === 'overview' &&
+              overview &&
+              ` · ${shortDate(overview.range.from)} to ${shortDate(overview.range.to)}`}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Live visitors is about this moment, so the document and period filters do not apply to it. */}
+        <div className={`flex flex-wrap items-center gap-3 ${tab === 'live' ? 'invisible' : ''}`}>
           <select
             aria-label="Document"
             value={selectedId || ''}
@@ -327,23 +366,39 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
           >
             {PERIODS.map(p => (
               <button
-                key={p}
-                onClick={() => setDays(p)}
-                aria-pressed={days === p}
-                className={`px-3 py-1 rounded-md transition ${days === p ? 'bg-primary text-on-primary' : 'text-body hover:text-ink'}`}
+                key={p.days}
+                onClick={() => setDays(p.days)}
+                aria-pressed={days === p.days}
+                className={`px-3 py-1 rounded-md transition ${days === p.days ? 'bg-primary text-on-primary' : 'text-body hover:text-ink'}`}
               >
-                {p} days
+                {p.label}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {error && (
-        <div className="text-xs text-danger bg-cerise/10 border border-cerise/30 rounded-lg px-3 py-2">{error}</div>
-      )}
+      <div className="flex gap-6 border-b border-line text-sm font-medium" role="tablist" aria-label="Analytics">
+        {TABS.map(t => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px pb-2.5 border-b-2 transition ${tab === t.id ? 'border-primary text-ink' : 'border-transparent text-body hover:text-ink'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      {selectedDoc ? (
+      {tab === 'overview' && error && <ErrorNote>{error}</ErrorNote>}
+
+      {tab === 'live' ? (
+        <LiveTab />
+      ) : tab === 'sessions' ? (
+        <SessionsTab days={days} documentId={selectedId} />
+      ) : selectedDoc ? (
         <DocumentDetail doc={selectedDoc} days={days} onBack={() => setSelectedId(null)} />
       ) : !overview && !error ? (
         <Empty>Loading analytics…</Empty>
@@ -351,7 +406,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
         <>
           {noActivity && (
             <div className="rounded-xl border border-line bg-panel p-5 text-sm text-body">
-              <div className="font-semibold text-ink">No reading activity in the last {days} days.</div>
+              <div className="font-semibold text-ink">No reading activity in this period.</div>
               <p className="mt-1 text-xs">
                 When someone opens a document through the viewer, their session, reading time and where they stop will
                 show up here. Leads captured by a lead form appear as well.
@@ -359,13 +414,21 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <Kpi label="Reading sessions" value={num(t.sessions)} icon={Eye}>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Kpi label="Visits" value={num(t.sessions)} icon={Eye}>
               <Delta value={ch.sessions} days={days} />
             </Kpi>
-            <Kpi label="Avg time per session" value={formatSeconds(t.avgSeconds)} icon={Clock}>
+            <Kpi label="Average reading time" value={formatSeconds(t.avgSeconds)} icon={Clock}>
               <Delta value={ch.avgSeconds} days={days} />
             </Kpi>
+            <Kpi label="Total reading time" value={formatSeconds(t.totalSeconds)} icon={Hourglass}>
+              <Delta value={ch.totalSeconds} days={days} />
+            </Kpi>
+          </div>
+
+          <Places overview={overview} days={days} onOpenDocument={setSelectedId} />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Kpi label="Reach the last page" value={pct(t.completionRate)} icon={TrendingDown}>
               <Delta value={ch.completionPoints} unit="pts" days={days} />
             </Kpi>
@@ -378,13 +441,13 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
           </div>
 
           <Card
-            title="Readers and leads over time"
-            subtitle="Reading sessions per day, and the leads captured each day"
+            title="Visits and leads over time"
+            subtitle="Visits per day, and the leads captured each day"
             icon={Eye}
             right={
               <div className="flex items-center gap-3 text-[11px] text-body">
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-cerulean" /> Sessions
+                  <span className="w-2.5 h-2.5 rounded-sm bg-cerulean" /> Visits
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-full bg-cerise" /> Leads
@@ -411,7 +474,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
                     stroke="#4caf50"
                     strokeWidth={2}
                     fill="url(#sessionsFill)"
-                    name="Sessions"
+                    name="Visits"
                   />
                   <Line type="monotone" dataKey="leads" stroke="#e14177" strokeWidth={2} dot={false} name="Leads" />
                 </ComposedChart>
@@ -603,7 +666,7 @@ export default function AnalyticsView({ documents, preselectedDocId = null }) {
 
             <Card title="Devices" subtitle="What readers open your documents on" icon={Monitor}>
               {devicesTotal === 0 ? (
-                <Empty>No sessions in this period.</Empty>
+                <Empty>No visits in this period.</Empty>
               ) : (
                 <div className="space-y-3 text-xs">
                   {overview.devices

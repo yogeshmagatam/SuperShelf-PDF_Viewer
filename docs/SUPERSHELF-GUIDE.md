@@ -99,7 +99,7 @@ open it, fill in the lead form (tick consent), read a few pages, then look at **
 | Plans and limits | `server/billing/plans.js` (and the matching prices at Stripe or Razorpay) |
 | Legal texts | `legal/*.md` (served at `/legal`) |
 | Settings | `server/config.js`, documented in `server/.env.example` |
-| Deployment | `Dockerfile`, `docker-compose.yml`, `render.yaml`, `.github/workflows/` |
+| Deployment | `Dockerfile`, `docker-compose.yml`, `render.production.yaml`, `.github/workflows/` |
 | Alerts and dashboards | `ops/` |
 
 ### 2.3 The daily workflow
@@ -135,7 +135,7 @@ Do these in order. Times assume no surprises.
 | --- | --- | --- | --- |
 | 1 | **Register the domain** (about $10 a year) and put its DNS on Cloudflare | Cloudflare Registrar | 30 min |
 | 2 | **Create accounts:** GitHub, Render (or AWS), Cloudflare R2, Sentry, Grafana Cloud, an uptime monitor, Stripe and/or Razorpay | each site | 2 h |
-| 3 | **Fill in the placeholders:** `OWNER` in `render.yaml`; GitHub environments `staging` and `production` with secrets | repo, GitHub | 1 h |
+| 3 | **Fill in the placeholders:** `OWNER` in `render.production.yaml`; GitHub environments `staging` and `production` with secrets | repo, GitHub | 1 h |
 | 4 | **Deploy staging:** merge to `main`, create the Render Blueprint, add custom domains | [DEPLOYMENT.md](DEPLOYMENT.md) | 2 h |
 | 5 | **Monitoring:** Sentry DSNs, uptime checks, Grafana dashboard and alerts | [MONITORING.md](MONITORING.md) | 3 h |
 | 6 | **Billing on staging:** test mode, three prices, the webhook, buy a plan with a test card | [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md#billing) | 3 h |
@@ -171,19 +171,15 @@ flowchart LR
   site[Customer's website]
   ss[SuperShelf]
   pay[Stripe / Razorpay]
-  google[Google sign-in]
   sentry[Sentry]
   grafana[Grafana]
-  hook[Customer's webhook endpoint]
 
   reader -->|opens page| site
   site -->|embeds viewer, SDK from cdn.| ss
   reader -->|reads document, lead form, telemetry| ss
   admin -->|dashboard| ss
   backend -->|API key: mint tokens| ss
-  ss -->|signed events| hook
   ss <-->|checkout, subscription events| pay
-  ss -->|ID token verification| google
   ss -->|errors| sentry
   ss -->|metrics, logs| grafana
 ```
@@ -225,7 +221,7 @@ flowchart TB
 | Embed SDK | `sdk/supershelf.js` | a script tag or `<iframe>`; served from `cdn.` |
 | Database | PostgreSQL via Drizzle | SQL migrations in `server/db/migrations`; embedded PGlite for development and tests |
 | Files | `server/storage` | `local`, or `s3` for AWS S3, Cloudflare R2, MinIO |
-| Jobs | `server/jobs` | a Postgres table consumed with `FOR UPDATE SKIP LOCKED`: webhooks, processing, cleanup, deletion, retention |
+| Jobs | `server/jobs` | a Postgres table consumed with `FOR UPDATE SKIP LOCKED`: processing, cleanup, deletion, retention |
 | Rate limits | `server/http/rateLimits.js` | in memory per instance, or shared via Redis when `REDIS_URL` is set (fails open) |
 | Billing | `server/billing/` | plans and limits, Stripe and Razorpay adapters, webhooks |
 | Observability | `server/instrument.js`, `server/observability/` | Sentry, `/api/health`, Prometheus `/metrics`, JSON logs |
@@ -256,18 +252,18 @@ permissions. Allowed domains are enforced per document.
 
 ### 3.4 Lead capture, billing, export and deletion
 
-- **Lead capture.** The form requires a ticked consent box; the server rejects a lead without `consent: true`, stores `consent_at` and the notice version,
-  and queues a signed `lead.captured` webhook with retries. One person's leads can be erased by email, which leaves an audit entry containing a hash, not the email.
+- **Lead capture.** The form requires a ticked consent box; the server rejects a lead without `consent: true`, and stores `consent_at` and the notice version.
+  One person's leads can be erased by email, which leaves an audit entry containing a hash, not the email.
 - **Billing.** The admin starts a checkout, pays at the provider, and the provider calls our webhook. The plan changes **only from a verified webhook**
   (signature over the raw body, timestamp tolerance, idempotent by event id). Uploads and invites check plan limits and return HTTP 402 over the limit. A downgrade never deletes data.
-- **Export.** One ZIP streamed in constant memory: organization, members, documents and PDFs, leads, analytics, webhooks and API keys (without secrets), audit log. Limited to 5 per hour.
+- **Export.** One ZIP streamed in constant memory: organization, members, documents and PDFs, leads, analytics, API keys (without secrets), audit log. Limited to 5 per hour.
 - **Deletion.** Typing the organization name starts a 14-day grace period (cancellable) or an immediate erase. One transaction deletes the organization and everything cascading from it,
   removes accounts that belonged to no other organization, and writes an `erasure_log` row (no personal data). Files are removed by jobs; backups age out within 35 days.
 
 ### 3.5 Data model
 
-Core tables: `organizations`, `users`, `memberships`, `sessions`, `documents`, `document_texts`, `analytics_events`, `leads`, `api_keys`, `webhooks`, `webhook_deliveries`,
-`audit_log`, plus `jobs` (the queue), `billing_events` (processed webhook ids) and `erasure_log`. Every tenant table has an `org_id` with `ON DELETE CASCADE`, which makes tenant isolation
+Core tables: `organizations`, `users`, `memberships`, `sessions`, `documents`, `document_texts`, `analytics_events`, `leads`, `api_keys`,
+`audit_log`, plus `jobs` (the queue), `billing_events` (processed payment-provider webhook ids) and `erasure_log`. Every tenant table has an `org_id` with `ON DELETE CASCADE`, which makes tenant isolation
 and complete deletion simple and testable.
 
 ### 3.6 Security and privacy summary
@@ -275,13 +271,13 @@ and complete deletion simple and testable.
 - Viewing tokens are signed with the platform key, or with an **organization's own signing secret** that an admin generates in the dashboard like an API key (shown once, rotate, revoke; stored encrypted). One organization's secret never opens another's documents.
 - Every query takes `org_id` from the authenticated caller, never from the request; tests check that one organization cannot read, change, export or erase another's data.
 - Dashboard sessions: `HttpOnly`, `SameSite=Strict` cookie, only a SHA-256 of the token stored, plus a same-origin check. API keys are scoped and stored as hashes. Viewer tokens are signed and expire; their signing key can be rotated.
-- Webhooks only reach public `https` hosts in production, are signed and retried. Uploads are signature-checked, size-limited and stored under generated keys. CSV cells that could run formulas are neutralised.
+- Uploads are signature-checked, size-limited and stored under generated keys. CSV cells that could run formulas are neutralised.
 - TLS and WAF at Cloudflare; strict security headers; no advertising trackers; no cookies for readers; error reports have cookies, bodies and tokens removed.
 - **Open items:** a Content Security Policy for the dashboard, and email verification for self-sign-up (which is why self-sign-up is off by default in production).
 
 ### 3.7 Deployment topologies
 
-**Today: Render and Cloudflare R2.** `render.yaml` defines staging and production: the container image, managed Postgres and Redis, cron jobs for backups,
+**Today: Render and Cloudflare R2.** `render.production.yaml` defines staging and production: the container image, managed Postgres and Redis, cron jobs for backups,
 R2 buckets, Cloudflare in front. CI builds one image per commit, staging deploys it on every merge, and production promotes the same image from a `vX.Y.Z` tag.
 
 **Target: AWS.** The same image runs unchanged.
@@ -361,7 +357,7 @@ Ordered by what to do first. The first three matter before a large customer or b
 
 | Stage | Hosting | Per month | Per year | When it fits |
 | --- | --- | --- | --- | --- |
-| **Launch** (recommended start) | Render + Cloudflare R2 (what `render.yaml` sets up), staging and production | **$100 to $150** (₹9,000 to ₹13,500) | about $1,200 to $1,800 | first customers, up to a few thousand readers a month |
+| **Launch** (recommended start) | Render + Cloudflare R2 (what `render.production.yaml` sets up), staging and production | **$100 to $150** (₹9,000 to ₹13,500) | about $1,200 to $1,800 | first customers, up to a few thousand readers a month |
 | **AWS, lean** | one Fargate task, small RDS, one load balancer; production only | **about $71** (₹6,400) | about $850 | you need AWS but traffic is small |
 | **AWS, production-ready** | 2 tasks in 2 zones, Multi-AZ database, Redis, NAT, WAF | **about $260** (₹23,500); **$300** with staging | about $3,100 to $3,600 | paying customers who expect high availability |
 | **AWS, scale** | 6 to 10 tasks, larger Multi-AZ database, replicas | **about $900 to $1,500** (₹81,000 to ₹135,000) | about $10,800 to $18,000 | thousands of active organizations |

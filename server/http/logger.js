@@ -47,5 +47,5 @@ export const httpLogger = pinoHttp({
     return 'info';
   },
   // Probes and scrapes run every few seconds; they would drown out real traffic in the logs.
-  autoLogging: { ignore: req => req.url === '/api/health' || req.url === '/metrics' }
+  autoLogging: { ignore: req => req.url === '/api/health' || req.url === '/api/health/live' || req.url === '/metrics' }
 });

@@ -30,9 +30,9 @@ export default [
     }
   },
 
-  // Node: API server, scripts, LMS backend, tests and tool configs.
+  // Node: API server, scripts, tests and tool configs.
   {
-    files: ['server/**/*.js', 'scripts/**/*.js', 'lms/server.js', 'tests/**/*.js', '*.config.js'],
+    files: ['server/**/*.js', 'scripts/**/*.js', 'tests/**/*.js', '*.config.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } }
   },
 
@@ -42,9 +42,9 @@ export default [
     languageOptions: { globals: { ...globals.node, __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' } }
   },
 
-  // Plain browser scripts: the embeddable SDK, the LMS front end and the demo page.
+  // Plain browser scripts: the embeddable SDK and the demo page.
   {
-    files: ['sdk/**/*.js', 'lms/app.js'],
+    files: ['sdk/**/*.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: { ...globals.browser } }
   },
 
